@@ -223,7 +223,7 @@ def _uncertainty():
 
 
 def _calibration():
-    from rail_vehicle.contact_calibration import NONHZ_REFERENCE, compare_fixed_grid, fit_compliance, load_reference
+    from rail_vehicle.contact_calibration import NONHZ_REFERENCE, compare_fixed_grid, fit_compliance, load_reference, patch_shape_check
 
     st.subheader("轮轨有效柔度校准")
     st.caption("Manchester 使用 10 kN 竖向载荷。固定间隙网格的两组法向载荷归入独立对照。")
@@ -260,8 +260,15 @@ def _calibration():
                     "拟合系数只用于当前对照，主求解器继续使用原教学参数。")
         lo,hi=report["leave_one_fit_group_out_range_n_m32"]
         st.caption(f"逐组剔除的系数区间 {lo/1e9:.2f}–{hi/1e9:.2f} GN/m^1.5。该区间衡量样本敏感度。")
+        shape=patch_shape_check(bundle["manchester"])
+        with st.expander("核查椭圆压力分布假设"):
+            st.caption("按 Hertz 椭圆分布积分，法向力等于峰压 × 面积 × 2/3。与同一接触斑的公开法向力对照。网格面积和峰压均有离散误差。")
+            st.dataframe([{"工况":r["case"],"轮侧":r["side"],"横移（mm）":r["shift_mm"],
+                           "平均压强 / 峰值":r["mean_to_peak"],"积分力（N）":r["ellipse_force_n"],
+                           "参考法向力（N）":r["reference_normal_n"],"差异（%）":100*r["force_error_fraction"]}
+                          for r in shape["rows"]],hide_index=True)
         st.download_button("下载 CONTACT 校准证据",json_text(
-            {"fit":report,"fixed_gap_grid":compare_fixed_grid(bundle["module3"]),"reference":bundle}),
+            {"fit":report,"fixed_gap_grid":compare_fixed_grid(bundle["module3"]),"patch_shape":shape,"reference":bundle}),
             "contact-calibration.json","application/json",on_click="ignore")
     with st.expander("轮侧参考：位置、载荷、压入、压力与网格面积"):
         st.dataframe([{"工况":row["case"],"轮侧":row["side"],"横移（mm）":row["shift_mm"],

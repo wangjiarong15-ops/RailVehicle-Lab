@@ -138,6 +138,11 @@ def _result(record, proof):
                 from rail_vehicle.pages.wheelrail_lab import _viewer
 
                 _viewer(data["response"],"ix_render_"+step["id"])
+            if (pair := data.get("paired_view")) and st.toggle("打开对照回放",key=f"pair_{record['id']}_{step['id']}"):
+                from rail_vehicle.pages.wheelrail_lab import _viewer
+
+                base, other = (proof[key]["output"]["response"] for key in pair["steps"])
+                _viewer(base, f"paired_{record['id']}_{step['id']}", other, initial_focus=pair["focus"])
     if proof:
         a,b = st.columns(2)
         public_record = {k:record[k] for k in ("id","title","rounds","limits","status","spent","cloud_calls")}
@@ -194,6 +199,8 @@ def _draft(record, proof, config):
             st.rerun()
         return
     st.subheader("追加研究目标" if record["status"]=="review" else "规划本轮研究")
+    if record["status"]=="review" and any(s["tool"]=="pareto31" for s in record["steps"]):
+        st.caption("输入「细化试验」可用同工况两组响应选择区间内的新参数并实际求解。「复核候选」用另一积分器复算可行解中横向 RMS 最低的一组。")
     question = st.text_area("本轮目标",value="" if record["status"]=="review" else record["title"],
                             max_chars=1200,key=f"ix_goal_{identifier}_{len(record['rounds'])}")
     mode = st.radio("规划模式",("本地工程分析","云端结构化规划"),horizontal=True)

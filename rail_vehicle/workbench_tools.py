@@ -53,6 +53,36 @@ def _legacy(name):
     return invoke
 
 
+def _fleet(work, args, deps, checkpoint):
+    from rail_vehicle.fleet_comparison import compare_vehicles
+
+    datasets = (work.data, work.other)
+    if work.data.source != work.other.source:
+        raise ValueError("跨车辆对照需要相同类型的数据来源。")
+    entries = [dict(vehicle=data.vehicle, batch_id=data.batch["id"], samples=data.rows) for data in datasets]
+    comparison = compare_vehicles(entries, args["min_kmh"], args["max_kmh"])
+    rows = [{"车辆": data.vehicle["vehicle_code"], "批次": data.batch["id"], "来源": data.source_description,
+             "样本": stats["sample_count"], "横向 RMS (m/s²)": stats["lateral_accel_rms"],
+             "垂向 RMS (m/s²)": stats["vertical_accel_rms"]}
+            for data, stats in zip(datasets, comparison["results"])]
+    return {"text": " ".join(comparison["warnings"]), "source": "observation_analysis",
+            "rows": rows, "references": ["dataset." + data.identity for data in datasets]}
+
+
+def _paired_view(work, args, deps, checkpoint):
+    from rail_vehicle.wheelrail_playback import playback
+
+    runs = [item.get("response") for item in deps.values()]
+    if len(runs) != 2 or not all(runs):
+        raise ValueError("双视窗需要两个实际完成的整车求解。")
+    base, other = runs
+    comparison = playback(base, other, initial_focus=args["focus"])
+    return {"text": "已核对两组工况与三维回放时间网格。", "source": "simulation_comparison",
+            "paired_view": {"steps": list(deps), "focus": args["focus"]},
+            "metrics": {"frames": len(comparison["advanced"]["pose"]), "sample_hz": comparison["sample_hz"]},
+            "references": [base["evidence_id"], other["evidence_id"]]}
+
+
 def _vehicle(work, args, deps, checkpoint):
     route = template(args["track"], args["radius_m"])
     case = WheelRailCase(route=route, speed_m_s=args["speed_m_s"], duration_s=args["duration_s"])
@@ -115,12 +145,13 @@ def _verification(work, args, deps, checkpoint):
 
 
 def _calibration(work, args, deps, checkpoint):
-    from rail_vehicle.contact_calibration import fit_compliance, load_reference, compare_fixed_grid
+    from rail_vehicle.contact_calibration import fit_compliance, load_reference, compare_fixed_grid, patch_shape_check
 
     reference = load_reference()
     fit = fit_compliance(reference["manchester"], tangent_weight=args["tangent_weight"])
     return {"text": "已执行分组接触柔度校准与独立载荷对照。", "source": "published_numerical_reference",
             "metrics": fit, "load_check": compare_fixed_grid(reference["module3"]),
+            "patch_shape": patch_shape_check(reference["manchester"]),
             "references": [fit["evidence_id"]]}
 
 
@@ -187,6 +218,10 @@ TOOLS = {
                 "current_inspection", "sensors")
 }
 TOOLS.update({
+    "compare_fleet": Tool("跨车辆运行质量对照", schema(min_kmh=legacy.number(0, 600), max_kmh=legacy.number(0, 600)),
+                          "km/h, m/s²", 1, "two_batches", "per-vehicle sample counts, RMS and sources", _fleet),
+    "paired_view": Tool("核对并定位双工况回放", schema(focus=legacy.enum(("vehicle", "front_wheel", "front_primary", "front_secondary"))),
+                        "s, Hz", 1, "local", "paired response IDs and camera focus", _paired_view),
     "open_workspace": Tool("核对目标工作区", schema(destination=legacy.enum((
         "analysis", "bogie", "simulation", "twin", "validation", "report"))), "工作区",
         1, "local", "approved navigation suggestion", _navigation),

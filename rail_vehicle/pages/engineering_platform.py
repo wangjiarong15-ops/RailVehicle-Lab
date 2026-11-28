@@ -45,6 +45,11 @@ def _library(project):
         for hit in hits:
             st.caption(f"{hit.title} · {hit.source} · {hit.id}")
             st.text(hit.text)
+            if st.button("核验此处引用", key=f"xi_cite_{project}_{hit.id}"):
+                from rail_vehicle.knowledge_library import resolve_citation
+
+                _, checksum = resolve_citation(project, hit.id)
+                st.success(f"已从归档原文重建该段。SHA-256 {checksum}")
         if not hits:
             st.caption("当前项目没有匹配段落。")
     archive = documents(project)

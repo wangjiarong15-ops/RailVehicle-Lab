@@ -35,14 +35,17 @@ def compare_vehicles(entries, speed_min=0.0, speed_max=600.0):
     results = compare_run_batches(batches)
     warnings = ["相同速度区间不代表相同线路、载荷、传感器位置或运行工况；本页不进行车辆优劣或安全排名。"]
     for entry, result in zip(entries, results):
-        result["vehicle"] = {field: entry["vehicle"][field] for field in
+        result["vehicle"] = {field: entry["vehicle"].get(field) for field in
                              ("id", "vehicle_code", "vehicle_type", "mass_kg", "axle_count", "bogie_count")}
         result["source_count"] = len(entry["samples"])
         result["retained_fraction"] = result["sample_count"] / result["source_count"]
         result["duration_seconds"] = result["series"][-1]["relative_time_seconds"]
     for field, label in (("vehicle_type", "车型"), ("mass_kg", "登记质量"),
                          ("axle_count", "轴数"), ("bogie_count", "转向架数量")):
-        if len({entry["vehicle"][field] for entry in entries}) > 1:
+        values = [entry["vehicle"].get(field) for entry in entries]
+        if None in values:
+            warnings.append(f"至少一辆车未提供{label}，可比性待核对。")
+        elif len(set(values)) > 1:
             warnings.append(f"参与车辆的{label}不同，不能直接归因于车辆性能。")
     sampling = [result["sampling_summary"] for result in results]
     if len({s["interval_median_seconds"] for s in sampling}) > 1:

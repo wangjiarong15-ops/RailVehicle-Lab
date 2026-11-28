@@ -11,6 +11,35 @@ from rail_vehicle.workbench_tools import TOOLS, definitions, serialize
 COMPLETION_TOKENS = 1200
 
 
+def refinement(ranking, steps, constraints):
+    """Rank untried interior designs using adjacent observed responses as local surrogates."""
+    keyed = {step["id"]:step for step in steps if step["tool"]=="solve31"}
+    if not all(key in keyed for key in ranking["rows"]):
+        raise ValueError("细化试验需要具有显式悬挂参数的求解记录。")
+    ids = sorted(ranking["rows"], key=lambda key:(keyed[key]["args"]["secondary_k"],keyed[key]["args"]["secondary_c"]))
+    variables = ("secondary_k","secondary_c")
+    if len(ids)<2 or any({k:v for k,v in keyed[key]["args"].items() if k not in variables} !=
+                         {k:v for k,v in keyed[ids[0]]["args"].items() if k not in variables} for key in ids):
+        raise ValueError("细化试验须固定线路、载荷和速度，并提供两组不同的悬挂参数。")
+    tried = [step["args"] for step in steps if step["tool"]=="solve31"]
+    candidates = []
+    for left,right in zip(ids,ids[1:]):
+        a,b = keyed[left]["args"],keyed[right]["args"]
+        for fraction in (.25,.5,.75):
+            design = {**a, **{key:round((1-fraction)*a[key]+fraction*b[key],8) for key in variables}}
+            if design in tried:
+                continue
+            def estimate(metric):
+                return ((1-fraction)*ranking["rows"][left]["metrics"][metric] +
+                        fraction*ranking["rows"][right]["metrics"][metric])
+            excess = max(0., estimate("wheel_unloading")/constraints["unloading_ratio"]-1,
+                         estimate("secondary_travel_peak_mm")/constraints["travel_mm"]-1)
+            candidates.append(((excess,estimate("body_y_rms_m_s2"),abs(fraction-.5)),design))
+    if not candidates:
+        raise ValueError("当前区间的候选已计算，请调整试验范围。")
+    return min(candidates,key=lambda item:item[0])[1]
+
+
 def local_proposal(question, previous=(), last=None, engineering=None):
     """Compose independent engineering capabilities using the requested scope."""
     last = last or {}
@@ -26,16 +55,37 @@ def local_proposal(question, previous=(), last=None, engineering=None):
 
     axis = "vertical" if "垂向" in text else "lateral"
     last_solves = [step for step in previous if step["tool"]=="solve31" and last.get(step["id"],{}).get("status")=="done"]
+    comparison = next((step for step in reversed(previous) if step["tool"]=="pareto31"
+                       and last.get(step["id"],{}).get("status")=="done"), None)
     destinations = {"运行分析": "analysis", "三维转向架": "bogie", "动力学仿真": "simulation",
                     "数字孪生": "twin", "工程验证": "validation", "分析报告": "report"}
     destination = next((value for name, value in destinations.items() if name in text), None)
     if text.startswith("打开") and destination:
         add("workspace", "open_workspace", destination=destination)
-    elif last_solves and "复算" in text:
+    elif comparison and "细化试验" in text:
+        ranking = last[comparison["id"]]["output"]
+        design = refinement(ranking,previous,comparison["args"])
+        trial = add("refine","solve31",(comparison["id"],),**design)
+        ranked = add("front","pareto31",(*ranking["rows"],trial),**comparison["args"])
+        add("report","evidence_report",(comparison["id"],trial,ranked))
+    elif last_solves and any(word in text for word in ("复算","复核候选","下一轮试验")):
         chosen = next((step for step in reversed(last_solves) if step["args"]["accuracy"]=="standard"),None)
+        if comparison:
+            ranking = last[comparison["id"]]["output"]
+            front = ranking["pareto"]
+            if not front:
+                # A failed constraint is evidence too. Do not nominate an infeasible design.
+                add("constraints","evidence_report",(comparison["id"],))
+                return plan
+            target = min(front, key=lambda key:(ranking["rows"][key]["metrics"]["body_y_rms_m_s2"],key))
+            chosen = next((step for step in last_solves if step["id"]==target), None)
+            if chosen is None:
+                raise ValueError("该候选使用归档工况，请选择当前工况独立复算。")
         if chosen and not any(step["tool"]=="solve31" and step["args"]=={**chosen["args"],"accuracy":"independent"} for step in previous):
             independent = add("verify","solve31",(chosen["id"],),**{**chosen["args"],"accuracy":"independent"})
-            add("report","evidence_report",(chosen["id"],independent))
+            check = add("tolerances","verify_solve",(chosen["id"],independent),rms_tolerance_m_s2=.0001,
+                        travel_tolerance_mm=.02,unloading_tolerance=.001)
+            add("report","evidence_report",(chosen["id"],independent,check))
         else:
             raise ValueError("当前结果已复算，请指定另一项研究任务。")
     elif any(word in text for word in ("不确定性", "蒙特卡洛", "随机扰动")):
@@ -65,6 +115,9 @@ def local_proposal(question, previous=(), last=None, engineering=None):
     elif "辨识" in text:
         fit = add("fit","identify_demo",spectral_weight=.5)
         add("report","evidence_report",(fit,))
+    elif any(word in text for word in ("多车辆","两车","两辆车","跨车辆")):
+        compare = add("fleet","compare_fleet",min_kmh=0.,max_kmh=600.)
+        add("report","evidence_report",(compare,))
     elif any(word in text for word in ("多批次","两批","批次对比")):
         compare = add("compare","compare")
         add("report","evidence_report",(compare,))
@@ -74,7 +127,7 @@ def local_proposal(question, previous=(), last=None, engineering=None):
         if needs_events:
             quality = add("quality","quality")
             upstream = (add("event","events",(quality,),axis=axis),)
-        if needs_events and "线路" not in text:
+        if "优化" in text or (needs_events and "线路" not in text):
             first,second,k,c = "curve","curve",.75,.75
         else:
             first,second,k,c = "straight","curve",1.,1.
@@ -84,7 +137,10 @@ def local_proposal(question, previous=(), last=None, engineering=None):
         constraints = engineering.get("constraints") or {}
         result = add("pareto","pareto31",(a,b),unloading_ratio=constraints.get("unloading_ratio",.4),
                      travel_mm=constraints.get("travel_mm",35.))
-        add("report","evidence_report",(a,b,result))
+        evidence = [a,b,result]
+        if first==second and "三维" in text:
+            evidence.append(add("view","paired_view",(a,b),focus="front_secondary"))
+        add("report","evidence_report",evidence)
     elif any(word in text for word in ("频谱","振动","异常")):
         quality = add("quality","quality")
         features = add("vibration","vibration",(quality,),axis=axis)
@@ -105,8 +161,10 @@ def cloud_proposal(client, provider, model, question, record, output, checkpoint
     # Boolean, solver-result evidence signals enable bounded replanning without dataset values.
     for row in status:
         item = output.get(row["id"],{}).get("output",{})
-        if item.get("source")=="simulation_comparison":
+        if row["tool"]=="pareto31" and "pareto" in item:
             row["feasible_candidates_exist"] = bool(item["pareto"])
+        if row["tool"]=="verify_solve" and "passed" in item.get("metrics",{}):
+            row["within_numerical_tolerances"] = item["metrics"]["passed"]
         if row["tool"]=="events" and item:
             row["events_exist"] = bool(item.get("events"))
     context = {"data_available":bool(record["context"]["data"]),"second_batch_available":bool(record["context"]["other"]),
@@ -148,7 +206,12 @@ def cloud_proposal(client, provider, model, question, record, output, checkpoint
     if finished!="stop":
         raise ValueError("规划输出被截断或尚未完成。")
     try:
-        result = json.loads("".join(chunks))
+        def unique_fields(pairs):
+            fields = dict(pairs)
+            if len(fields)!=len(pairs):
+                raise ValueError("计划字段重复。")
+            return fields
+        result = json.loads("".join(chunks),object_pairs_hook=unique_fields)
         if not isinstance(result,dict) or set(result)!={"steps"}:
             raise ValueError
         return validate(result["steps"],record["steps"],record["limits"])

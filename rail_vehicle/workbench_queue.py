@@ -23,6 +23,7 @@ from rail_vehicle.workbench_tools import TOOLS, digest, invoke, read_snapshot, s
 SCHEMA = "rail.workbench.v1"
 LIMITS = {"steps": 18, "cost": 34, "rounds": 4, "seconds": 220, "cloud_calls": 3}
 LEASE = 35.
+MAX_STEP_BYTES = 32 * 1024 * 1024
 
 
 def validate(proposal, existing=(), limits=None):
@@ -188,14 +189,21 @@ def note_cloud_call(identifier, db_path=DB_PATH):
 
 def results(identifier, db_path=DB_PATH):
     with get_connection(db_path) as db:
-        rows = db.execute("SELECT * FROM workbench_results WHERE job_id=?",(identifier,)).fetchall()
-    outputs = {}
-    for row in rows:
-        value = json.loads(zlib.decompress(row["result"]))
-        if digest([identifier,row["step_id"],value]) != row["digest"]:
-            raise ValueError("工具输出摘要与归档不一致。")
-        outputs[row["step_id"]] = value
-    return outputs
+        oversized = db.execute("SELECT 1 FROM workbench_results WHERE job_id=? AND length(result)>? LIMIT 1",
+                               (identifier, MAX_STEP_BYTES)).fetchone()
+        if oversized:
+            raise ValueError("研究步骤归档超出读取上限。")
+        outputs = {}
+        for row in db.execute("SELECT * FROM workbench_results WHERE job_id=?", (identifier,)):
+            decoder = zlib.decompressobj()
+            raw = decoder.decompress(row["result"], MAX_STEP_BYTES + 1)
+            if len(raw) > MAX_STEP_BYTES or not decoder.eof or decoder.unused_data:
+                raise ValueError("工具输出归档不完整或超出读取上限。")
+            value = json.loads(raw)
+            if digest([identifier,row["step_id"],value]) != row["digest"]:
+                raise ValueError("工具输出摘要与归档不一致。")
+            outputs[row["step_id"]] = value
+        return outputs
 
 
 def update(identifier, action, db_path=DB_PATH):
@@ -243,14 +251,17 @@ class ControlledStop(Exception):
 def _run(identifier, owner, db_path):
     started = monotonic()
     stopped = Event()
+    previous_spent = None
     status, reason = "error","执行中断，已完成步骤保留。"
 
     def pulse():
         while not stopped.wait(3):
+            if previous_spent is None:
+                continue
             try:
                 with get_connection(db_path) as db:
-                    db.execute("UPDATE workbench_jobs SET heartbeat=? WHERE id=? AND owner=?",
-                               (time(),identifier,owner))
+                    db.execute("UPDATE workbench_jobs SET heartbeat=?,spent=MAX(spent,?) WHERE id=? AND owner=?",
+                               (time(), previous_spent+monotonic()-started, identifier, owner))
             except sqlite3.Error:
                 continue
 
@@ -258,6 +269,7 @@ def _run(identifier, owner, db_path):
     heartbeat.start()
     try:
         record = job(identifier,db_path)
+        previous_spent = record["spent"]
         done = results(identifier,db_path)
         context = record["context"]
         engineering = context.get("engineering") or {}
@@ -308,10 +320,17 @@ def _run(identifier, owner, db_path):
                     value = {"status":"failed","detail":"运行数据或工具发生内部错误。",
                              "error_type":type(exc).__name__}
             check(True)
+            raw = serialize(value).encode()
+            if len(raw) > MAX_STEP_BYTES:
+                value = {"status":"failed","detail":"该步骤的结果超过归档预算。","error_type":"ResultSizeLimit"}
+                raw = serialize(value).encode()
+            packed = zlib.compress(raw)
+            if len(packed) > MAX_STEP_BYTES:
+                raise ValueError("研究步骤归档超出写入上限。")
             with get_connection(db_path) as db:
                 saved = db.execute("INSERT INTO workbench_results "
                                    "SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM workbench_jobs WHERE id=? AND owner=?)",
-                                   (identifier,step["id"],zlib.compress(serialize(value).encode()),
+                                   (identifier,step["id"],packed,
                                     digest([identifier,step["id"],value]),identifier,owner))
                 if saved.rowcount!=1:
                     raise ControlledStop("error")
@@ -327,8 +346,9 @@ def _run(identifier, owner, db_path):
         stopped.set()
         heartbeat.join(timeout=4)
         with get_connection(db_path) as db:
-            db.execute("UPDATE workbench_jobs SET status=?, error=?, spent=spent+?, owner='', control='' WHERE id=? AND owner=?",
-                       (status,reason,monotonic()-started,identifier,owner))
+            db.execute("UPDATE workbench_jobs SET status=?, error=?, spent=MAX(spent,COALESCE(?,spent)+?), "
+                       "owner='', control='' WHERE id=? AND owner=?",
+                       (status,reason,previous_spent,monotonic()-started,identifier,owner))
 
 
 def run_queue(db_path=DB_PATH):

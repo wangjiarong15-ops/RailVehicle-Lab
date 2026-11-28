@@ -74,7 +74,8 @@ def _terms(text):
 def search(query, extra=(), *, builtin=True, limit=3):
     terms = _terms(query)
     scored = [
-        (3 * len(terms & _terms(p.title)) + len(terms & _terms(p.text)), p)
+        (3 * len(terms & _terms(p.title)) + len(terms & _terms(p.text))
+         + (len(terms & _terms(p.source.rsplit(" · 行 ",1)[-1])) if " · 行 " in p.source else 0), p)
         for p in (*(CATALOG if builtin else ()), *extra)
     ]
     return [p for score, p in sorted(scored, key=lambda pair: -pair[0]) if score][:limit]

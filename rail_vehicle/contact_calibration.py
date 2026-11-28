@@ -103,6 +103,29 @@ def compare_fixed_grid(rows):
             "reference_tangent_available":False}
 
 
+def patch_shape_check(rows):
+    """Check the integral of an elliptical Hertz pressure field against CONTACT patch outputs.
+
+    Integrating p0*sqrt(1-rho**2) over an ellipse gives F=(2/3)*A*p0.
+    MPa times mm² is N. Use local normal force only; changing contact angle
+    cannot by itself change this dimensionless pressure-shape diagnostic.
+    """
+    results = []
+    for row in rows:
+        if row["patches"] != 1:
+            continue
+        force, area, pressure = (row[key] for key in ("patch_normal_n","grid_area_mm2","peak_pressure_mpa"))
+        if not all(np.isfinite(v) and v > 0 for v in (force,area,pressure)):
+            raise ValueError("单接触斑压强、面积及法向载荷须为有限正数。")
+        predicted = 2*area*pressure/3
+        results.append({"case":row["case"],"side":row["side"],"shift_mm":row["shift_mm"],
+                        "mean_to_peak":force/(area*pressure),"ellipse_force_n":predicted,
+                        "reference_normal_n":force,"force_error_fraction":predicted/force-1})
+    return {"rows":results,"skipped_multiple_patches":len(rows)-len(results),
+            "assumption":"single elliptical pressure field, grid-count area and sampled peak",
+            "scope":"pressure field consistency only; no new tangent stiffness or vehicle parameters"}
+
+
 def circular_hertz(normal_n, radius_m, young_a_pa, poisson_a, young_b_pa, poisson_b):
     """Axisymmetric, small, non-conformal patch. All arguments/returns in SI."""
     if not all(in_range(*args) for args in ((normal_n, 0., 1e7), (radius_m, .001, 5.),

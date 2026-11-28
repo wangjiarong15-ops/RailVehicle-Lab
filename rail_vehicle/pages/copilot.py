@@ -111,7 +111,12 @@ def _source(public):
             return None, None
         sets = csv_datasets(upload[1], upload[0], threshold)
         chosen = st.selectbox("附件车辆", list(sets), key="cp_attachment_vehicle")
-        return sets[chosen], None
+        others = [code for code in sets if code != chosen]
+        against = None
+        if others:
+            against = st.selectbox("对照车辆", [None, *others], key="cp_attachment_other",
+                                   format_func=lambda code: "未选择" if code is None else code)
+        return sets[chosen], sets.get(against)
     demo = source in ("内置虚构批次","合成频谱双批次")
     if demo:
         if source=="合成频谱双批次":
@@ -138,27 +143,38 @@ def _source(public):
     key = f"{source}_{v['id']}"
     label = lambda i: by_id[i]["file_name"]
     chosen = st.selectbox("分析批次", list(by_id), format_func=label, key="cp_batch_" + key)
+    other_vehicle = v
+    other_batches = batches
+    if not demo and len(vehicles)>1:
+        peer = st.selectbox("对照车辆", [v["id"], *[vid for vid in vehicles if vid!=v["id"]]],
+                            format_func=lambda vid: vehicles[vid]["vehicle_code"], key="cp_peer_"+key)
+        other_vehicle = vehicles[peer]
+        if peer != v["id"]:
+            other_batches = list_vehicle_batches(peer)
+    other_by_id = {batch["id"]: batch for batch in other_batches}
     other = st.selectbox(
         "对照批次",
-        [None, *[i for i in by_id if i != chosen]],
-        key="cp_other_" + key,
-        format_func=lambda i: "未选择" if i is None else label(i),
+        [None, *[i for i in other_by_id if (other_vehicle["id"], i) != (v["id"], chosen)]],
+        key="cp_other_" + key + (f"_{other_vehicle['id']}" if other_vehicle != v else ""),
+        format_func=lambda i: "未选择" if i is None else other_by_id[i]["file_name"],
     )
 
-    def snapshot(i):
-        if by_id[i]["sample_count"] > MAX_ROWS:
+    def snapshot(vehicle, batch, choices):
+        i = batch["id"]
+        if batch["sample_count"] > MAX_ROWS:
             raise ValueError("此批次超过 Copilot 单次样本上限，请在运行分析中缩小时间范围后进入。")
         return Dataset(
             "demo" if demo else "history",
-            v,
-            by_id[i],
-            rows[i] if demo else list_batch_samples(v["id"], i),
+            vehicle,
+            batch,
+            rows[i] if demo else list_batch_samples(vehicle["id"], i),
             threshold,
-            batches=tuple(batches),
-            sensors=read_snapshot(v["id"], i) if not demo else {},
+            batches=tuple(choices),
+            sensors=read_snapshot(vehicle["id"], i) if not demo else {},
         )
 
-    return snapshot(chosen), snapshot(other) if other is not None else None
+    return snapshot(v, by_id[chosen], batches), (
+        snapshot(other_vehicle, other_by_id[other], other_batches) if other is not None else None)
 
 
 def _plot(p, key):
