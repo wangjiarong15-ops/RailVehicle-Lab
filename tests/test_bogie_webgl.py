@@ -15,6 +15,7 @@ import pytest
 
 @pytest.mark.parametrize(("missing", "available"), [
     ({"assembly.json"}, True),
+    ({"carbody.glb"}, True),
     ({"assembly-layout.json", "bogie.glb"}, True),
     ({"assembly.json", "model_contract.json"}, False),
     ({"vendor/utils/BufferGeometryUtils.js"}, False),
@@ -65,6 +66,39 @@ def test_blender_glb_matches_offline_contract():
             assert parts[f"wheel_{axle}_{side}"]["spin"] == parts[f"disc_{axle}_{side}"]["spin"] == pivot
             assert "spin" not in parts[f"caliper_{axle}_{side}"]
             assert "spin" not in parts[f"axlebox_{axle}_{side}"]
+
+
+def test_carbody_glb_has_metric_shell_and_underframe_with_local_resources():
+    asset = ASSETS / "carbody.glb"
+    document, binary, _ = read_glb(asset)
+    assert document["buffers"] == [{"byteLength": len(binary)}]
+    assert not document.get("images") and not document.get("animations")
+    assert asset.stat().st_size < 500_000
+    nodes = document["nodes"]
+    [coach_id] = document["scenes"][document["scene"]]["nodes"]
+    coach = nodes[coach_id]
+    assert coach["name"] == "rail_carbody"
+    assert coach["extras"] == {"rail_contract": 1, "rail_units": "m", "rail_half_length": 11.1}
+    layers = {nodes[index]["name"]: nodes[index] for index in coach["children"]}
+    assert set(layers) == {"coach_shell", "coach_underframe"}
+    base_children = {nodes[index]["name"]: nodes[index] for index in layers["coach_underframe"]["children"]}
+    assert set(base_children) == {"coach_underframe_mesh", "coach_underfloor_equipment"}
+    [shell_mesh_id] = layers["coach_shell"]["children"]
+    [equipment_mesh_id] = base_children["coach_underfloor_equipment"]["children"]
+    for node, material, height_range, extent in (
+        (nodes[shell_mesh_id], "glazing", (-.82, 1.374), 11),
+        (base_children["coach_underframe_mesh"], "underframe_steel", (-.945, -.5775), 11),
+        (nodes[equipment_mesh_id], "equipment", (-1.33, -.864), 4.9),
+    ):
+        assert not {"translation", "rotation", "scale", "matrix"} & node.keys()
+        primitives = document["meshes"][node["mesh"]]["primitives"]
+        assert material in {document["materials"][part["material"]]["name"] for part in primitives}
+        positions = [document["accessors"][part["attributes"]["POSITION"]] for part in primitives]
+        # glTF Y is vehicle height and -Z is vehicle lateral position.
+        assert (min(pos["min"][1] for pos in positions), max(pos["max"][1] for pos in positions)) == pytest.approx(height_range)
+        assert min(pos["min"][0] for pos in positions) < -extent
+        assert max(pos["max"][0] for pos in positions) > extent
+        assert max(pos["max"][2] for pos in positions) < 1.56
 
 
 def test_truncated_glb_is_rejected(tmp_path):

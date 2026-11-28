@@ -10,10 +10,26 @@
 <body>
   <main id="workbench" aria-label="三维转向架工作台">
     <header>
-      <div><strong>RailVehicle 3D Studio</strong><span id="model-status">通用双轴转向架</span></div>
+      <div id="viewer-brand"><strong>RailVehicle 3D Studio</strong><span id="model-status">通用双轴转向架</span></div>
+      <div id="inspection-toolbar" role="toolbar" aria-label="三维检查工具" hidden>
+        <div id="view-tools" class="tool-group" role="group" aria-label="视图"></div>
+        <div id="measurement-tools" class="tool-group" role="group" aria-label="测量"></div>
+        <div id="part-tools" class="tool-group" role="group" aria-label="零件"></div>
+        <details id="more-tools" hidden>
+          <summary>更多工具</summary>
+          <div id="more-tools-panel"></div>
+        </details>
+        <div id="output-tools" class="tool-group" role="group" aria-label="输出"></div>
+      </div>
       <button id="vehicle-overview" type="button" aria-pressed="false" hidden>整车总览</button>
       <button id="vehicle-shell" type="button" aria-pressed="false" hidden>车体透视</button>
       <button id="vehicle-heat" type="button" aria-pressed="false" hidden>二系行程着色</button>
+      <button id="assembly-debug" type="button" aria-controls="assembly-panel" aria-pressed="false" hidden>装配调试</button>
+      <span id="assembly-views" role="group" aria-label="装配正交视角" hidden>
+        <button type="button" data-assembly-view="正视图">正视</button>
+        <button type="button" data-assembly-view="侧视图">侧视</button>
+        <button type="button" data-assembly-view="俯视图">俯视</button>
+      </span>
       <button id="wheelrail-forces" type="button" aria-pressed="false" hidden>接触力矢量</button>
       <button id="wheelrail-focus" type="button" aria-pressed="false" hidden>前轴接触局部</button>
       <select id="wheelrail-target" aria-label="轮轨观察部位" hidden>
@@ -29,7 +45,7 @@
       </select>
       <button id="browse-parts" type="button" aria-controls="part-panel" aria-expanded="false" hidden>零件清单</button>
       <select id="surface-mode" aria-label="表面显示"><option value="solid">实体</option><option value="ghost">构架透视</option><option value="selected">所选零件透明</option><option value="wire">网格线框</option></select>
-      <button id="full-screen" type="button" hidden>全屏</button>
+      <button id="full-screen" type="button" hidden><span class="tool-label">全屏</span></button>
       <select id="view" aria-label="视窗视角" disabled>
         <option>整体视图</option><option>侧视图</option><option>正视图</option>
         <option>俯视图</option><option>底视图</option>
@@ -39,10 +55,10 @@
       <button id="restore" disabled type="button">恢复隐藏</button>
       <button id="measure" type="button" aria-pressed="false" disabled>两点测距</button>
       <button id="section-toggle" type="button" aria-controls="section-controls" aria-pressed="false" disabled>剖切视图</button>
-      <button id="export-inspection" type="button" aria-describedby="export-status" disabled>导出检查图</button>
-      <button id="copilot-inspection" type="button" hidden>记录当前检查用于 Copilot</button>
-      <button id="bookmarks-toggle" type="button" aria-controls="bookmarks-controls" aria-expanded="false" disabled>检查视图</button>
-      <button id="reset" disabled type="button">恢复视角</button>
+      <button id="export-inspection" type="button" aria-describedby="export-status" aria-label="导出检查图" title="导出检查图" disabled><span class="tool-label">导出检查图</span></button>
+      <button id="copilot-inspection" type="button" aria-label="记录当前检查用于 Copilot" title="记录当前检查用于 Copilot" hidden><span class="tool-label">记录当前检查用于 Copilot</span><span class="tool-short" aria-hidden="true">记录检查</span></button>
+      <button id="bookmarks-toggle" type="button" aria-controls="bookmarks-controls" aria-expanded="false" aria-label="检查视图" title="检查视图" disabled><span class="tool-label">检查视图</span></button>
+      <button id="reset" disabled type="button" aria-label="恢复视角" title="恢复视角"><span class="tool-label">恢复视角</span></button>
       <div id="section-controls" hidden>
         <select id="section-axis" aria-label="剖切轴">
           <option value="x">X 纵向</option><option value="y">Y 横向</option><option value="z">Z 垂向</option>
@@ -68,6 +84,7 @@
         <div id="surface"></div>
         <div id="twin-panes" hidden aria-hidden="true"><span>基准计算</span><span>方案复算</span></div>
         <div id="twin-heat-note" hidden>二系横向计算行程绝对值 · 蓝 0 mm → 橙 20 mm</div>
+        <output id="assembly-check" hidden></output>
         <div id="wheelrail-vector-note" hidden>绿 法向 50 kN/m · 橙 踏面切向 15 kN/m</div>
         <svg id="sensor-overlay" aria-label="传感器安装点与测量正方向" style="display:none">
           <defs><marker id="sensor-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
@@ -86,6 +103,25 @@
         <div id="axes" aria-hidden="true"><b>X</b> 纵向 <b>Y</b> 横向 <b>Z</b> 垂向</div>
         <p id="message" role="status">正在载入本地三维模型…</p>
       </div>
+      <aside id="assembly-panel" aria-label="世界坐标装配调试" tabindex="0" hidden>
+        <strong>装配包围盒 · 当前帧</strong>
+        <p>X 纵向 / Y 横向 / Z 向上 · 轨顶 Z=0 · 单位 m</p>
+        <section class="assembly-bounds"><strong>车体</strong><dl>
+          <dt>min</dt><dd data-bound="min"></dd><dt>max</dt><dd data-bound="max"></dd>
+          <dt>center</dt><dd data-bound="center"></dd><dt>旋转原点</dt><dd data-bound="origin"></dd>
+        </dl></section>
+        <section class="assembly-bounds"><strong>前转向架</strong><dl>
+          <dt>min</dt><dd data-bound="min"></dd><dt>max</dt><dd data-bound="max"></dd>
+          <dt>center</dt><dd data-bound="center"></dd><dt>旋转原点</dt><dd data-bound="origin"></dd>
+        </dl></section>
+        <section class="assembly-bounds"><strong>后转向架</strong><dl>
+          <dt>min</dt><dd data-bound="min"></dd><dt>max</dt><dd data-bound="max"></dd>
+          <dt>center</dt><dd data-bound="center"></dd><dt>旋转原点</dt><dd data-bound="origin"></dd>
+        </dl></section>
+        <p id="assembly-units"></p>
+        <p id="assembly-residuals"></p>
+        <p>静态自检按名义装配，播放时保留计算响应。尺寸为示意值，待实车资料确认。</p>
+      </aside>
       <aside id="part-panel" aria-label="零件清单" hidden>
         <label for="part-query">查找零件</label>
         <input id="part-query" type="search" placeholder="名称、类别或编号" autocomplete="off">
@@ -168,7 +204,7 @@
       if (!args) return;
       let viewport = screen.availHeight;
       try { viewport = parent.innerHeight; } catch {}
-      const fraction = args.simulation ? .80 : viewport < 850 ? .61 : .67;
+      const fraction = args.simulation ? .80 : args.compactToolbar ? .56 : viewport < 850 ? .61 : .67;
       const height = Math.max(280, Math.min(args.height, Math.round(viewport * fraction)));
       const root = document.querySelector("#workbench");
       if (root.style.height !== height + "px") {

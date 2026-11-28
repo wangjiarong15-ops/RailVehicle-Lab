@@ -1,5 +1,6 @@
 """Offline teaching and historical replay of the simplified bogie."""
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from secrets import token_urlsafe
 import sqlite3
@@ -70,7 +71,7 @@ class Inspection:
 
 def _model_view(mode, phase, state, inspection, highlight, height, key, renderer, continuous,
                 *, labels=False, focus=None, exploded=False, export_context=None, reference=False, periodic=False,
-                related_review=(), camera_group=None, sensors=None, synthetic=False):
+                related_review=(), camera_group=None, sensors=None, synthetic=False, compact=False):
     camera = dict(height=height, rails=inspection.rails, camera_revision=inspection.camera_revision)
     if renderer == WEBGL:
         captured = render_webgl(mode=mode, phase=phase, state=state, visible=inspection.visible, highlight=highlight,
@@ -78,13 +79,22 @@ def _model_view(mode, phase, state, inspection, highlight, height, key, renderer
                      spread=inspection.spread, continuous=continuous and not exploded, key=key,
                      export_context=export_context, reference=reference, periodic=periodic,
                      related_review=related_review, camera_group=camera_group, sensors=sensors,
-                     copilot_inspection=key == "bogie_model", synthetic=synthetic, **camera)
+                     copilot_inspection=key == "bogie_model", synthetic=synthetic, compact_toolbar=compact, **camera)
         if key == "bogie_model" and captured is not None:
             from rail_vehicle.copilot.context import read_inspection_state
-            snapshot = read_inspection_state(captured)
+            receipt = captured.get("capture_id") if isinstance(captured, dict) else None
+            receipt = receipt if isinstance(receipt, str) and 0 < len(receipt) <= 32 else None
+            snapshot = read_inspection_state(captured.get("inspection") if receipt else captured)
             if snapshot is not None:
                 st.session_state["cp_inspection_state"] = snapshot
-                st.caption("已在本会话记录三维检查，可前往 Copilot 查询所选部件和剖切。")
+                if receipt:
+                    if receipt != st.session_state.get("bogie_last_capture"):
+                        st.session_state["bogie_last_capture"] = receipt
+                        st.session_state["bogie_capture_count"] = st.session_state.get("bogie_capture_count", 0) + 1
+                    count = st.session_state["bogie_capture_count"]
+                    st.caption(f":green[:material/check_circle: 已记录第 {count} 条检查，可在 AI Copilot 中引用当前记录。]")
+                else:
+                    st.caption("已在本会话记录三维检查，可前往 Copilot 查询所选部件和剖切。")
     else:
         plot_chart(build_bogie(mode, phase, inspection.visible, highlight, inspection.view,
                               labels=labels, exploded=exploded, spread=inspection.spread,
@@ -265,11 +275,11 @@ def _event_explorer(track, cache, threshold, state, window):
             st.rerun()
 
 
-def _load(source, target):
+def _load(source, target, *, vehicle_control=st, batch_control=st):
     if source == DEMO:
         if target and target["batch_id"] in DEMO_BATCH_IDS:
             st.session_state["bogie_demo_batch"] = target["batch_id"]
-        batch = st.selectbox("虚构批次", DEMO_BATCH_IDS, format_func=lambda item: f"虚构批次 {-item}",
+        batch = batch_control.selectbox("虚构批次", DEMO_BATCH_IDS, format_func=lambda item: f"虚构批次 {-item}",
                              key="bogie_demo_batch")
         return (DEMO, batch), lambda: prepare_replay(analysis_demo_data()[2][batch]), True
     if source == TEACH:
@@ -281,7 +291,7 @@ def _load(source, target):
     labels = {row["id"]: row["vehicle_code"] for row in vehicles}
     if target and target["vehicle_id"] in labels:
         st.session_state["bogie_vehicle"] = target["vehicle_id"]
-    vehicle = st.selectbox("车辆", list(labels), format_func=labels.get, key="bogie_vehicle")
+    vehicle = vehicle_control.selectbox("车辆", list(labels), format_func=labels.get, key="bogie_vehicle")
     batches = list_vehicle_batches(vehicle)
     if not batches:
         st.info("该车辆没有历史运行批次。")
@@ -290,13 +300,14 @@ def _load(source, target):
     key = f"bogie_batch_{vehicle}"
     if target and target["batch_id"] in labels:
         st.session_state[key] = target["batch_id"]
-    batch = st.selectbox("批次", list(labels), format_func=labels.get, key=key)
+    batch = batch_control.selectbox("批次", list(labels), format_func=labels.get, key=key)
     synthetic = is_synthetic_batch(next(row for row in batches if row['id'] == batch))
     return (HISTORY, vehicle, batch), lambda: prepare_replay(list_batch_samples(vehicle, batch)), synthetic
 
 
 def _display(track, duration, threshold, cutoff, teaching, inspection, event_index, show_signals,
-             window, renderer, source, selection, camera_group, speed_tolerance, snapshot=None, channel=None, *, synthetic=False):
+             window, renderer, source, selection, camera_group, speed_tolerance, snapshot=None, channel=None,
+             *, synthetic=False, compact=False):
     if st.session_state.pop("bogie_curve_moved", False):
         st.rerun(scope="app")
     state = st.session_state[STATE_KEY]
@@ -334,7 +345,7 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
             threshold=threshold, scene=scene, teaching=teaching, fictional=source == DEMO,
             batch_id=selection[-1] if track is not None else None,
         )
-    model, panel = st.columns([4.4, 1], gap="small")
+    model, panel = st.columns([3.4 if compact else 4.4, 1], gap="small")
     with model, st.container(key="bogie_model_card"):
         if renderer == COMPAT:
             st.caption("滚轮缩放 · 悬停查看名称")
@@ -360,13 +371,15 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
                         reference.caption("同一相位 · 正常运动示意（无对照读数）")
                 else:
                     active = st.container()
-                height = 390 if compare else (720 if renderer == WEBGL else 500)
+                model_height = (550 if compact else 720) if renderer == WEBGL else 500
+                height = 390 if compare else model_height
                 with active:
                     _model_view(scene.mode, phase, state, inspection, scene.parts, height, "bogie_model",
                                 renderer, scene is not GAP, labels=inspection.labels, focus=inspection.focus,
                                 exploded=inspection.exploded, export_context=export_context, periodic=track is None,
                                 related_review=related_review, camera_group=link_group,
-                                sensors=viewer_sensors(snapshot, channel) if snapshot else None, synthetic=synthetic)
+                                sensors=viewer_sensors(snapshot, channel) if snapshot else None,
+                                synthetic=synthetic, compact=compact)
                 if compare:
                     with reference:
                         position = track.offsets[reference_row] if reference_row is not None else state.position
@@ -383,7 +396,7 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
                                     export_context=reference_context,
                                     periodic=track is None, related_review=related_review, camera_group=link_group,
                                     sensors=viewer_sensors(snapshot, channel) if snapshot and reference_row is not None else None,
-                                    synthetic=synthetic and reference_row is not None)
+                                    synthetic=synthetic and reference_row is not None, compact=compact)
                 if reference_row is not None:
                     ref_sample = track.samples[reference_row]
                     st.table([{
@@ -429,16 +442,25 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
                     st.caption("定位到超阈值样本后显示对照。")
             except (TypeError, ValueError, RuntimeError):
                 st.error("三维视图暂时无法加载，仍可查看运行信号。")
-    with panel, st.container(border=True, key="bogie_status_card"):
+    status_card = panel.container(border=True, key="bogie_status_card")
+    with status_card:
         if track is not None:
             st.subheader("观测读数")
             if scene is GAP:
                 st.caption("间隔前最后一次观测")
             date, _, clock = sample["timestamp"].partition(" ")  # ReplayTrack stores normalized UTC.
             st.caption(f"{date} UTC  \n{clock.removesuffix('+00:00')} · 第 {index + 1:,}/{len(track.samples):,} 条")
-            st.metric("速度（km/h）", f"{sample['speed_kmh']:.1f}")
-            st.metric("横向加速度（m/s²）", f"{sample['lateral_accel']:.3f}")
-            st.metric("垂向加速度（m/s²）", f"{sample['vertical_accel']:.3f}")
+            readings = (
+                ("速度（km/h）", f"{sample['speed_kmh']:.1f}"),
+                ("横向加速度（m/s²）", f"{sample['lateral_accel']:.3f}"),
+                ("垂向加速度（m/s²）", f"{sample['vertical_accel']:.3f}"),
+            )
+            if compact:
+                st.html('<dl class="bogie-readings">' + "".join(
+                    f"<div><dt>{label}</dt><dd>{value}</dd></div>" for label, value in readings) + "</dl>")
+            else:
+                for label, value in readings:
+                    st.metric(label, value)
         st.subheader("规则状态" if track is not None else "教学场景")
         if scene is GAP or (track is not None and scene.parts):
             st.warning(scene.label)
@@ -456,22 +478,24 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
                 st.rerun()
             if reviewing:
                 st.caption("当前只显示示意关联构件，用于观察结构位置。")
-        if track is not None:
-            st.caption(scene.impact)
-            st.write("建议：" + scene.check)
-        elif scene.parts:
-            st.caption("教学高亮用于观察构件位置，不代表检测到故障。")
-        if scene.parts:
-            st.caption("琥珀色表示与当前场景关联的部件。")
-            hidden = [part for part in scene.parts if part not in (related_review or inspection.visible)]
-            if hidden:
-                st.caption("当前未显示：" + "、".join(hidden))
-        if inspection.focus and not reviewing:
-            st.caption(f"部件说明 · {inspection.focus}：{PART_DESCRIPTIONS[inspection.focus]}")
-            if inspection.focus not in inspection.visible:
-                st.caption("该部件已隐藏，可在「视角与部件」中重新显示。")
-            elif inspection.focus not in scene.parts:
-                st.caption(("蓝色" if renderer == WEBGL else "青色") + "表示手动选择的部件。")
+        with (st.expander("状态说明与建议") if compact else nullcontext()):
+            if track is not None:
+                st.caption(scene.impact)
+                st.write("建议：" + scene.check)
+            elif scene.parts:
+                st.caption("教学高亮用于观察构件位置，不代表检测到故障。")
+            if scene.parts:
+                st.caption("琥珀色表示与当前场景关联的部件。")
+                hidden = [part for part in scene.parts if part not in (related_review or inspection.visible)]
+                if hidden:
+                    st.caption("当前未显示：" + "、".join(hidden))
+            if inspection.focus and not reviewing:
+                st.caption(f"部件说明 · {inspection.focus}：{PART_DESCRIPTIONS[inspection.focus]}")
+                if inspection.focus not in inspection.visible:
+                    st.caption("该部件已隐藏，可在「视角与部件」中重新显示。")
+                elif inspection.focus not in scene.parts:
+                    st.caption(("蓝色" if renderer == WEBGL else "青色") + "表示手动选择的部件。")
+    with (st.container(key="bogie_playback_progress") if compact else status_card):
         if window and window.timed:
             elapsed = max(0., state.position - window.start)
             span = window.end - window.start
@@ -520,12 +544,21 @@ def _control_playback(state, action, now, track, window, *, rate=None):
 
 def render(*, linked=False):
     page_title("联动分析" if linked else "三维诊断工作台", "通用双轴转向架 · 观测读值、规则超阈值与模型示意分别显示。")
-    render_replay_return()
+    if not linked:
+        render_replay_return()
     st.html("""<style>
       .st-key-bogie_model_card {background:var(--rv-surface,#101f31);padding:.55rem;}
       .st-key-bogie_model_card [data-testid=stVerticalBlock] {gap:.35rem;}
       .st-key-bogie_status_card [data-testid=stMetricValue] {font-variant-numeric:tabular-nums;font-size:1.4rem;}
       .st-key-bogie_status_card [data-testid=stVerticalBlock] {gap:.55rem;}
+      .st-key-bogie_parameters [data-testid=stVerticalBlock],
+      .st-key-bogie_transport [data-testid=stVerticalBlock] {gap:.35rem;}
+      .st-key-bogie_status_card:has(.bogie-readings) {gap:.58rem}
+      .bogie-readings {margin:0}
+      .bogie-readings > div {display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;
+        padding:.42rem 0;border-bottom:1px solid var(--rv-line,#34485e)}
+      .bogie-readings dt {font-size:.86rem}
+      .bogie-readings dd {margin:0;font-size:1.12rem;font-weight:650;font-variant-numeric:tabular-nums}
     </style>""")
     target = st.session_state.pop("bogie_evidence_target", None)
     batch_target = st.session_state.pop("bogie_batch_target", None)
@@ -548,20 +581,37 @@ def render(*, linked=False):
         st.session_state["bogie_source"] = DEMO if fictional else HISTORY
     if requested and "threshold" in requested:
         st.session_state["bogie_threshold"] = requested["threshold"]
-    toolbar = st.columns([1.4, 1, 1], gap="small", vertical_alignment="top")
-    main = st.container()
-    with toolbar[0]:
-        if linked and st.session_state.get("bogie_source") not in choices:
-            st.session_state["bogie_source"] = choices[0]
-        source = st.radio("数据来源", choices, key="bogie_source", horizontal=True)
-    with toolbar[1]:
+    if linked:
+        with st.container(key="bogie_parameters", gap="xsmall"):
+            if st.session_state.get("bogie_source") not in choices:
+                st.session_state["bogie_source"] = choices[0]
+            history_selected = st.session_state["bogie_source"] == HISTORY
+            controls = st.columns([1.25, 1.15, 1.3, 1, 1.2] if history_selected else [1.25, 1.3, 1, 1.2],
+                                  gap="small", vertical_alignment="bottom")
+            source_slot = controls[0]
+            vehicle_slot = controls[1] if history_selected else st
+            batch_slot, threshold_slot, compare_slot = controls[-3:]
+            source = source_slot.selectbox("数据来源", choices, key="bogie_source")
+            provenance_slot, inspection_slot, evidence_slot = st.columns(
+                [1.3, 1.2, 1], gap="small", vertical_alignment="center")
+        main = st.container()
+        feedback = st.container()
+    else:
+        source_slot, batch_slot, inspection_slot = st.columns([1.4, 1, 1], gap="small", vertical_alignment="top")
+        main = st.container()
+        feedback = st
+        vehicle_slot = provenance_slot = batch_slot
+        threshold_slot = evidence_slot = source_slot
+        compare_slot = inspection_slot
+        source = source_slot.radio("数据来源", choices, key="bogie_source", horizontal=True)
+    with batch_slot:
         teaching = st.selectbox("教学场景", list(TEACHING), key="bogie_teaching") if source == TEACH else next(iter(TEACHING))
-        if source == HISTORY:
+        if source == HISTORY and not linked:
             st.caption("历史导入样本；模型运动为示意，不用于反推位移、轮轨力或故障。")
         selection = (source,)
         synthetic = False
         try:
-            selection, load, synthetic = _load(source, requested)
+            selection, load, synthetic = _load(source, requested, vehicle_control=vehicle_slot, batch_control=batch_slot)
             if selection != st.session_state.get("bogie_selection") or (requested and (target or requested_scope)):
                 track = load() if load else None
                 st.session_state["bogie_track"] = track
@@ -574,7 +624,7 @@ def render(*, linked=False):
         except (ValueError, TypeError, KeyError, OverflowError, sqlite3.Error, OSError):
             st.error("无法读取有效的运行数据，请检查批次后重试。")
             track = None
-    with toolbar[0]:
+    with threshold_slot:
         if "bogie_threshold" not in st.session_state:
             st.session_state["bogie_threshold"] = 1.0
         threshold = st.session_state["bogie_threshold"]
@@ -583,45 +633,55 @@ def render(*, linked=False):
                                         value=None, step=0.1, key="bogie_threshold")
         if threshold is None:
             threshold = 1.0
-            st.caption("输入为空，使用默认阈值 1.0 m/s²。")
+            (feedback if linked else st).caption("输入为空，使用默认阈值 1.0 m/s²。")
         if requested and batch_target and not target and batch_target["batch_id"] is not None:
             expected_batch = ((DEMO, batch_target["batch_id"]) if fictional else
                               (HISTORY, batch_target["vehicle_id"], batch_target["batch_id"]))
             if track is None or selection != expected_batch:
-                st.warning("未能打开入口指定的批次，请核对车辆和批次。")
+                (feedback if linked else st).warning("未能打开入口指定的批次，请核对车辆和批次。")
             elif requested_scope is not None:
                 if isinstance(requested_scope, ReplayEvidenceScope) and requested_scope.matches_track(track):
                     first, last = requested_scope.first_row, requested_scope.last_row
                     _open_window(track, threshold,
                                  EventLoop("所选分析范围", track.offsets[first], track.offsets[last], first, last))
                 else:
-                    st.warning("分析窗口与当前批次的观测记录不匹配，请回到运行分析重新选择。")
+                    (feedback if linked else st).warning("分析窗口与当前批次的观测记录不匹配，请回到运行分析重新选择。")
+    if linked:
+        with provenance_slot:
+            if synthetic:
+                render_synthetic_badge()
+            elif source == HISTORY:
+                st.caption("历史导入样本 · 模型运动为示意")
+    with evidence_slot:
         if source == DEMO and track is not None:
             st.button("核查虚构证据 →", key="bogie_demo_evidence", on_click=navigate,
                       args=("AI 智能分析中心",), kwargs={
                           "ai_center_demo": True, "ai_demo_batch": selection[1],
                           "ai_demo_threshold": threshold,
-                      })
-    with toolbar[2]:
+                      }, width="stretch" if linked else "content")
+    with compare_slot:
         comparison = st.toggle("对照未超阈值样本" if source != TEACH else "对照正常运动",
                                key="bogie_compare", disabled=source != TEACH and track is None,
                                help="暂停在异常样本后，查找同一采样段内相距不超过 10 秒的未超阈值样本。")
+    with inspection_slot:
         with st.expander("视角与部件"):
             renderer = st.selectbox("渲染方式", [WEBGL, COMPAT] if webgl_available() else [COMPAT],
                                     key="bogie_renderer")
             inspection = _inspection_controls(source, comparison)
-        camera_group = speed_tolerance = None
-        if comparison and track is not None:
-            speed_tolerance = st.selectbox("参照速度差上限", [None, 1.0, 3.0, 5.0, 10.0], index=3,
-                                          format_func=lambda value: "不限速度" if value is None else f"{value:g} km/h",
-                                          key="bogie_compare_speed",
-                                          help="与当前异常样本比较。找不到符合条件的样本时，不会自动放宽范围。")
-        if comparison and renderer == WEBGL:
-            if st.toggle("联动两侧镜头", value=True, key="bogie_link_cameras",
-                         help="同步旋转、平移和缩放。零件选择、隐藏和剖切仍各自独立。"):
-                if "bogie_camera_pair" not in st.session_state:
-                    st.session_state["bogie_camera_pair"] = token_urlsafe(18)
-                camera_group = st.session_state["bogie_camera_pair"]
+    camera_group = speed_tolerance = None
+    with (feedback if linked else inspection_slot):
+        with (st.expander("对照设置") if linked and comparison else nullcontext()):
+            if comparison and track is not None:
+                speed_tolerance = st.selectbox("参照速度差上限", [None, 1.0, 3.0, 5.0, 10.0], index=3,
+                                              format_func=lambda value: "不限速度" if value is None else f"{value:g} km/h",
+                                              key="bogie_compare_speed",
+                                              help="与当前异常样本比较。找不到符合条件的样本时，不会自动放宽范围。")
+            if comparison and renderer == WEBGL:
+                if st.toggle("联动两侧镜头", value=True, key="bogie_link_cameras",
+                             help="同步旋转、平移和缩放。零件选择、隐藏和剖切仍各自独立。"):
+                    if "bogie_camera_pair" not in st.session_state:
+                        st.session_state["bogie_camera_pair"] = token_urlsafe(18)
+                    camera_group = st.session_state["bogie_camera_pair"]
     located_event_channel = None
     if target and requested:
         row = None
@@ -645,20 +705,20 @@ def render(*, linked=False):
         if row is not None:
             located_event_channel = f"{target['axis']}_accel"
             _seek(track.offsets[row], row)
-            st.success("已定位到虚构演示的异常样本。" if fictional else
+            feedback.success("已定位到虚构演示的异常样本。" if fictional else
                        "已定位到所选统计证据的异常样本。")
         else:
-            st.warning("无法唯一定位对应的异常样本。数据可能已变化，或旧证据包含同一时刻的多个候选；"
+            feedback.warning("无法唯一定位对应的异常样本。数据可能已变化，或旧证据包含同一时刻的多个候选；"
                        "请回到运行分析重新核查证据。")
     active_loop = st.session_state.get(LOOP_KEY)
     if active_loop and (active_loop["track"] is not track or active_loop["threshold"] != threshold):
         _clear_loop(pause=active_loop["track"] is track)
         active_loop = None
-        st.caption("数据或阈值已变化，已退出原异常区段窗口。")
+        feedback.caption("数据或阈值已变化，已退出原异常区段窗口。")
     window = active_loop["window"] if active_loop else None
     static_window = window is not None and not window.timed
     with main:
-        if synthetic:
+        if synthetic and not linked:
             render_synthetic_badge()
         if notice := st.session_state.pop("cp_window_notice", None):
             st.warning(notice)
@@ -681,7 +741,7 @@ def render(*, linked=False):
             st.button("在 Copilot 核查此窗口", key="bogie_window_copilot", on_click=open_replay_copilot,
                       args=(selection, track, window, threshold), icon=":material/forum:")
             _window_evidence(track, window, selection, threshold)
-        with transport, st.container(horizontal=True, vertical_alignment="bottom"):
+        with transport, st.container(horizontal=True, vertical_alignment="bottom", gap="xsmall"):
             action = None
             if st.button("播放", key="bogie_play", icon=":material/play_arrow:", type="primary",
                          disabled=static_window or inspection.exploded or state.playing or duration == 0):
@@ -692,7 +752,8 @@ def render(*, linked=False):
                          help="返回当前回放窗口的首条观测。" if window else "返回当前回放起点。"):
                 action = "reset"
             rate = st.selectbox("播放速度", [0.5, 1., 2., 4.], index=1, width=110, key="bogie_rate",
-                                disabled=static_window, format_func=lambda x: f"{x:g}×")
+                                disabled=static_window, format_func=lambda x: f"{x:g}×",
+                                label_visibility="collapsed" if linked else "visible")
         if rate != state.rate:
             state = _control_playback(state, "rate", monotonic(), track, window, rate=rate)
         if action:
@@ -759,4 +820,7 @@ def render(*, linked=False):
             st.fragment(run_every=(0.15 if track is None else 0.4) if state.playing else None)(_display)(
                 track, duration, threshold, st.session_state.get("bogie_gap_cutoff"),
                 teaching, inspection, event_index, show_signals, window, renderer, source,
-                selection, camera_group, speed_tolerance, snapshot, channel, synthetic=synthetic)
+                selection, camera_group, speed_tolerance, snapshot, channel, synthetic=synthetic, compact=linked)
+    if linked:
+        with feedback:
+            render_replay_return()

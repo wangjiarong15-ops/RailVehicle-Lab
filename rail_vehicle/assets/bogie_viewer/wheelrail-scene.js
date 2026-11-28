@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {OrbitControls} from "./vendor/OrbitControls.js";
-import {addCarbodyDetails, carbodyShell, vehicleAssembly} from "./vehicle-details.js";
+import {addBogieMounts, addCarbodyDetails, carbodyShell, installCarbody, vehicleAssembly} from "./vehicle-details.js";
 
 const Y=new THREE.Vector3(0,1,0);
 const UP=new THREE.Vector3(0,0,1);
@@ -20,7 +20,7 @@ export function wheelRailFrameParts(detailed) {
   return [...ids,...wheelParts].flatMap(id=>{
     const {spec,meshes}=detailed.parts.get(id);
     const carrier=ids.includes(id)?"frame":spec.spin?"spin":"bearing";
-    return meshes.map(mesh=>({carrier,id,geometry:mesh.geometry,material:mesh.material,
+    return meshes.map(mesh=>({carrier,id,geometry:mesh.geometry,material:mesh.material,unit:detailed.unit,
       matrix:inspectionToVehicle.clone().multiply(carrier==="frame"?mesh.matrixWorld:
         toAxle.clone().multiply(mesh.matrixWorld)),
       modelRadius:detailed.dimensions.tread_radius,modelHalfGauge:detailed.dimensions.wheel_centres/2,
@@ -28,7 +28,7 @@ export function wheelRailFrameParts(detailed) {
   });
 }
 
-export function wheelRailScene(canvas, invalidate, environment, route, dims, frameParts) {
+export function wheelRailScene(canvas, invalidate, environment, route, dims, frameParts, carbodyAsset) {
   const scene=new THREE.Scene();
   scene.environment=environment;
   scene.environmentIntensity=.66;
@@ -101,9 +101,14 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   const roots=Array.from({length:7},()=>new THREE.Group());
   scene.add(...roots);
   const span=dims.bogie_half_spacing+2.5;
-  put(roots[0],own(carbodyShell(span)),"cabin");
-  put(roots[0],cube,"glass",[0,0,-.78],[2*span,2.72,.12]);
-  addCarbodyDetails(roots[0],span,dims.bogie_half_spacing,put,cube,materials,own);
+  if (carbodyAsset) {
+    installCarbody(roots[0],carbodyAsset,own).setLength(span,dims.bogie_half_spacing,1.86);
+    addBogieMounts(roots[0],dims.bogie_half_spacing,put,cube);
+  } else {
+    put(roots[0],own(carbodyShell(span)),"cabin");
+    put(roots[0],cube,"glass",[0,0,-.78],[2*span,2.72,.12]);
+    addCarbodyDetails(roots[0],span,dims.bogie_half_spacing,put,cube,materials,own);
+  }
   for(const root of roots.slice(1,3)) {
     if (frameParts.length) {
       for (const part of frameParts.filter(part=>part.carrier==="frame")) {

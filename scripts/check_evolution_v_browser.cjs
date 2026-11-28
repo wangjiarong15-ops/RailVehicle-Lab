@@ -20,6 +20,7 @@ function iframe(page) {
 async function verifyTrack(frame) {
   const viewport=frame.locator('#workbench[data-wheelrail="true"]');
   await viewport.waitFor({timeout:45000});
+  assert.equal(await viewport.getAttribute("data-carbody"),"blender");
   assert.equal(await viewport.getAttribute("data-wheelrail-glb"),"true");
   const slider=frame.locator("#sim-time");
   await slider.evaluate(node=>{

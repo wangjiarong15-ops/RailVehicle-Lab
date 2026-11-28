@@ -6,7 +6,7 @@ import {inspection} from "./interaction.js";
 import {materials, studio} from "./lighting.js";
 import {motionClock} from "./motion.js";
 import {responsePlayer} from "./response-player.js";
-import {loadDetailedModel} from "./model-loader.js";
+import {loadCarbody, loadDetailedModel} from "./model-loader.js";
 import {playbackBatches} from "./playback-batches.js";
 import {partBrowser} from "./part-browser.js";
 import {measurement} from "./measurement.js";
@@ -15,7 +15,9 @@ import {exportInspectionPng} from "./inspection-export.js";
 import {viewBookmarks} from "./view-bookmarks.js";
 import {sensorMarker} from "./sensor-marker.js";
 import {vehicleOverview} from "./vehicle-overview.js";
+import {updateAssemblyPanel} from "./vehicle-assembly-debug.js";
 import {wheelRailFrameParts, wheelRailScene} from "./wheelrail-scene.js";
+import {inspectionToolbar} from "./toolbar.js";
 
 async function readAssembly(path, signal) {
   const response = await fetch(path, {signal});
@@ -29,9 +31,10 @@ async function readAssembly(path, signal) {
 
 export async function mount(sendValue, lifetime) {
   const loadStarted=performance.now();
-  const [layout, detailed] = await Promise.all([
-    readAssembly("./assembly-layout.json", lifetime).catch(() => null), loadDetailedModel(lifetime),
+  const [layout, detailed, carbody] = await Promise.all([
+    readAssembly("./assembly-layout.json", lifetime).catch(() => null), loadDetailedModel(lifetime), loadCarbody(lifetime),
   ]);
+  if (lifetime.aborted) carbody?.dispose();
   lifetime.throwIfAborted();
   // Older bundles carry the same layout in the full procedural mesh document.
   let data = layout;
@@ -40,10 +43,13 @@ export async function mount(sendValue, lifetime) {
       data = await readAssembly("./assembly.json", lifetime);
       if (!detailed && !data.mesh?.length) throw new Error("Missing fallback geometry");
     } catch (cause) {
+      carbody?.dispose();
       throw new Error("assembly-unavailable", {cause});
     }
   }
   const workbench = document.querySelector("#workbench");
+  workbench.dataset.carbody = carbody ? "blender" : "procedural";
+  const toolbar = inspectionToolbar(workbench, lifetime);
   lifetime.throwIfAborted();
   const surface = document.querySelector("#surface");
   const message = document.querySelector("#message");
@@ -124,6 +130,10 @@ export async function mount(sendValue, lifetime) {
   const shellButton = document.getElementById("vehicle-shell");
   const heatButton = document.getElementById("vehicle-heat");
   const heatNote = document.getElementById("twin-heat-note");
+  const assemblyButton = document.getElementById("assembly-debug");
+  const assemblyPanel = document.getElementById("assembly-panel");
+  const assemblyCheck = document.getElementById("assembly-check");
+  const assemblyViews = document.getElementById("assembly-views");
   const twinPanes = document.getElementById("twin-panes");
   const forcesButton=document.getElementById("wheelrail-forces");
   const wheelFocusButton=document.getElementById("wheelrail-focus");
@@ -134,7 +144,28 @@ export async function mount(sendValue, lifetime) {
   const valuesPanel=document.getElementById("solver-values-panel");
   const valuesText=document.getElementById("solver-values");
   let advanced, advancedOther, advancedId, showForces=false;
-  let overview, comparison, overviewActive = false, heat = false;
+  let overview, comparison, overviewActive = false, heat = false, debugAssembly = false, lastAssemblyReadout = -Infinity;
+  function assemblyVisibility() {
+    const visible = overviewActive && Boolean(serverArgs?.simulation?.twin);
+    const active = visible && debugAssembly;
+    assemblyButton.hidden = assemblyCheck.hidden = !visible;
+    assemblyPanel.hidden = assemblyViews.hidden = !active;
+    assemblyButton.setAttribute("aria-pressed", String(active));
+    overview?.setAssemblyDebug(active);
+    comparison?.setAssemblyDebug(active);
+  }
+  assemblyButton.addEventListener("click",()=>{
+    debugAssembly = !debugAssembly;
+    lastAssemblyReadout = -Infinity;
+    assemblyVisibility();
+    invalidate();
+  },{signal:lifetime});
+  assemblyViews.addEventListener("click",event=>{
+    const view = event.target.closest("[data-assembly-view]")?.dataset.assemblyView;
+    if (!view) return;
+    viewControl.value = view;
+    chooseView();
+  },{signal:lifetime});
   function overviewLayout() {
     const split = (overviewActive || Boolean(advanced)) && Boolean(serverArgs?.simulation?.alternative);
     overview?.resize(split ? width/2 : width,height);
@@ -144,6 +175,7 @@ export async function mount(sendValue, lifetime) {
     twinPanes.hidden = !split;
     heatButton.hidden = !(overviewActive && serverArgs?.simulation?.twin);
     heatNote.hidden = heatButton.hidden || !heat;
+    assemblyVisibility();
   }
   function configureAdvanced(next){
     const sim=next.simulation;
@@ -160,9 +192,9 @@ export async function mount(sendValue, lifetime) {
     wheelFocusButton.setAttribute("aria-pressed","false");
     if(sim?.advanced){
       const spec=sim.advanced;
-      advanced=wheelRailScene(canvas,invalidate,scene.environment,spec.track,spec.geometry,wheelRailParts);
+      advanced=wheelRailScene(canvas,invalidate,scene.environment,spec.track,spec.geometry,wheelRailParts,carbody);
       if(sim.alternative){
-        advancedOther=wheelRailScene(canvas,invalidate,scene.environment,spec.track,spec.geometry,wheelRailParts);
+        advancedOther=wheelRailScene(canvas,invalidate,scene.environment,spec.track,spec.geometry,wheelRailParts,carbody);
         advancedOther.controls.enabled=false;
       }
       modelStatus.textContent=wheelRailParts.length?"轮轨计算 · GLB 构架与四组轮对":"轮轨计算 · 兼容构架";
@@ -230,17 +262,19 @@ export async function mount(sendValue, lifetime) {
   };
   function changeOverview(active) {
     if (active && !overview) {
-      overview = vehicleOverview(canvas, invalidate, scene.environment, serverArgs.simulation.coupled.dimensions);
+      overview = vehicleOverview(canvas,invalidate,scene.environment,serverArgs.simulation.coupled.dimensions,
+        wheelRailParts,carbody);
     }
     overviewActive = active;
     if (overview) overview.controls.enabled = active;
     rig.controls.enabled = !active;
     workbench.dataset.vehicleOverview = String(active);
+    workbench.dataset.overviewRunningGear = wheelRailParts.length ? "glb" : "procedural";
     overviewButton.setAttribute("aria-pressed", String(active));
     overviewButton.textContent = active ? "检查转向架 GLB" : "整车总览";
     shellButton.hidden = !active;
     overviewLayout();
-    modelStatus.textContent = active ? "刚体整车示意 · " + (detailed ? "数值驱动" : "局部 GLB 不可用") :
+    modelStatus.textContent = active ? "整车结构示意 · 数值驱动" + (carbody ? "" : " · 兼容车体") :
       detailed ? "Blender 精细模型" : "兼容几何 · GLB 不可用";
     canvas.setAttribute("aria-label", active ? "可旋转的整车与前后转向架" : "可旋转的三维转向架");
     if (active) overview.reset(args?.view);
@@ -264,11 +298,15 @@ export async function mount(sendValue, lifetime) {
   copilotInspection.onclick = () => {
     if (!args?.copilotInspection || !detailed || args.replayRunning || args.spread) return;
     const cut = section.capture();
-    sendValue({schema:"rail.bogie-inspection.v1", part_id:detailed.parts.has(selection) ? selection : null,
+    const inspection = {schema:"rail.bogie-inspection.v1", part_id:detailed.parts.has(selection) ? selection : null,
       view:args.view, surface:surfaceMode.value, isolated:detailed.parts.has(isolated) ? isolated : null,
-      cut_axis:cut.enabled ? cut.axis : null, cut_m:cut.enabled ? cut.position : null});
+      cut_axis:cut.enabled ? cut.axis : null, cut_m:cut.enabled ? cut.position : null};
+    const captureId = args.compactToolbar ? crypto.getRandomValues(new Uint32Array(2)).join("-") : null;
+    sendValue(captureId ? {capture_id:captureId, inspection} : inspection);
   };
   const fullScreen = document.querySelector("#full-screen");
+  fullScreen.title = "全屏";
+  fullScreen.setAttribute("aria-label", fullScreen.title);
   fullScreen.hidden = !document.fullscreenEnabled;
   fullScreen.onclick = async () => {
     try {
@@ -277,7 +315,9 @@ export async function mount(sendValue, lifetime) {
     } catch { setExportStatus("浏览器未允许此视窗进入全屏。"); }
   };
   document.onfullscreenchange = () => {
-    fullScreen.textContent = document.fullscreenElement ? "退出全屏" : "全屏";
+    fullScreen.title = document.fullscreenElement ? "退出全屏" : "全屏";
+    fullScreen.setAttribute("aria-label", fullScreen.title);
+    fullScreen.querySelector(".tool-label").textContent = fullScreen.title;
     size();
     invalidate();
   };
@@ -433,6 +473,7 @@ export async function mount(sendValue, lifetime) {
     illumination.platform.visible = args.rails && !isolated;
     hideControl.disabled = !available || !assembly.partNodes.has(part);
     restoreControl.disabled = !hidden.size;
+    toolbar.describePartActions(part);
     invalidate();
   }
   function showChannel() {
@@ -653,7 +694,8 @@ export async function mount(sendValue, lifetime) {
       try {
         if (pose.alternative) {
           if (!comparison) {
-            comparison = vehicleOverview(canvas,invalidate,scene.environment,serverArgs.simulation.coupled.dimensions);
+            comparison = vehicleOverview(canvas,invalidate,scene.environment,serverArgs.simulation.coupled.dimensions,
+              wheelRailParts,carbody);
             comparison.setShellTransparency(shellButton.getAttribute("aria-pressed")==="true");
             overviewLayout();
           }
@@ -670,6 +712,10 @@ export async function mount(sendValue, lifetime) {
         renderer.setScissorTest(false);
         renderer.setViewport(0,0,width,height);
         renderer.clippingPlanes = clipping;
+      }
+      if (!assemblyCheck.hidden && (!simulationPlaying || now-lastAssemblyReadout>=100)) {
+        lastAssemblyReadout = now;
+        updateAssemblyPanel(assemblyPanel,assemblyCheck,overview.assemblyState(),pose.alternative ? comparison?.assemblyState() : null);
       }
       dirty = false;
       Object.assign(workbench.dataset, {
@@ -746,11 +792,12 @@ export async function mount(sendValue, lifetime) {
     bookmarks.dispose();
     for (const pair of variants.values()) for (const mat of Object.values(pair)) mat.dispose();
     batches?.dispose();
-    assembly.dispose();
     overview?.dispose();
     comparison?.dispose();
     advanced?.dispose();
     advancedOther?.dispose();
+    carbody?.dispose();
+    assembly.dispose();
     gauge.dispose();
     section.dispose();
     const disposable = new Set(Object.values(finishes).flat());
@@ -799,6 +846,7 @@ export async function mount(sendValue, lifetime) {
     const view = localView || (review ? "侧视图" : next.view);
     args = review ? {...next, view, visible: next.relatedReview, rails: false, focus: null, labels: true}
       : {...next, ...bookmarkDisplay, view, rails: (bookmarkDisplay?.rails ?? next.rails) && view !== "底视图"};
+    toolbar.setCompact(Boolean(args.compactToolbar));
     copilotInspection.hidden = !args.copilotInspection || !detailed;
     copilotInspection.disabled = Boolean(args.replayRunning || args.spread);
     if (args.replayRunning || transition) {

@@ -219,7 +219,11 @@ async function audit(browser, width, height) {
     // The still-unexcited rear bogie can receive a tiny load through the carbody.
     assert(rearOffsets.every(value=>Number.isFinite(value) && Math.abs(value)<1e-9));
     await sidebar.getByRole("button",{name:/联动分析$/}).click();
-    await source.getByText("内置虚构演示",{exact:true}).click();
+    const linkedSource = source.getByRole("combobox");
+    if (await linkedSource.inputValue() !== "内置虚构演示") {
+      await linkedSource.click();
+      await page.getByRole("option",{name:"内置虚构演示",exact:true}).click();
+    }
     await frame.locator("#axle-labels").waitFor({state:"hidden"});
     await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     const plotSelector = ".st-key-bogie_curves .js-plotly-plot";
@@ -240,14 +244,20 @@ async function audit(browser, width, height) {
         if (attempt === 1) throw error;
       }
     }
-    await frame.locator("#browse-parts").click();
+    const toggleLinkedParts = async () => {
+      const more = frame.locator("#more-tools");
+      if (await more.isVisible() && await more.getAttribute("open") === null)
+        await more.locator("summary").click();
+      await frame.locator("#browse-parts").click();
+    };
+    await toggleLinkedParts();
     await frame.locator("#part-query").fill("coil_a_l");
     await frame.locator(".part-row:visible").first().click();
     await frame.locator("#channel-context").filter({hasText:/第 16 行.*垂向.*安装点未知/}).waitFor();
     await frame.locator("#part-query").fill("motor_a");
     await frame.locator(".part-row:visible").first().click();
     await frame.getByText("此批次无该部件专用通道",{exact:true}).waitFor();
-    await frame.locator("#browse-parts").click();
+    await toggleLinkedParts();
     await page.locator(".st-key-bogie_seek").getByRole("slider").focus();
     await page.keyboard.press("End");
     await page.locator(".st-key-bogie_status_card").getByText(/第 120\/120 条/).waitFor();

@@ -376,7 +376,7 @@ async function openReplayEvent(page, data) {
   await page.getByText("内置虚构演示", {exact: true}).click();
   await page.getByText(/定位超阈值区段（/).click();
   await button(page, "定位区段起点").click();
-  await until(data, (d) => d.highlighted.length > 0, "Replay did not highlight event");
+  await until(data, (d) => Boolean(d.highlighted), "Replay did not highlight event");
   await page.getByText(/第 31\/120 条/).waitFor();
 }
 

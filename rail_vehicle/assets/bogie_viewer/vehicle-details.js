@@ -12,6 +12,63 @@ export const vehicleAssembly = Object.freeze({
   ],
 });
 
+export function installCarbody(parent, asset, own) {
+  const envelope = new THREE.Group();
+  const model = asset.root.clone(true);
+  envelope.add(model);
+  parent.add(envelope);
+  const shell = model.getObjectByName("coach_shell");
+  const equipment = model.getObjectByName("coach_underfloor_equipment");
+  const transparent = new Map();
+  return {
+    setLength(halfLength, bogieSpacing, bogieHalfLength) {
+      envelope.scale.x = halfLength / asset.halfLength;
+      // Leave the bogie sweep free of the removable central cabinets on short display configurations.
+      equipment.visible = bogieSpacing - bogieHalfLength >= asset.equipmentHalfLength * envelope.scale.x + .20;
+    },
+    setTransparency(enabled) {
+      shell.traverse(piece => {
+        if (!piece.isMesh) return;
+        const original = piece.userData.opaqueMaterial ?? piece.material;
+        piece.userData.opaqueMaterial = original;
+        // Skin panes use a single thin lit shell in inspection mode, with glazing and trim hidden.
+        const skin = /^(body_paint|beltrail|roof_metal)$/.test(original.name);
+        piece.visible = !enabled || skin;
+        if (enabled && skin && !transparent.has(original)) {
+          const ghost = own(original.clone());
+          ghost.transparent = true;
+          ghost.opacity = .23;
+          ghost.depthWrite = false;
+          transparent.set(original, ghost);
+        }
+        piece.material = enabled && skin ? transparent.get(original) : original;
+      });
+    },
+  };
+}
+
+// These seats follow the sprung body while their longitudinal positions follow the solver's bogie spacing.
+export function addBogieMounts(root, spacing, put, cube, seatBottom=vehicleAssembly.secondarySeat.vertical,
+                               seatHalfSpan=vehicleAssembly.secondarySeat.lateral) {
+  const crossmembers = [-1,1].map(sign => {
+    const mount = new THREE.Group();
+    mount.position.x = sign*spacing;
+    root.add(mount);
+    put(mount,cube,"frame",[0,0,-.80],[.68,2.70,.18]);
+    put(mount,cube,"steel",[0,0,-.92],[.25,.32,.13]);
+    const seats = [-1,1].map(side=>
+      put(mount,cube,"steel",[0,side*seatHalfSpan,(-.84+seatBottom)/2],
+        [.46,.47,-.84-seatBottom]));
+    return {mount,sign,seats};
+  });
+  return {
+    moveTo(nextSpacing) {
+      for (const {mount,sign} of crossmembers) mount.position.x = sign*nextSpacing;
+    },
+    seat(bogieSign,side) { return crossmembers[bogieSign===1 ? 1 : 0].seats[side===1 ? 1 : 0]; },
+  };
+}
+
 // Closed coach envelope lofted through transverse sections, in local SI metres.
 // Straight waist over the glazing, tumblehome above it and a shallow roof crown.
 export function carbodyShell(span) {
@@ -64,11 +121,7 @@ export function addCarbodyDetails(root,span,spacing,put,cube,materials,own) {
     put(root,cube,"frame",[0,side*1.29,floor+.01],[2*span-1.13,.12,.20]);
   }
   skinInstances(root,cube,materials.glass,glazing,own);
-  for(const station of [-spacing,spacing]){
-    put(root,cube,"frame",[station,0,-.80],[.68,2.70,.18]);
-    put(root,cube,"steel",[station,0,-.92],[.25,.32,.13]);
-    for(const side of [-1,1])put(root,cube,"steel",[station,side*vehicleAssembly.secondarySeat.lateral,-.875],[.46,.47,.065]);
-  }
+  addBogieMounts(root,spacing,put,cube);
   for(const sign of [-1,1]){
     put(root,cube,"frame",[sign*(span-.18),0,-.75],[.42,1.89,.16]);
     put(root,cube,"steel",[sign*(span+.10),0,-.80],[.41,.19,.16]);

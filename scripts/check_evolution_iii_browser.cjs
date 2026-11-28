@@ -34,7 +34,7 @@ async function audit(browser, width, height, theme) {
   try {
     await openLab();
     const frame = page.frameLocator('iframe[title*="bogie_viewer"]').first();
-    const viewer = frame.locator('#workbench[data-model="glb"][data-status="ready"][data-vehicle-overview="true"]');
+    const viewer = frame.locator('#workbench[data-model="glb"][data-status="ready"][data-vehicle-overview="true"][data-carbody="blender"][data-overview-running-gear="glb"]');
     await viewer.waitFor();
     const slider = frame.locator("#sim-time");
     await frame.locator("#lateral-peak").click();
@@ -132,6 +132,17 @@ async function audit(browser, width, height, theme) {
     await page.getByRole("heading",{name:"整车虚拟试验台",exact:true}).waitFor();
     await page.getByText(/19 自由度线性教学计算 · 积分步长 0.5 ms/).waitFor();
     assert.equal(await page.getByTestId("stException").count(),0);
+    if (width === 1366) {
+      await page.route("**/carbody.glb", route => route.fulfill({status:200,body:"GLB corrupt fixture"}));
+      await openLab();
+      const fallback = frame.locator('#workbench[data-carbody="procedural"][data-vehicle-overview="true"][data-overview-running-gear="glb"]');
+      await fallback.waitFor();
+      await frame.locator("#sim-next").click();
+      assert.equal(await frame.locator("#sim-time").inputValue(),"1");
+      await fallback.evaluate(node => {
+        if (!(+node.dataset.triangles > 1000)) throw Error("兼容车体未完成渲染");
+      });
+    }
     assert.deepEqual(errors,[]);
     console.log(`${width}x${height} ${theme}: synchronized overview and GLB, archival replay, two Copilot tools and PDF; ${stats}.`);
   } catch(error) {

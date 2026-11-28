@@ -53,7 +53,7 @@ function inspect(gltf, contract) {
     if (material?.isMeshStandardMaterial && surfaceRoughness.has(material.name))
       material.roughness = surfaceRoughness.get(material.name);
   }
-  return {root, parts, dimensions:contract.dimensions};
+  return {root, parts, dimensions:contract.dimensions, unit:contract.units};
 }
 
 function disposeRejected(gltf) {
@@ -63,6 +63,40 @@ function disposeRejected(gltf) {
     for (const material of [object.material].flat().filter(Boolean)) resources.add(material);
   });
   resources.forEach((resource) => resource.dispose());
+}
+
+export async function loadCarbody(lifetime) {
+  let gltf;
+  try {
+    const signal = AbortSignal.any([lifetime, AbortSignal.timeout(6000)]);
+    const [asset, {GLTFLoader}] = await Promise.all([
+      fetch("./carbody.glb", {signal}), import("./vendor/loaders/GLTFLoader.js"),
+    ]);
+    if (!asset.ok) return null;
+    const manager = new THREE.LoadingManager();
+    manager.setURLModifier(() => { throw new Error("Carbody GLB must be self-contained"); });
+    gltf = await new GLTFLoader(manager).parseAsync(await asset.arrayBuffer(), "");
+    signal.throwIfAborted();
+    const coach = gltf.scene.getObjectByName("rail_carbody");
+    const shell = coach?.getObjectByName("coach_shell");
+    const base = coach?.getObjectByName("coach_underframe");
+    const equipment = base?.getObjectByName("coach_underfloor_equipment");
+    const halfLength = coach?.userData.rail_half_length;
+    const hasMesh = layer => layer && layer.getObjectByProperty("isMesh", true);
+    if (coach?.userData.rail_contract !== 1 || coach.userData.rail_units !== "m" ||
+        !Number.isFinite(halfLength) || halfLength <= 0 || !hasMesh(shell) || !hasMesh(equipment))
+      throw new Error("Invalid carbody assembly");
+    const root = new THREE.Group();
+    root.rotation.x = Math.PI / 2; // Same glTF Y-up to vehicle Z-up transform as the bogie asset.
+    root.add(gltf.scene);
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(equipment);
+    const equipmentHalfLength = Math.max(-bounds.min.x, bounds.max.x);
+    return {root, halfLength, equipmentHalfLength, dispose: () => disposeRejected(gltf)};
+  } catch {
+    disposeRejected(gltf);
+    return null;
+  }
 }
 
 export async function loadDetailedModel(lifetime) {

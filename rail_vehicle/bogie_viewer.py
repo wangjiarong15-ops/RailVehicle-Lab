@@ -18,11 +18,11 @@ def webgl_available():
         "assembly-layout.json", "bogie.glb", "model_contract.json", "vendor/loaders/GLTFLoader.js",
     ))
     return has_model and all((ASSETS / name).is_file() for name in (
-        "index.html", "viewer.js", "viewer.css", "geometry.js",
+        "index.html", "viewer.js", "viewer.css", "toolbar.js", "geometry.js",
         "lighting.js", "camera.js", "camera-link.js", "interaction.js", "motion.js", "model-loader.js",
         "playback-batches.js", "part-browser.js", "measurement.js", "section-plane.js",
         "inspection-export.js", "view-bookmarks.js", "bookmark-transfer.js", "response-player.js", "sensor-marker.js",
-        "vehicle-overview.js", "wheelrail-scene.js", "vehicle-details.js",
+        "vehicle-overview.js", "wheelrail-scene.js", "vehicle-details.js", "vehicle-assembly.js", "vehicle-assembly-debug.js",
         "vendor/three.module.min.js", "vendor/three.core.min.js",
         "vendor/OrbitControls.js", "vendor/RoomEnvironment.js", "vendor/utils/BufferGeometryUtils.js",
     ))
@@ -31,7 +31,7 @@ def webgl_available():
 def render_webgl(*, mode, phase, state, visible, highlight, view, focus, labels, rails,
                  exploded, spread, camera_revision, continuous, height, key, export_context=None, reference=False,
                  periodic=False, related_review=(), camera_group=None, simulation=None, studio_command=None,
-                 sensors=None, copilot_inspection=False, synthetic=False):
+                 sensors=None, copilot_inspection=False, synthetic=False, compact_toolbar=False):
     # Keep the same widget identity on replay ticks so the orbit camera and scene stay mounted.
     component = declare_component("bogie_viewer", path=str(ASSETS))
     return component(
@@ -44,5 +44,5 @@ def render_webgl(*, mode, phase, state, visible, highlight, view, focus, labels,
         cameraGroup=camera_group, simulation=simulation, studioCommand=studio_command,
         reviewChannels=REVIEW_CHANNELS if export_context and export_context.get("sample_number") else {},
         sensors=sensors, copilotInspection=copilot_inspection,
-        syntheticLabel=SYNTHETIC_BADGE if synthetic else "",
+        syntheticLabel=SYNTHETIC_BADGE if synthetic else "", compactToolbar=compact_toolbar,
     )
