@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {OrbitControls} from "./vendor/OrbitControls.js";
-import {addCarbodyDetails, vehicleAssembly} from "./vehicle-details.js";
+import {addCarbodyDetails, carbodyShell, vehicleAssembly} from "./vehicle-details.js";
 
 const Y=new THREE.Vector3(0,1,0);
 const UP=new THREE.Vector3(0,0,1);
@@ -8,10 +8,19 @@ const UP=new THREE.Vector3(0,0,1);
 export function wheelRailFrameParts(detailed) {
   const ids=["side_beam_l","side_beam_r","cross_members","motor_a","motor_b"];
   if (!detailed || ids.some(id=>!detailed.parts.has(id))) return [];
-  // Take the validated GLB in its rest pose before the separate inspection scene moves it.
-  return ids.flatMap(id=>detailed.parts.get(id).meshes.map(mesh=>({
-    geometry:mesh.geometry,matrix:mesh.matrixWorld.clone(),paint:id.startsWith("motor")?"motor":"frame",
-  })));
+  const wheelParts=["axle_a", ...["wheel","disc","axlebox","caliper"].flatMap(
+    name=>["l","r"].map(side=>name+"_a_"+side))];
+  // Capture rest matrices before the inspection assembly reparents the meshes.
+  const axle=detailed.parts.get("axle_a").spec.origin;
+  const toAxle=new THREE.Matrix4().makeTranslation(-axle[0],-axle[1],-axle[2]);
+  return [...ids,...wheelParts].flatMap(id=>{
+    const {spec,meshes}=detailed.parts.get(id);
+    const carrier=ids.includes(id)?"frame":spec.spin?"spin":"bearing";
+    return meshes.map(mesh=>({carrier,id,geometry:mesh.geometry,material:mesh.material,
+      matrix:carrier==="frame"?mesh.matrixWorld.clone():toAxle.clone().multiply(mesh.matrixWorld),
+      modelRadius:detailed.dimensions.tread_radius,modelHalfGauge:detailed.dimensions.wheel_centres/2,
+      lateral:spec.origin[1]}));
+  });
 }
 
 export function wheelRailScene(canvas, invalidate, environment, route, dims, frameParts) {
@@ -87,20 +96,15 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   const roots=Array.from({length:7},()=>new THREE.Group());
   scene.add(...roots);
   const span=dims.bogie_half_spacing+2.5;
-  const hull=new THREE.Shape();
-  hull.moveTo(-span,-1.07);hull.lineTo(-span+.62,-1.39);hull.lineTo(span-.62,-1.39);hull.lineTo(span,-1.07);
-  hull.lineTo(span,1.07);hull.lineTo(span-.62,1.39);hull.lineTo(-span+.62,1.39);hull.lineTo(-span,1.07);
-  hull.closePath();
-  put(roots[0],own(new THREE.ExtrudeGeometry(hull,{depth:1.70,bevelEnabled:true,bevelThickness:.08,
-    bevelSize:.065,bevelSegments:2,steps:1})),"cabin",[0,0,-.69]);
-  put(roots[0],cube,"bodyEdge",[0,0,vehicleAssembly.shell.roof-.09],[2*span-1.36,2.43,.09]);
+  put(roots[0],own(carbodyShell(span)),"cabin");
   put(roots[0],cube,"glass",[0,0,-.78],[2*span,2.72,.12]);
   addCarbodyDetails(roots[0],span,dims.bogie_half_spacing,put,cube,materials,own);
   for(const root of roots.slice(1,3)) {
     if (frameParts.length) {
-      for (const part of frameParts) {
+      for (const part of frameParts.filter(part=>part.carrier==="frame")) {
         // Geometries are shared with the validated inspection model and owned by that model.
-        const mesh=put(root,part.geometry,part.paint);
+        const mesh=new THREE.Mesh(part.geometry,part.material);
+        root.add(mesh);
         mesh.matrix.copy(part.matrix);
         mesh.matrix.elements[14]-=.95;
         mesh.matrixAutoUpdate=false;
@@ -112,6 +116,7 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   }
   const spins=roots.slice(3).map(root=>{
     const node=new THREE.Group();root.add(node);
+    if(frameParts.length) return node;
     put(node,tube,"steel",[0,0,0],[.067,2*dims.half_gauge+.56,.067]);
     for(const sign of [-1,1]){
       put(node,tread,"steel",[0,sign*dims.half_gauge,0]);
@@ -124,6 +129,20 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     }
     return node;
   });
+  // Four copies share the validated tread, disc and axlebox buffers. Only
+  // wheel-fixed parts rotate. The solver owns all four carrier poses.
+  const axleInstances=frameParts.filter(part=>part.carrier!=="frame").map(part=>{
+    const mesh=own(new THREE.InstancedMesh(part.geometry,part.material,4));
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled=false;
+    scene.add(mesh);
+    const radiusScale=dims.radius/part.modelRadius;
+    const lateralScale=part.id==="axle_a"?dims.half_gauge/part.modelHalfGauge:1;
+    const rest=new THREE.Matrix4().makeScale(radiusScale,lateralScale,radiusScale).multiply(part.matrix);
+    if(part.id.startsWith("wheel_")) rest.elements[13]+=Math.sign(part.lateral)*(dims.half_gauge-part.modelHalfGauge);
+    return {mesh,rest,carriers:part.carrier==="spin"?spins:roots.slice(3)};
+  });
+  const instancePose=new THREE.Matrix4();
   const links=[];
   for(const [high,low,station,secondary] of [[0,1,dims.bogie_half_spacing,true],[0,2,-dims.bogie_half_spacing,true],
       [1,3,dims.half_wheelbase,false],[1,4,-dims.half_wheelbase,false],[2,5,dims.half_wheelbase,false],[2,6,-dims.half_wheelbase,false]]){
@@ -152,8 +171,10 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   }
   const presets={
     vehicle:{root:0,height:4.5,vertical:0}, front_frame:{root:1,height:1.85,vertical:.12},
-    rear_frame:{root:2,height:1.85,vertical:.12},front_wheel:{root:3,height:1.45,vertical:0},
-    front_primary:{root:1,height:1.4,vertical:-.16},front_secondary:{root:1,height:1.35,vertical:.42},
+    rear_frame:{root:2,height:1.85,vertical:.12},
+    front_wheel:{root:3,height:.87,anchor:[0,-dims.half_gauge,-dims.radius*.53]},
+    front_primary:{root:1,height:.75,anchor:[dims.half_wheelbase,-1.18,-.22]},
+    front_secondary:{root:1,height:.85,anchor:[0,-1.16,.33]},
   };
   let aspect=1, focus="vehicle", centre=new THREE.Vector3(), chosenView="整体视图";
   const offsets={"整体视图":[13,-26,12],"侧视图":[0,-26,1.2],"正视图":[24,-.08,2.1],
@@ -162,7 +183,9 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   function resize(w,h){
     if(!h)return;
     aspect=w/h;
-    const height=focus==="vehicle"?Math.max(4.5,span*1.18/aspect):Math.max(presets[focus].height,2.45/aspect);
+    const preset=presets[focus];
+    const height=focus==="vehicle"?Math.max(4.5,span*1.18/aspect):
+      Math.max(preset.height,(preset.anchor?1.25:2.45)/aspect);
     camera.left=-height*aspect; camera.right=height*aspect;camera.top=height;camera.bottom=-height;
     camera.updateProjectionMatrix();
   }
@@ -192,6 +215,11 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       root.updateMatrixWorld();
     }
     for(const spin of spins)spin.rotation.y=angle;
+    for(const spin of spins)spin.updateWorldMatrix(false,false);
+    for(const {mesh,rest,carriers} of axleInstances){
+      for(const [i,carrier] of carriers.entries())mesh.setMatrixAt(i,instancePose.multiplyMatrices(carrier.matrixWorld,rest));
+      mesh.instanceMatrix.needsUpdate=true;
+    }
     for(const {high,low,station,sign,secondary,spring,damper,rod} of links){
       roots[high].localToWorld(to.set(station,sign*1.16,secondary?-.90:-.10));
       roots[low].localToWorld(from.set(0,sign*(secondary ? 1.16 : 1.20),secondary ? .17 : .14));
@@ -237,7 +265,8 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     } else {
       const preset=presets[focus];
       old.copy(centre);newCentre.copy(roots[preset.root].position);
-      if(focus==="vehicle") newCentre.z=1.45;
+      if(preset.anchor)roots[preset.root].localToWorld(newCentre.fromArray(preset.anchor));
+      else if(focus==="vehicle") newCentre.z=1.45;
       else newCentre.z+=preset.vertical;
       centre.copy(newCentre);
       if(pendingFocus){pendingFocus=false;reset();}

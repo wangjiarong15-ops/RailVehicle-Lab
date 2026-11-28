@@ -58,10 +58,17 @@ class Part:
         self.mesh.revolve("part", center, axis, profile, detail=sides)
 
     def coil(self, length):
-        steps, radial = 76, 8
+        steps, radial = 72, 8
         def centre(i):
             t = i / steps
-            return Vector((.073*cos(4*tau*t), t*length, .073*sin(4*tau*t)))
+            # Closed ends bear on the seats. Integrate a pitch ramp over the
+            # first and last half-turn, leaving constant pitch in the working turns.
+            end = .125
+            rise = (t*t/(2*end) if t < end else
+                    1-end-(1-t)**2/(2*end) if t > 1-end else t-end/2)
+            wire = .0095
+            height = wire + (length-2*wire)*rise/(1-end)
+            return Vector((.073*cos(4*tau*t), height, .073*sin(4*tau*t)))
         vertices, faces = [], []
         for i in range(steps+1):
             p = centre(i)
@@ -74,7 +81,12 @@ class Part:
                 if i:
                     a, b = (i-1)*radial+j, (i-1)*radial+(j+1)%radial
                     faces.extend(((a, b, b+radial), (a, b+radial, a+radial)))
-        self.mesh.mesh("part", None).add(vertices, faces, NAMES.index("polished"), lambda v: v)
+        # Close both cut wire ends. Spring steel is darker than a piston rod.
+        for base, reverse in ((0, True), (steps*radial, False)):
+            for j in range(1, radial-1):
+                tri = (base, base+j, base+j+1)
+                faces.append(tri[::-1] if reverse else tri)
+        self.mesh.mesh("part", None).add(vertices, faces, NAMES.index("steel"), lambda v: v)
 
     def finish(self, materials, collection, *, segment=None):
         vertices, faces, tones = [], [], []
@@ -205,11 +217,15 @@ def axlebox(p, side):
 
 
 def air_spring(p):
-    p.profile((0,0,0),(0,0,1),[(0,0,"steel"),(0,.215,"steel"),(.029,.225,"cast"),
-              (.043,.195,"rubber"),(.053,.209,"rubber"),(.075,.224,"rubber"),(.103,.224,"rubber"),
-              (.126,.200,"rubber"),(.150,.192,"rubber"),(.175,.217,"rubber"),(.207,.222,"rubber"),
-              (.229,.204,"rubber"),(.247,.186,"steel"),(.248,.224,"steel"),(.273,.230,"steel"),
-              (.289,.226,"steel"),(.289,0,"steel")], sides=36)
+    # Lower piston, returning diaphragm fold, bead clamp and upper bearing plate.
+    # Ordered axial sections allow the lower fold to turn back around the piston.
+    p.profile((0,0,0),(0,0,1),[(0,0,"steel"),(0,.202,"steel"),(.020,.211,"cast"),
+              (.032,.175,"cast"),(.093,.172,"cast"),(.096,.182,"rubber"),
+              (.071,.185,"rubber"),(.058,.196,"rubber"),(.059,.208,"rubber"),
+              (.070,.221,"rubber"),(.103,.238,"rubber"),(.145,.246,"rubber"),
+              (.185,.240,"rubber"),(.220,.221,"rubber"),(.241,.196,"rubber"),
+              (.246,.193,"steel"),(.251,.207,"steel"),(.260,.207,"steel"),
+              (.264,.232,"steel"),(.289,.226,"steel"),(.289,0,"steel")], sides=32)
     p.box((0,0,.297),(.34,.33,.033),"paint_edge",.015)
     for x in (-.134,.134):
         for y in (-.119,.119):
@@ -346,7 +362,7 @@ def link(p, anchors, kind):
         p.coil(length)
     else:
         radius = {"coupling": .062, "guide": .031, "stay": .026}[kind]
-        p.cylinder((0,0,0),(0,length,0),radius,"cast")
+        p.cylinder((0,0,0),(0,length,0),radius,"cast",16)
         for y in (0,length):
             p.cylinder((-.046,y,0),(.046,y,0),radius*1.22,"steel",16)
 
@@ -416,7 +432,16 @@ def create_scene():
         elif name.startswith("spring_seat"):
             upper = name.startswith("spring_seat_upper")
             z0,z1 = (0,.028) if upper else (-.026,0)
-            p.cylinder((0,0,z0),(0,0,z1),.106,"steel",32)
+            # Stepped spigot registers the coil bore; plate bears on the axlebox/frame.
+            sign = -1 if upper else 1
+            # The contact face is perpendicular to the rest coil axis. Bake
+            # its inclination into the mesh, preserving the rigid part frame.
+            coil_id = "coil_" + name.split("_", 3)[3]
+            _, _, start, end = anchors[contract["parts"][coil_id]["link"]]
+            axis = (Vector(end) - Vector(start)).normalized()*sign
+            p.profile((0,0,0),tuple(axis),[(-abs(z1-z0),0,"steel"),
+                (-abs(z1-z0),.100,"steel"),(-.005,.106,"steel"),(0,.104,"steel"),
+                (0,.048,"cast"),(.015,.044,"cast"),(.015,0,"cast")],16)
         elif name.startswith(("wheel_", "axlebox_")):
             (wheel if name.startswith("wheel_") else axlebox)(p,side)
         else:

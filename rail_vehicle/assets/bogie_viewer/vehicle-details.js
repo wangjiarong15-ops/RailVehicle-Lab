@@ -12,6 +12,34 @@ export const vehicleAssembly = Object.freeze({
   ],
 });
 
+// Closed coach envelope lofted through transverse sections, in local SI metres.
+// Straight waist over the glazing, tumblehome above it and a shallow roof crown.
+export function carbodyShell(span) {
+  const {width,roof,floor}=vehicleAssembly.shell;
+  const half=width/2;
+  const stations=[[-span,.79,.86],[-span+.38,.94,.96],[-span+.90,1,1],
+    [span-.90,1,1],[span-.38,.94,.96],[span,.79,.86]];
+  const section=[[-half+.18,floor+.11],[half-.18,floor+.11],[half-.03,-.51],
+    [half,-.30],[half,.75],[half-.07,.91],[half-.22,1.05],[half-.49,1.13],
+    [0,roof],[-half+.49,1.13],[-half+.22,1.05],[-half+.07,.91],[-half,.75],
+    [-half,-.30],[-half+.03,-.51]];
+  const points=[],indices=[],n=section.length;
+  for(const [i,[x,lateral,vertical]] of stations.entries()){
+    for(const [y,z] of section)points.push(x,y*lateral,z>0?z*vertical:z);
+    if(i)for(let j=0;j<n;j++){
+      const a=(i-1)*n+j,b=(i-1)*n+(j+1)%n;
+      indices.push(a,b,b+n,a,b+n,a+n);
+    }
+  }
+  const last=(stations.length-1)*n;
+  for(let j=1;j<n-1;j++)indices.push(0,j+1,j,last,last+j,last+j+1);
+  const mesh=new THREE.BufferGeometry();
+  mesh.setAttribute("position",new THREE.Float32BufferAttribute(points,3));
+  mesh.setIndex(indices);
+  mesh.computeVertexNormals();
+  return mesh;
+}
+
 export function skinInstances(root,geometry,material,locations,own) {
   const model=own(new THREE.InstancedMesh(geometry,material,locations.length));
   const transform=new THREE.Object3D();
@@ -31,7 +59,7 @@ export function addCarbodyDetails(root,span,spacing,put,cube,materials,own) {
   const half=vehicleAssembly.shell.width/2, floor=vehicleAssembly.shell.floor;
   for(const side of [-1,1]){
     for(let i=0;i<9;i++)glazing.push({at:[(i-4)*span/5,side*(half-.003),.51],scale:[span*.145,.026,.43]});
-    glazing.push({at:[side*(span+.067),0,.47],scale:[.025,1.79,.42]});
+    glazing.push({at:[side*(span+.003),0,.47],scale:[.012,1.79,.42]});
     put(root,cube,"bodyEdge",[0,side*1.46,-.23],[2*span-1.41,.021,.067]);
     put(root,cube,"frame",[0,side*1.29,floor+.01],[2*span-1.13,.12,.20]);
   }
