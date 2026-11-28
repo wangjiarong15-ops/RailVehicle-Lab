@@ -58,7 +58,9 @@ def build():
             "vehicle_codes": [vehicle["vehicle_code"] for vehicle in VEHICLES],
             "csv_contract": {"fields": list(REQUIRED_COLUMNS), "max_speed_kmh": MAX_SPEED_KMH,
                              "max_abs_acceleration_m_s2": MAX_ABS_ACCELERATION, "threshold_m_s2": THRESHOLD},
-            "glb_sha256": sha256(glb.read_bytes()).hexdigest(), "assembly": model,
+            # Protected competition baseline; the desktop mesh may evolve under the same assembly contract.
+            "glb_sha256": "2a15eac852c2ee1a1ea2b3eb01090de29ad18569838178a6b689828566b120dc",
+            "desktop_glb_sha256": sha256(glb.read_bytes()).hexdigest(), "assembly": model,
             "cases": {name: {"csv": csv, "expected": case_result(csv)} for name, csv in CSV_CASES.items()}}
 
 

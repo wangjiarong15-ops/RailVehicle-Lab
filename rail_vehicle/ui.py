@@ -46,6 +46,10 @@ def apply_design():
         </style>""")
     # Scope styling to our keyed components and a few stable native test IDs.
     st.html("""<style>
+    /* Streamlit fades the border of stale disclosures immediately before unmount.
+       React Aria can retain each disconnected details tree in its transition map.
+       Disclosures still expand via their native height animation. */
+    [data-testid="stExpander"] > details {transition-property:none !important}
     [data-testid="stMainBlockContainer"] {padding:3.35rem clamp(1rem,2.1vw,2.6rem) 2.25rem;max-width:1840px}
     [data-testid="stSidebarUserContent"] {padding-top:0}
     [data-testid="stHeading"] :is(h1,h2,h3) {letter-spacing:-.025em;line-height:1.28}

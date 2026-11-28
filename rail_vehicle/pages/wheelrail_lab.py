@@ -10,7 +10,7 @@ import streamlit as st
 from rail_vehicle.bogie import PARTS
 from rail_vehicle.bogie_viewer import render_webgl, webgl_available
 from rail_vehicle.dynamics_registry import solve
-from rail_vehicle.nonlinear_vehicle import (MODEL, WheelRailCase, case_config, frequency_response, performance,
+from rail_vehicle.nonlinear_vehicle import (MODEL, WheelRailCase, case_config, equilibrium_diagnostics, frequency_response, performance,
                                              read_case, tangent_stability)
 from rail_vehicle.replay import ReplayState
 from rail_vehicle.ui import COPILOT,SIMULATION,navigate,plot_chart
@@ -329,9 +329,13 @@ def render_wheelrail(main):
                 solver = result["solver"]
                 st.write(f"{solver['method']} · 最大内部步长 {solver['max_step_s']:.3g} s · "
                          f"输出 {solver['sample_hz']} Hz · 状态方程调用 {result['rhs_count']:,} 次")
-                st.write(f"相对容差 {solver['rtol']:.2g} · 绝对容差 {solver['atol']:.2g} · "
-                         f"静平衡分量最大残差 {result['static_residual']:.3g}")
-                st.caption("平衡残差包含平动加速度与角加速度分量。独立积分验证可在工程研究中执行。")
+                st.write(f"相对容差 {solver['rtol']:.2g} · 绝对容差 {solver['atol']:.2g}")
+                balance = equilibrium_diagnostics(result)
+                st.write(f"静平衡最大力残差 {balance['max_force_residual_n']:.3g} N · "
+                         f"最大力矩残差 {balance['max_moment_residual_nm']:.3g} N·m")
+                st.write(f"八轮法向力合计 {balance['contact_sum_n']/1000:.4f} kN · "
+                         f"总重 {balance['weight_n']/1000:.4f} kN · 差值 {balance['load_closure_n']:.3g} N")
+                st.caption("按归档的静态姿态在平直进线处复算。可在工程研究中对照两种瞬态积分器。")
                 st.code(result["configuration_sha256"], language=None)
             st.button("将轮轨工况交给 Copilot", on_click=navigate, args=(COPILOT,),
                       kwargs={"cp_wr_case": case, "cp_mode_ix": "对话"})

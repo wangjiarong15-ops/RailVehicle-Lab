@@ -52,7 +52,22 @@ for (const [name, {csv, expected}] of Object.entries(fixture.cases)) {
 
 const staticData = await readJson("qoder-sites-demo/assets/viewer-data.json");
 compare(staticData.contract, fixture.assembly, "GLB assembly contract");
-for (const path of ["qoder-sites-demo/bogie.glb", "rail_vehicle/assets/bogie_viewer/bogie.glb"]) {
-  assert.equal(hash(await readFile(fromRoot(path))), fixture.glb_sha256, path);
+compare(await readJson("rail_vehicle/assets/bogie_viewer/model_contract.json"),fixture.assembly,"desktop assembly contract");
+for (const [path,fingerprint] of [["qoder-sites-demo/bogie.glb",fixture.glb_sha256],
+    ["rail_vehicle/assets/bogie_viewer/bogie.glb",fixture.desktop_glb_sha256]]) {
+  const bytes=await readFile(fromRoot(path));
+  assert.equal(hash(bytes),fingerprint,path);
+  assert.equal(bytes.toString("ascii",0,4),"glTF");
+  assert.equal(bytes.readUInt32LE(4),2);
+  assert.equal(bytes.toString("ascii",16,20),"JSON");
+  const {nodes}=JSON.parse(bytes.toString("utf8",20,20+bytes.readUInt32LE(12)));
+  const layers=new Map(nodes.filter(n=>fixture.assembly.layers.some(id=>n.name==="rail_"+id))
+    .map(n=>[n.name.slice(5),n.children.map(index=>nodes[index])]));
+  assert.equal([...layers.values()].flat().length,Object.keys(fixture.assembly.parts).length);
+  for(const [id,spec] of Object.entries(fixture.assembly.parts)){
+    const part=layers.get(spec.parent)?.find(n=>n.name===id);
+    assert.equal(part?.extras?.rail_part,id,path+" "+id);
+    assert.equal(part.extras.rail_group,spec.group);
+  }
 }
-console.log(`PASS assembly version ${fixture.assembly.version}, ${Object.keys(fixture.assembly.parts).length} parts and matching GLB bytes`);
+console.log(`PASS assembly version ${fixture.assembly.version}, ${Object.keys(fixture.assembly.parts).length} parts; frozen online and desktop GLBs separately verified`);

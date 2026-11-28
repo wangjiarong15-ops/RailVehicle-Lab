@@ -189,3 +189,19 @@ def test_mock_cloud_replans_after_verification_and_rejects_duplicate_keys():
     assert cloud_proposal(client(plan),"deepseek","fixture","核查误差",record,proof)[0]["tool"]=="evidence_report"
     with pytest.raises(ValueError,match="未通过"):
         cloud_proposal(client(plan.replace('"steps":','"steps":[], "steps":')),"deepseek","fixture","核查误差",record,proof)
+
+
+def test_static_diagnostic_separates_force_moment_and_counted_vehicle_mass():
+    from rail_vehicle.nonlinear_vehicle import VehicleSystem, WheelRailCase, case_config, equilibrium_diagnostics
+    from rail_vehicle.wheel_rail import G
+
+    case = WheelRailCase()
+    q, _, _ = VehicleSystem(case).equilibrium()
+    inp = {**case_config(case), "static_q": q.tolist()}
+    result = equilibrium_diagnostics(inp)
+    v = case.vehicle
+    assert result["weight_n"] == pytest.approx((v.body_mass_kg+2*v.bogie_mass_kg+4*v.wheelset_mass_kg)*G)
+    assert abs(result["load_closure_n"]) < .02
+    assert result["max_force_residual_n"] < .02 and result["max_moment_residual_nm"] < .02
+    q[2] += .01
+    assert equilibrium_diagnostics({**inp,"static_q":q})["max_moment_residual_nm"] > 50

@@ -265,6 +265,26 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None):
                 "station_m","mount_z_m","mount_force_n","secondary_lateral_m","uncompensated_y_m_s2","antiroll_torque_nm")}}
 
 
+def equilibrium_diagnostics(result):
+    """Re-evaluate the archived stationary state on the solver's level approach."""
+    case = read_case(json.dumps({k: result[k] for k in ("schema","model","source","case")}))
+    system = VehicleSystem(case)
+    static = np.asarray(result["static_q"], dtype=float)
+    if static.shape != (len(DOFS),) or not np.isfinite(static).all():
+        raise ValueError("归档的静平衡状态无效。")
+    residual, metrics = system.evaluate(-2., static, np.zeros_like(static), metrics=True)
+    translation = np.zeros(len(DOFS), dtype=bool)
+    translation[system.indices] = translation[system.indices+1] = True
+    generalized = system.mass * residual
+    load = float(np.sum(metrics["wheel"]["normal"]))
+    weight = float(system.mass[system.indices+1].sum() * G)
+    return {"weight_n":weight, "contact_sum_n":load, "load_closure_n":load-weight,
+            "max_force_residual_n":float(max(abs(generalized[translation]))),
+            "max_moment_residual_nm":float(max(abs(generalized[~translation]))),
+            "max_linear_residual_m_s2":float(max(abs(residual[translation]))),
+            "max_angular_residual_rad_s2":float(max(abs(residual[~translation])))}
+
+
 def performance(result):
     a,q,mount=np.asarray(result["ddq"]),np.asarray(result["q"]),np.asarray(result["mount_z_m"])
     loads,lateral,flange,demand=(np.asarray(result["contact"][k]) for k in ("normal","fy","flange","demand_ratio"))

@@ -1,6 +1,7 @@
 // Control experiments on a local synthetic workspace. No API or device traffic.
 const assert=require("node:assert/strict");
 const {writeFile}=require("node:fs/promises");
+const {openSync,writeSync,closeSync}=require("node:fs");
 const {chromium}=require(process.env.RAIL_PLAYWRIGHT_MODULE||"playwright");
 const [address,output,count]=process.argv.slice(2);
 assert.equal(new URL(address).hostname,"127.0.0.1");
@@ -48,6 +49,14 @@ async function run(browser,start,away){
     }
     await page.waitForTimeout(5500);
     samples.push(await sample());
+    if(process.env.RAIL_RETENTION_SNAPSHOT && away==="三维转向架"){
+      // The fixture is synthetic. Keep this browser heap locally, outside release files.
+      const fd=openSync(process.env.RAIL_RETENTION_SNAPSHOT,"wx");
+      const append=({chunk})=>writeSync(fd,chunk);
+      session.on("HeapProfiler.addHeapSnapshotChunk",append);
+      try { await session.send("HeapProfiler.takeHeapSnapshot",{reportProgress:false}); }
+      finally { session.off("HeapProfiler.addHeapSnapshotChunk",append);closeSync(fd); }
+    }
     return {start,away,samples};
   }finally{await page.close();}
 }
