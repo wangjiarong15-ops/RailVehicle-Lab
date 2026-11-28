@@ -205,3 +205,19 @@ def test_static_diagnostic_separates_force_moment_and_counted_vehicle_mass():
     assert result["max_force_residual_n"] < .02 and result["max_moment_residual_nm"] < .02
     q[2] += .01
     assert equilibrium_diagnostics({**inp,"static_q":q})["max_moment_residual_nm"] > 50
+
+
+def test_full_vehicle_passive_release_obeys_energy_balance_during_recontact():
+    from scripts.check_vertical_energy import audit
+
+    sustained, lifted = audit()["results"]
+    for record in (sustained, lifted):
+        assert record["max_body_position_difference_m"] < 1e-8
+        for row in record["runs"]:
+            assert row["released_j"] > 30
+            assert row["closure_j"] < 1e-6 * row["released_j"]
+            assert row["front_in_contact_at_end"]
+    for row in lifted["runs"]:
+        assert 0 < row["front_separated_samples"] < row["samples"]
+        assert row["closure_j"] < row["quadrature_coarse_closure_j"]
+    assert all(row["front_separated_samples"] == 0 for row in sustained["runs"])
