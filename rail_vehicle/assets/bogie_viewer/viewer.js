@@ -341,6 +341,7 @@ export async function mount(sendValue, lifetime) {
       section: section.enabled ? document.querySelector("#section-value").textContent : "",
       measurement: gauge.getState().count === gauge.getState().target ? measurementStatus.textContent : "",
       observation: args.exportContext,
+      syntheticLabel: args.syntheticLabel,
       reference: args.reference,
     };
     // Read the framebuffer in this render callback before WebGL clears it.

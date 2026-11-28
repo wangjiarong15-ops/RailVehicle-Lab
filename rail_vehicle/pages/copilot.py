@@ -28,7 +28,8 @@ from rail_vehicle.sensor_evidence import viewer_sensors
 from rail_vehicle.sensor_store import active_channels
 from rail_vehicle.replay import ReplayState, prepare_replay
 from rail_vehicle.run_data import list_batch_samples, list_vehicle_batches
-from rail_vehicle.ui import SIMULATION, TWIN, navigate, page_title, plot_chart
+from rail_vehicle.presentation import is_synthetic, is_synthetic_batch
+from rail_vehicle.ui import SIMULATION, TWIN, data_table, navigate, page_title, plot_chart, render_synthetic_badge
 from rail_vehicle.vehicle_data import list_vehicles
 
 
@@ -177,7 +178,7 @@ def _source(public):
         snapshot(other_vehicle, other_by_id[other], other_batches) if other is not None else None)
 
 
-def _plot(p, key):
+def _plot(p, key, *, synthetic=False):
     fig = go.Figure()
     for name, values in p["columns"].items():
         fig.add_scatter(x=p["x"], y=values, name=name, mode="lines")
@@ -188,7 +189,11 @@ def _plot(p, key):
         yaxis_title=p["ylabel"],
         legend=dict(orientation="h", y=1.02),
     )
-    plot_chart(fig, key=key, width="stretch")
+    plot_chart(fig, key=key, width="stretch", synthetic=synthetic)
+
+
+def _synthetic(data):
+    return data is not None and (is_synthetic(data.source) or is_synthetic_batch(data.batch))
 
 
 def _wave(output, data, key):
@@ -224,7 +229,7 @@ def _wave(output, data, key):
     )
     waveform, model = st.columns([1, 1.2], gap="small")
     with waveform:
-        plot_chart(fig, key=key + "_wave", width="stretch")
+        plot_chart(fig, key=key + "_wave", width="stretch", synthetic=_synthetic(data))
         st.caption(f"样本 {cursor + 1} · {sample['timestamp']} · {sample[field]:g} m/s²")
     with model:
         rule = scene_for_sample(sample, data.threshold)
@@ -246,7 +251,7 @@ def _wave(output, data, key):
                 periodic=False,
                 camera_revision=0,
                 height=330,
-                key=key + "_observed",
+                key=key + "_observed", synthetic=_synthetic(data),
                 sensors=viewer_sensors(data.sensors, field),
                 export_context=inspection_context(
                     sample=sample, index=cursor, total=len(track.samples), threshold=data.threshold,
@@ -343,7 +348,7 @@ def _turn(turn, work, detail, live_keys):
                 st.download_button("下载计算证据与配置版本", json.dumps(o.provenance, ensure_ascii=False, indent=2),
                                    file_name=file_name, mime="application/json", key=key+"_provenance")
             if o.rows:
-                st.dataframe(o.rows, hide_index=True)
+                data_table(o.rows, hide_index=True)
             if r["tool"] == "sensors" and active_channels(work.data.sensors) and webgl_available():
                 bindings = active_channels(work.data.sensors)
                 field = st.selectbox("查看登记安装点", list(bindings), key=key+"_sensor",
@@ -361,7 +366,7 @@ def _turn(turn, work, detail, live_keys):
                     and st.radio("频谱", ["PSD", "FFT"], horizontal=True, key=key + "_spectrum") == "FFT"
                 ):
                     p = p["fft"]
-                _plot(p, key + "_chart")
+                _plot(p, key + "_chart", synthetic=_synthetic(work.data) or _synthetic(work.other))
             if o.citations:
                 with st.expander("检索资料与出处", expanded=True):
                     for c in o.citations:
@@ -398,7 +403,7 @@ def _turn(turn, work, detail, live_keys):
                     st.text(f"{p['id']} · {p['title']} · {p['source']}")
         if turn.results:
             with st.expander(f"工具记录 · 已完成 {len(turn.results)} 步", expanded=False):
-                st.dataframe(
+                data_table(
                     [
                         {
                             "工具": TOOLS[r["tool"]].label,
@@ -482,6 +487,8 @@ def render(public):
         if k in ("cp_source", "cp_threshold", "cp_vehicle", "cp_attachment_vehicle")
         or k.startswith(("cp_batch_", "cp_other_"))
     }
+    if _synthetic(data) or _synthetic(other) or is_synthetic(s.get("cp_twin_source")):
+        render_synthetic_badge()
     if source_error:
         st.warning(source_error)
     if data is None:
@@ -703,7 +710,7 @@ def render(public):
                 _plot(dict(x=[r["timestamp"] for r in rows],
                            columns={"横向": [r["lateral_accel"] for r in rows],
                                     "垂向": [r["vertical_accel"] for r in rows]},
-                           xlabel="采样时间", ylabel="m/s²"), "cp_preview")
+                           xlabel="采样时间", ylabel="m/s²"), "cp_preview", synthetic=_synthetic(data))
             except (KeyError, TypeError, ValueError):
                 st.warning("无法绘制预览，请检查时间、速度与加速度列。")
     # Keep the live iframe outside the changing transcript. A new scene gets a new

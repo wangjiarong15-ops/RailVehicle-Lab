@@ -24,6 +24,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from rail_vehicle.presentation import SYNTHETIC_BADGE, is_synthetic
 from rail_vehicle.timestamp_utils import parse_iso_timestamp
 from reportlab.graphics.shapes import Drawing, String
 from reportlab.graphics.charts.lineplots import LinePlot
@@ -538,6 +539,9 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
             Spacer(1, 4 * mm),
         ]
 
+        provenance_source = (report.get("provenance") or {}).get("source")
+        if is_synthetic(provenance_source) or (report.get("report_comparison") or {}).get("fictional"):
+            story.insert(1, _paragraph(SYNTHETIC_BADGE, label_style))
         vehicle = report["vehicle"]
         batch = report["batch"]
         story.append(_paragraph("一、车辆与分析信息", heading_style))
@@ -862,7 +866,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         raise RuntimeError(f"分析报告 PDF 生成失败：{exc}") from exc
 
 
-def generate_batch_comparison_report_pdf(report: dict[str, Any]) -> bytes:
+def generate_batch_comparison_report_pdf(report: dict[str, Any], *, synthetic=False) -> bytes:
     """Render a separate multi-batch report with existing comparison results."""
     try:
         regular_font, bold_font = _font_names()
@@ -910,6 +914,8 @@ def generate_batch_comparison_report_pdf(report: dict[str, Any]) -> bytes:
             _paragraph(AI_SAFETY_NOTE, small_style),
             Spacer(1, 3 * mm),
         ]
+        if synthetic:
+            story.insert(1, _paragraph(SYNTHETIC_BADGE, label_style))
         metric_labels = (
             ("sample_count", "数据点数量"),
             ("mean_speed_kmh", "平均速度（km/h）"),

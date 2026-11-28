@@ -6,7 +6,7 @@ import sqlite3
 
 import plotly.graph_objects as go
 import streamlit as st
-from rail_vehicle.ui import page_title
+from rail_vehicle.ui import data_table, page_title
 
 from rail_vehicle.analysis_report import (
     build_analysis_report_data,
@@ -27,6 +27,7 @@ from rail_vehicle.batch_comparison import compare_run_batches
 from rail_vehicle.timestamp_utils import parse_iso_timestamp
 from rail_vehicle.dynamics import analyze_run_data
 from rail_vehicle.anomaly import EVENT_DURATION_NOTE, EVENT_MERGE_NOTE, detect_anomalies_with_anchors
+from rail_vehicle.presentation import is_synthetic_batch
 from rail_vehicle.analysis_history import RULE_VERSION, SOURCES, record_batch_analysis, source_kind, threshold_label
 from rail_vehicle.dashboard_chart import DASHBOARD_POINT_LIMIT, EVENTS_PER_PAGE, dashboard_chart, sample_label
 from rail_vehicle.event_anchor import anchors_by_evidence
@@ -213,7 +214,7 @@ def _render_import() -> None:
         manifest, intake_ok = import_preflight(validation, revision=st.session_state.get("import_upload_revision", 0))
         if validation.preview:
             st.subheader("数据预览")
-            st.dataframe(
+            data_table(
                 validation.preview,
                 hide_index=True,
                 width="stretch",
@@ -734,7 +735,8 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
         selected_event = _render_run_curves(main_view, result, threshold=threshold, anomaly_result=anomaly_result,
                            replay_scope=replay_scope, by_row=replay_scope is not None and selected_start == selected_end,
                            first_row=playback_scope.first_row if playback_scope else 0, context=batch_identity,
-                           gap_cutoff=sampling_review["gap_cutoff_seconds"])
+                                         gap_cutoff=sampling_review["gap_cutoff_seconds"],
+                                         synthetic=batch_source == "synthetic")
         if selected_event is not None:
             with main_view:
                 event = anomaly_result["events"][selected_event]
@@ -817,7 +819,7 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
 
 
 def _render_run_curves(container, result, *, threshold, anomaly_result, replay_scope, by_row, first_row=0, context=None,
-                       gap_cutoff=None):
+                       gap_cutoff=None, synthetic=False):
     selected = None
     with container:
         st.subheader("速度统计")
@@ -853,7 +855,7 @@ def _render_run_curves(container, result, *, threshold, anomaly_result, replay_s
                                     key=f"analysis_chart_event_{context}_{threshold}_{first_row}_{len(ordered_samples)}_{page}") if total else None
             plot_chart(dashboard_chart(result, anomaly_result, page, first_row=first_row, selected_event=selected,
                                        light=light_theme_active(), gap_cutoff=gap_cutoff),
-                       width="stretch", key="chart_run_unified")
+                       width="stretch", key="chart_run_unified", synthetic=synthetic)
         curve_tabs = st.tabs([spec[1] for spec in chart_specs]) if by_row else []
         for curve_tab, (field, title, y_title) in zip(curve_tabs, chart_specs):
             preview = curve_preview(ordered_samples, field)
@@ -914,7 +916,7 @@ def _render_run_curves(container, result, *, threshold, anomaly_result, replay_s
                     annotation_text="−阈值",
                 )
             with curve_tab:
-                plot_chart(figure, width="stretch", key=f"chart_{field}")
+                plot_chart(figure, width="stretch", key=f"chart_{field}", synthetic=synthetic)
 
         st.subheader("加速度统计")
         lateral_col, vertical_col = st.columns(2)
@@ -1197,6 +1199,7 @@ def _render_batch_comparison() -> None:
         st.info("请选择至少两个批次以显示对比结果。")
         return
 
+    synthetic = any(is_synthetic_batch(batch_by_id[batch_id]) for batch_id in selected_ids)
     comparison_inputs = []
     for batch_id in selected_ids:
         batch = batch_by_id[batch_id]
@@ -1292,7 +1295,7 @@ def _render_batch_comparison() -> None:
             yaxis_title=y_title,
             margin={"l": 20, "r": 20, "t": 50, "b": 20},
         )
-        plot_chart(figure, width="stretch", key=f"comparison_{field}")
+        plot_chart(figure, width="stretch", key=f"comparison_{field}", synthetic=synthetic)
 
     ai_payload = build_batch_comparison_payload(comparisons)
     ai_selection = {"vehicle_id": vehicle_id, "batch_ids": selected_ids}
@@ -1313,7 +1316,7 @@ def _render_batch_comparison() -> None:
     )
     comparison_report_key = (
         f"{input_fingerprint(ai_payload)}:{selection_fingerprint(ai_selection)}:"
-        f"{current_ai_pdf_fingerprint}"
+        f"{current_ai_pdf_fingerprint}:{synthetic}"
     )
     if st.session_state.get("comparison_report_key") != comparison_report_key:
         st.session_state.pop("comparison_report_key", None)
@@ -1326,7 +1329,7 @@ def _render_batch_comparison() -> None:
                 ai_result=st.session_state.get("ai_batch_comparison_result"),
                 ai_selection_fingerprint=selection_fingerprint(ai_selection),
             )
-            pdf_bytes = generate_batch_comparison_report_pdf(report_data)
+            pdf_bytes = generate_batch_comparison_report_pdf(report_data, synthetic=synthetic)
         except Exception as exc:
             st.error(_safe_pdf_error_message("comparison", exc))
         else:

@@ -10,10 +10,12 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
+from rail_vehicle.presentation import format_number, is_synthetic
+
 from rail_vehicle.measurement_stream import Device, Replay, read_packet_csv, read_recording
 from rail_vehicle.acquisition_store import append_packets, load_recording, open_recording, recordings
 from rail_vehicle.state_monitoring import ObserverCase, diagnosis, estimate, simulated_stream
-from rail_vehicle.ui import COPILOT, navigate, plot_chart
+from rail_vehicle.ui import COPILOT, data_table, navigate, plot_chart, render_synthetic_badge
 from rail_vehicle.virtual_trials import json_text
 
 SOURCES={"simulated":"虚构模拟采集","declared_field":"声明实车来源，待独立核验",
@@ -73,7 +75,7 @@ def _raw_device_controls():
                 st.warning(f"无法导入设备记录。{error}" if isinstance(error,ValueError) else "设备登记格式无效。")
 
 
-def _state_geometry(row):
+def _state_geometry(row, *, synthetic=False):
     amount=row["estimate_m"]*1000 if row["estimate_m"] is not None else None
     fig=go.Figure()
     fig.add_scatter3d(x=[0,0],y=[0,0],z=[-40,40],mode="lines",name="支座高度坐标")
@@ -87,7 +89,7 @@ def _state_geometry(row):
                       scene=dict(zaxis=dict(title="Z（mm）",range=[-65,65]), xaxis=dict(visible=False),
                                  yaxis=dict(visible=False),aspectratio=dict(x=.35,y=.35,z=1),
                                  aspectmode="manual",camera=dict(eye=dict(x=1.4,y=1.7,z=.3))))
-    plot_chart(fig,key="vi-observer-pose")
+    plot_chart(fig,key="vi-observer-pose", synthetic=synthetic)
 
 
 def _monitor(record,replay,truth,settings):
@@ -105,6 +107,9 @@ def _monitor(record,replay,truth,settings):
             st.rerun()
         c.metric("采集进度",f"{places} / {len(replay.groups)}")
         st.caption("已连接" if replay.connected else "已结束" if places==len(replay.groups) else "连接暂停")
+    synthetic = is_synthetic(record.source)
+    if synthetic:
+        render_synthetic_badge()
     st.caption(SOURCES[record.source])
     if not record.samples:
         st.info("等待具有已声明时基和测量轴向的采样。")
@@ -115,7 +120,7 @@ def _monitor(record,replay,truth,settings):
         col.metric(name,record.counters[key])
     ticks = sorted(record.samples)
     frequency = (len(ticks) - 1) * 50 / (ticks[-1] - ticks[0]) if len(ticks) >= 2 else None
-    rate = f" · 有效帧率 {frequency:.2f} Hz" if frequency is not None else ""
+    rate = f" · 有效帧率 {format_number(frequency)} Hz" if frequency is not None else ""
     st.caption(f"原始包 {len(record.packets):,} · 重复 {record.counters['repeated']:,} · "
                f"迟到 {record.counters['late']:,}{rate}")
     try:
@@ -145,15 +150,15 @@ def _monitor(record,replay,truth,settings):
                             name="虚构真值",line=dict(dash="dot"))
         fig.add_vline(x=selection["time_s"],line_width=1,line_dash="dash")
         fig.update_layout(height=350,xaxis_title="共同触发后的时间（s）",yaxis_title="垂向位移（mm）")
-        plot_chart(fig,key="vi-observed-and-filtered")
+        plot_chart(fig,key="vi-observed-and-filtered", synthetic=synthetic)
     with pose:
         st.markdown("**垂向状态坐标**")
-        _state_geometry(selection)
+        _state_geometry(selection, synthetic=synthetic)
         if selection["estimate_m"] is None:
             st.caption("此时刻状态证据不足。")
         else:
-            st.caption(f"{selection['time_s']:.2f} s · 滤波位移 {1000*selection['estimate_m']:.2f} mm，"
-                       f"模型标准差 {1000*selection['sigma_m']:.2f} mm。")
+            st.caption(f"{format_number(selection['time_s'])} s · 滤波位移 {format_number(1000*selection['estimate_m'])} mm，"
+                       f"模型标准差 {format_number(1000*selection['sigma_m'])} mm。")
     st.caption("条件区间取滤波协方差。当前三维标记只表示有证据的单组件垂向位置。")
     if truth is not None:
         expected=np.asarray(truth[:len(rows)])
@@ -168,7 +173,7 @@ def _monitor(record,replay,truth,settings):
             st.caption("以虚构真值单独核验 · "+" · ".join(metrics))
     if replay is not None and replay.connected:
         return
-    st.dataframe([asdict(device) for device in record.devices.values()],hide_index=True)
+    data_table([asdict(device) for device in record.devices.values()],hide_index=True)
     a,b,c=st.columns(3)
     a.download_button("导出原始 JSONL",record.recording(),"acquisition.jsonl",on_click="ignore")
     target=io.StringIO(newline="")
@@ -216,10 +221,10 @@ def _bridge():
             st.caption(SOURCES[capture.record.source])
             if acceleration:
                 time_s, values = zip(*acceleration, strict=True)
-                st.metric("最新垂向加速度（m/s²）", f"{values[-1]:.4f}")
+                st.metric("最新垂向加速度（m/s²）", format_number(values[-1]))
                 figure = go.Figure(go.Scatter(x=time_s, y=values, mode="lines"))
                 figure.update_layout(height=230, xaxis_title="共同触发时间（s）", yaxis_title="垂向加速度（m/s²）")
-                plot_chart(figure, key="x_live_raw")
+                plot_chart(figure, key="x_live_raw", synthetic=is_synthetic(capture.record.source))
         if status == "complete" or state["x_capture_interrupts"] >= 3:
             state["x_capture_active"] = False
             state["x_capture_notice"] = "采集已结束。" if status == "complete" else "采集桥断线，已保留最近的保存位置。"

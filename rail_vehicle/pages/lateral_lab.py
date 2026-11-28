@@ -5,6 +5,8 @@ import json
 
 import streamlit as st
 
+from rail_vehicle.ui import data_table
+
 from rail_vehicle.bogie import PARTS
 from rail_vehicle.bogie_viewer import render_webgl, webgl_available
 from rail_vehicle.lateral_dynamics import (LateralCase, TRACKS, case_config, lateral_playback, lateral_summary,
@@ -82,7 +84,7 @@ def render_lateral_lab(main):
         with st.expander("工况对照与局部敏感性"):
             st.button("将当前已计算工况设为对照基准", on_click=lambda: state.update(lateral_reference=active))
             if reference := state.get("lateral_reference"):
-                st.dataframe([{"工况": "基准", **lateral_summary(_run(reference))}, {"工况": "当前", **facts}],
+                data_table([{"工况": "基准", **lateral_summary(_run(reference))}, {"工况": "当前", **facts}],
                              hide_index=True)
             if st.button("运行 ±5% 单因素敏感性"):
                 st.dataframe(_sensitivity(active), hide_index=True)

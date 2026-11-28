@@ -5,6 +5,9 @@ import sqlite3
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+
+from rail_vehicle.presentation import is_synthetic_batch
+from rail_vehicle.ui import data_table
 from rail_vehicle.ui import page_title
 from rail_vehicle.ui import plot_chart, record_analysis, source_caption
 from rail_vehicle.deployment import demo_source_options
@@ -69,7 +72,8 @@ def render():
         st.code('.venv\\Scripts\\python.exe -m pip install -e ".[ml]"', language="powershell")
         return
     source = st.radio("检测数据来源", demo_source_options("历史运行批次", "内置虚构实验"), horizontal=True, key="ml_source")
-    source_caption(fictional=source == "内置虚构实验")
+    synthetic = source == "内置虚构实验"
+    source_caption(fictional=synthetic)
     try:
         if source == "内置虚构实验":
             reference, target = ml_demo_samples()
@@ -92,6 +96,7 @@ def render():
             reference_id = st.selectbox("参考批次（仅用于训练）", list(labels), format_func=labels.get, key=f"ml_reference_{vehicle}")
             target_id = st.selectbox("待检测批次（不参与训练）", [bid for bid in labels if bid != reference_id],
                                      format_func=labels.get, key=f"ml_target_{vehicle}_{reference_id}")
+            synthetic = any(is_synthetic_batch(row) for row in batches if row["id"] in (reference_id, target_id))
             reference = list_batch_samples(vehicle, reference_id)
             target = list_batch_samples(vehicle, target_id)
             selection = dict(source="history", vehicle=vehicle, reference=reference_id, target=target_id)
@@ -141,7 +146,7 @@ def render():
     st.dataframe([dict(分类=CATEGORY_LABELS[key], 样本数=value,
                        占比=f"{value / result['sample_count']:.2%}") for key, value in result["counts"].items()],
                   hide_index=True, width="stretch")
-    plot_chart(build_score_chart(result), width="stretch", key="ml_score_chart")
+    plot_chart(build_score_chart(result), width="stretch", key="ml_score_chart", synthetic=synthetic)
     st.caption("分数越高表示相对参考分布越容易被孤立，不是故障概率。虚线为参考数据学习得到的分数阈值；同分样本使用严格大于比较。曲线底线最多绘制约 2,000 个点，异常标记和统计使用全部记录。")
     st.subheader("需进一步查看的样本")
     flagged = [dict(时间_UTC=r["timestamp"], 速度_kmh=r["speed_kmh"],
@@ -149,10 +154,10 @@ def render():
                     模型离群分数=round(r["ml_score"], 6), 分类=CATEGORY_LABELS[r["category"]])
                for r in result["records"] if r["category"] != "neither"]
     if flagged:
-        st.dataframe(flagged, hide_index=True, width="stretch")
+        data_table(flagged, hide_index=True, width="stretch")
     else:
         st.info("当前参数下，模型与规则均未标记样本。")
-    render_review(result, fingerprint)
+    render_review(result, fingerprint, synthetic=synthetic)
     with st.expander("实验记录与局限", expanded=False):
         st.write(dict(算法="scikit-learn IsolationForest", 特征=result["features"],
                       参考样本数=result["reference_count"], 检测样本数=result["sample_count"],
@@ -162,4 +167,4 @@ def render():
                       参考离群比例=result["contamination"], 模型分数阈值=result["score_threshold"]))
         st.caption("仅使用速度和双轴瞬时加速度，未建模频谱、线路、载荷或车辆故障机理。参考与检测工况不同会产生分布偏移和误报。无真实故障标签，不能据此宣称真实诊断准确率；模型未标记也不代表安全。单个批次最多支持 20,000 条。")
     ai_context, ai_result = render_experiment_ai(saved, fingerprint, selection, "ml")
-    render_export(saved, fingerprint, selection, "ml", ai_context=ai_context, ai_result=ai_result)
+    render_export(saved, fingerprint, selection, "ml", ai_context=ai_context, ai_result=ai_result, synthetic=synthetic)

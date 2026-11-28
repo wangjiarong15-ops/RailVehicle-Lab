@@ -282,24 +282,26 @@ def _drawing(chart, font):
     return drawing
 
 
-def generate_experiment_pdf(report):
+def generate_experiment_pdf(report, *, synthetic=False):
     """An optional AI layout failure falls back to the deterministic document."""
     try:
-        return _render_experiment_pdf(report)
+        return _render_experiment_pdf(report, synthetic=synthetic)
     except Exception:
         if isinstance(report, dict) and report.get("ai") is not None:
             fallback = deepcopy(report)
             fallback.pop("report_fingerprint", None)
             fallback["notes"].append("AI 附录无法写入，已省略；确定性实验结果保持完整。")
             try:
-                return _render_experiment_pdf(_finish(fallback))
+                return _render_experiment_pdf(_finish(fallback), synthetic=synthetic)
             except Exception:
                 pass
         raise RuntimeError("实验报告生成失败，请重试；原有分析结果仍可使用。") from None
 
 
-def _render_experiment_pdf(report):
+def _render_experiment_pdf(report, *, synthetic=False):
     """Render an allowlisted report to bytes; no network, keys or model execution."""
+    from rail_vehicle.presentation import SYNTHETIC_BADGE, is_synthetic
+
     try:
         regular, bold = _font_names()
         stream = BytesIO()
@@ -314,6 +316,8 @@ def _render_experiment_pdf(report):
         story = [_paragraph(report["title"], title), _paragraph(SAFETY_NOTE, body),
                  _paragraph("一、数据来源与复现记录", heading),
                  _paragraph(f"生成时间：{report['generated_at']}；来源：{report['source']}", body)]
+        if synthetic or is_synthetic(report["source"]):
+            story.insert(1, _paragraph(SYNTHETIC_BADGE, body))
         for key, value in report["identifiers"].items():
             story.append(_paragraph(f"{key}（本地数据库编号）：{value}", body))
         for key, value in report["ranges"].items():

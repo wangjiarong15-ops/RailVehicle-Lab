@@ -7,6 +7,7 @@ from streamlit.components.v1 import declare_component
 from rail_vehicle.bogie import motion_envelope
 from rail_vehicle.bogie_inspection_context import REVIEW_CHANNELS
 from rail_vehicle.bogie_replay import ILLUSTRATION_PERIOD
+from rail_vehicle.presentation import SYNTHETIC_BADGE
 
 
 ASSETS = Path(__file__).with_name("assets") / "bogie_viewer"
@@ -30,7 +31,7 @@ def webgl_available():
 def render_webgl(*, mode, phase, state, visible, highlight, view, focus, labels, rails,
                  exploded, spread, camera_revision, continuous, height, key, export_context=None, reference=False,
                  periodic=False, related_review=(), camera_group=None, simulation=None, studio_command=None,
-                 sensors=None, copilot_inspection=False):
+                 sensors=None, copilot_inspection=False, synthetic=False):
     # Keep the same widget identity on replay ticks so the orbit camera and scene stay mounted.
     component = declare_component("bogie_viewer", path=str(ASSETS))
     return component(
@@ -43,4 +44,5 @@ def render_webgl(*, mode, phase, state, visible, highlight, view, focus, labels,
         cameraGroup=camera_group, simulation=simulation, studioCommand=studio_command,
         reviewChannels=REVIEW_CHANNELS if export_context and export_context.get("sample_number") else {},
         sensors=sensors, copilotInspection=copilot_inspection,
+        syntheticLabel=SYNTHETIC_BADGE if synthetic else "",
     )

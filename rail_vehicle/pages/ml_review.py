@@ -3,6 +3,8 @@
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+
+from rail_vehicle.ui import data_table
 from rail_vehicle.ui import plot_chart
 
 from rail_vehicle.ml_review import flagged_indices, sample_window
@@ -32,7 +34,7 @@ def review_chart(window, threshold):
     return figure
 
 
-def render_review(result, fingerprint):
+def render_review(result, fingerprint, *, synthetic=False):
     with st.expander("标记样本回查 · 查看前后运行变化", expanded=False):
         if st.session_state.get("ml_review_fingerprint") != fingerprint:
             st.session_state.pop("ml_review_sample", None)
@@ -51,11 +53,11 @@ def render_review(result, fingerprint):
         seconds = st.slider("前后窗口（秒，含边界）", 0, 60, 5, key="ml_review_seconds")
         window = sample_window(result["records"], selected, seconds)
         sample = window["selected"]
-        st.table([dict(样本序号=selected+1, 速度_kmh=sample["speed_kmh"],
+        data_table([dict(样本序号=selected+1, 速度_kmh=sample["speed_kmh"],
                        横向加速度_ms2=sample["lateral_accel"], 垂向加速度_ms2=sample["vertical_accel"],
                        模型离群分数_非概率=sample["ml_score"])])
         st.caption(f"UTC：{sample['timestamp']}；分类：{LABELS[sample['category']]}；模型阈值：{result['score_threshold']:.6g}；加速度规则阈值：{result['rule_threshold']:.6g} m/s²。")
         st.caption("样本序号为当前检测结果按 UTC 排序后的记录顺序，不是 CSV 原始行号；内置实验使用虚构数据，历史批次使用用户导入数据。")
-        plot_chart(review_chart(window, result["rule_threshold"]), width="stretch", key="ml_review_chart")
+        plot_chart(review_chart(window, result["rule_threshold"]), width="stretch", key="ml_review_chart", synthetic=synthetic)
         st.caption(f"窗口含 {len(window['rows'])} 条原有记录，绘制 {len(window['visible'])} 条；红色菱形为所选样本，橙色虚线为 ±规则阈值。大窗口最多等距抽取约 2,000 条并保留所选样本，不能据此排除未绘制的局部变化。")
         st.caption("按 UTC 时间差回查，重复时间戳按不同记录保留；散点不插值，不将采样空档解释成连续观测。窗口不重新训练、不改变分类，不证明异常原因或车辆故障；不发送给 AI，也不改变当前报告。")

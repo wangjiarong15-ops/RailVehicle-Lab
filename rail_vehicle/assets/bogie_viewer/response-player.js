@@ -1,4 +1,18 @@
 /** One sample index drives both the model pose and the response cursor. */
+function formatTwinReading(value) {
+  if (!Number.isFinite(value)) return "—";
+  const magnitude = Math.abs(value);
+  if (magnitude < 1e-9) return "0";
+  if (magnitude < 1e-3 || magnitude > 1e6) {
+    const [mantissa, exponent] = value.toExponential(3).split("e");
+    const n = Number(exponent);
+    return mantissa + "e" + (n < 0 ? "-" : "+") + String(Math.abs(n)).padStart(2, "0");
+  }
+  const rounded = Number(value.toPrecision(4));
+  const places = Math.max(0, 3 - Math.floor(Math.log10(Math.abs(rounded))));
+  return String(Number(rounded.toFixed(places)));
+}
+
 export function responsePlayer(invalidate) {
   const get = id => document.getElementById(id);
   const panel = get("response"), slider = get("sim-time"), play = get("sim-play");
@@ -26,7 +40,8 @@ export function responsePlayer(invalidate) {
   }
   function updateReadout() {
     const c = result.channels;
-    const mm = v => (v*1000).toFixed(2);
+    const format = (value, digits) => result.twin ? formatTwinReading(value) : value.toFixed(digits);
+    const mm = v => format(v*1000, 2);
     if (result.advanced) {
       const n=result.advanced.tread_normal_n[index];
       const focus=get("wheelrail-target").value;
@@ -40,14 +55,15 @@ export function responsePlayer(invalidate) {
     }
     if (result.coupled) {
       const q = result.coupled.q[index];
-      get("sim-values").textContent = (index/result.sample_hz).toFixed(3) + " s　车体 Y/Z " +
+      get("sim-values").textContent = format(index/result.sample_hz, 3) + " s　车体 Y/Z " +
         mm(q[10]) + "/" + mm(q[0]) + " mm　侧滚/点头/摇头 " + [q[11], q[1], q[12]].map(mm).join("/") +
-        " mrad　横向加速度 " + c.accel_m_s2[index].toFixed(3) + " m/s²　动画 " +
-        result.coupled.display_gain.toFixed(2) + "×";
+        " mrad　横向加速度 " + format(c.accel_m_s2[index], 3) + " m/s²　动画 " +
+        format(result.coupled.display_gain, 2) + "×";
       const nearby = result.observed?.[signalKey()]?.[index];
-      if (nearby) get("sim-values").textContent += "　观测 " + nearby.value.toPrecision(4) + "（SI）· CSV 第 " + nearby.csv_line + " 行";
+      if (nearby) get("sim-values").textContent += "　观测 " + formatTwinReading(nearby.value) + "（SI）· CSV 第 " + nearby.csv_line + " 行";
+      else if (result.observed) get("sim-values").textContent += "　观测 —";
       if (result.alternative) get("sim-values").textContent += "　方案横向加速度 " +
-        result.alternative.channels.accel_m_s2[index].toFixed(3) + " m/s²";
+        format(result.alternative.channels.accel_m_s2[index], 3) + " m/s²";
       return;
     }
     if (result.lateral_model) {

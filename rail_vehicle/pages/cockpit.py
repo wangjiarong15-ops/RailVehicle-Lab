@@ -12,7 +12,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 from rail_vehicle.ui import page_title
-from rail_vehicle.ui import plot_chart, source_caption, chart_container, kpi
+from rail_vehicle.presentation import is_synthetic_batch
+from rail_vehicle.ui import plot_chart, source_caption, chart_container, kpi, render_synthetic_badge
 from rail_vehicle.deployment import demo_source_options
 
 from rail_vehicle.demo_data import demo_csv_content
@@ -196,7 +197,7 @@ def build_response_schematic(sample, threshold):
     return figure
 
 
-def _render_instruments(track: ReplayTrack, threshold: float, max_speed: float, gap_cutoff: float | None) -> None:
+def _render_instruments(track: ReplayTrack, threshold: float, max_speed: float, gap_cutoff: float | None, synthetic: bool) -> None:
     previous = st.session_state[STATE_KEY]
     state = advance_replay(previous, monotonic(), track.duration)
     st.session_state[STATE_KEY] = state
@@ -236,17 +237,17 @@ def _render_instruments(track: ReplayTrack, threshold: float, max_speed: float, 
                    "bgcolor": "rgba(111,146,181,0.1)", "borderwidth": 0},
         ))
         gauge.update_layout(height=210, margin=dict(l=20, r=20, t=45, b=10))
-        plot_chart(gauge, width="stretch", key="cockpit_gauge")
+        plot_chart(gauge, width="stretch", key="cockpit_gauge", synthetic=synthetic)
         st.markdown("**车辆响应示意**")
         plot_chart(build_response_schematic(sample, threshold), width="stretch", key="cockpit_schematic",
-                   config={"displayModeBar": False})
+                   config={"displayModeBar": False}, synthetic=synthetic)
         st.caption("箭头仅表示当前加速度符号，颜色表示是否超阈值；图形不表示位移或姿态。")
         st.caption("状态仅描述当前样本的统计阈值，不构成车辆故障或运行安全判断。")
     with chart_col, chart_container("rv-panel-cockpit-curves"):
         st.subheader("运行信号")
         st.caption("最近 60 秒 · 红色菱形为超阈值样本，高亮仅表示异常样本首末时间范围")
         plot_chart(build_replay_chart(track, index, state.position, threshold),
-                        width="stretch", key="cockpit_curves")
+                        width="stretch", key="cockpit_curves", synthetic=synthetic)
     st.caption(f"仅显示最近 60 秒最多 1,000 个观测点；区段高亮最多前 {CHART_EVENT_LIMIT} 段，菱形仍标示全部显示样本的超阈值点。"
                "不连接或补造采样空档；区段高亮不代表空档内持续观测异常。高倍速可能跳过部分仪表帧。")
 
@@ -260,7 +261,9 @@ def render() -> None:
     with threshold_col:
         threshold = st.number_input("加速度绝对值阈值（m/s²）", min_value=0.0,
                                     value=1.0, step=0.1, key="cockpit_threshold")
-    source_caption(fictional=source == "内置虚构演示")
+    synthetic = source == "内置虚构演示"
+    badge = st.empty()
+    source_caption(fictional=synthetic)
     with st.expander("回放说明"):
         st.info("历史数据模拟回放 · 使用已保存的运行样本，不代表真实实时监测。")
         if source == "内置虚构演示":
@@ -288,9 +291,13 @@ def render() -> None:
             batch_id = st.selectbox("选择运行批次", [b["id"] for b in batches],
                                     format_func=lambda bid: next(f"批次 {b['id']} · {b['file_name']} · {b['sample_count']} 条" for b in batches if b["id"] == bid),
                                     key=f"cockpit_batch_{vehicle_id}")
+            synthetic = is_synthetic_batch(next(b for b in batches if b["id"] == batch_id))
             selection = (vehicle_id, batch_id)
             max_speed = float(vehicle.get("max_speed_kmh") or 120)
             load_track = lambda: prepare_replay(list_batch_samples(vehicle_id, batch_id))
+        if synthetic:
+            with badge.container():
+                render_synthetic_badge()
         if st.session_state.get(SELECTION_KEY) != selection or "cockpit_track" not in st.session_state:
             st.session_state[STATE_KEY] = ReplayState()
             st.session_state["cockpit_track"] = load_track()
@@ -421,4 +428,4 @@ def render() -> None:
     if track.duration == 0:
         st.info("所有记录位于同一时刻，当前仅展示最后一条样本，无可播放的时间跨度。")
     st.fragment(run_every=0.5 if state.playing else None)(_render_instruments)(
-        track, threshold, max_speed, review["gap_cutoff_seconds"])
+        track, threshold, max_speed, review["gap_cutoff_seconds"], synthetic)

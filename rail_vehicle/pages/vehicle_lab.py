@@ -5,6 +5,8 @@ import json
 
 import streamlit as st
 
+from rail_vehicle.ui import data_table
+
 from rail_vehicle.bogie import PARTS
 from rail_vehicle.bogie_viewer import render_webgl, webgl_available
 from rail_vehicle.replay import ReplayState
@@ -81,7 +83,7 @@ def render_vehicle_lab(main):
             st.button("将已计算工况设为对照基准", on_click=lambda: state.update(vehicle_reference=active))
             reference = state.get("vehicle_reference")
             if reference is not None:
-                st.dataframe([{"工况": "保存的基准", **summary(_run(reference))},
+                data_table([{"工况": "保存的基准", **summary(_run(reference))},
                               {"工况": "当前计算", **summary(result)}], hide_index=True)
         with st.expander("模态与计算证据"):
             modes = result["modes"]
@@ -93,7 +95,7 @@ def render_vehicle_lab(main):
         with st.expander("悬挂参数敏感性"):
             st.caption("逐项变化 ±5%。表中斜率按参数相对变化量归一，固定同一速度与轨面。")
             if st.button("计算局部敏感性"):
-                st.dataframe(local_sensitivity(active), hide_index=True)
+                data_table(local_sensitivity(active), hide_index=True)
         _reference_validation(result)
 
 
@@ -122,6 +124,6 @@ def _reference_validation(result):
         except ValueError as exc:
             st.warning(str(exc))
             return
-        st.dataframe([report["metrics"]], hide_index=True)
+        data_table([report["metrics"]], hide_index=True)
         st.download_button("导出整车验证报告", json.dumps(report, ensure_ascii=False, allow_nan=False),
                            "vehicle-validation.json", "application/json", on_click="ignore")

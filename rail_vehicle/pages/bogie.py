@@ -8,6 +8,8 @@ from time import monotonic
 import streamlit as st
 
 from rail_vehicle.bogie import PART_DESCRIPTIONS, PARTS, VIEWS, build_bogie
+from rail_vehicle.presentation import is_synthetic_batch
+from rail_vehicle.ui import render_synthetic_badge
 from rail_vehicle.bogie_inspection_context import inspection_context
 from rail_vehicle.bogie_replay import (
     EVENT_FILTERS, EventLoop, EventSpanIndex, GAP, ILLUSTRATION_PERIOD, TEACHING, advance_event_loop, advance_teaching,
@@ -68,7 +70,7 @@ class Inspection:
 
 def _model_view(mode, phase, state, inspection, highlight, height, key, renderer, continuous,
                 *, labels=False, focus=None, exploded=False, export_context=None, reference=False, periodic=False,
-                related_review=(), camera_group=None, sensors=None):
+                related_review=(), camera_group=None, sensors=None, synthetic=False):
     camera = dict(height=height, rails=inspection.rails, camera_revision=inspection.camera_revision)
     if renderer == WEBGL:
         captured = render_webgl(mode=mode, phase=phase, state=state, visible=inspection.visible, highlight=highlight,
@@ -76,7 +78,7 @@ def _model_view(mode, phase, state, inspection, highlight, height, key, renderer
                      spread=inspection.spread, continuous=continuous and not exploded, key=key,
                      export_context=export_context, reference=reference, periodic=periodic,
                      related_review=related_review, camera_group=camera_group, sensors=sensors,
-                     copilot_inspection=key == "bogie_model", **camera)
+                     copilot_inspection=key == "bogie_model", synthetic=synthetic, **camera)
         if key == "bogie_model" and captured is not None:
             from rail_vehicle.copilot.context import read_inspection_state
             snapshot = read_inspection_state(captured)
@@ -87,7 +89,7 @@ def _model_view(mode, phase, state, inspection, highlight, height, key, renderer
         plot_chart(build_bogie(mode, phase, inspection.visible, highlight, inspection.view,
                               labels=labels, exploded=exploded, spread=inspection.spread,
                               focus=focus, **camera), width="stretch",
-                   key=f"{key}_{inspection.camera_revision}", config={"scrollZoom": True})
+                   key=f"{key}_{inspection.camera_revision}", config={"scrollZoom": True}, synthetic=synthetic)
 
 
 def _reset_camera():
@@ -269,13 +271,13 @@ def _load(source, target):
             st.session_state["bogie_demo_batch"] = target["batch_id"]
         batch = st.selectbox("虚构批次", DEMO_BATCH_IDS, format_func=lambda item: f"虚构批次 {-item}",
                              key="bogie_demo_batch")
-        return (DEMO, batch), lambda: prepare_replay(analysis_demo_data()[2][batch])
+        return (DEMO, batch), lambda: prepare_replay(analysis_demo_data()[2][batch]), True
     if source == TEACH:
-        return (TEACH,), None
+        return (TEACH,), None, False
     vehicles = list_vehicles()
     if not vehicles:
         st.info("请先登记车辆并导入 CSV，或选择虚构演示。")
-        return (HISTORY,), None
+        return (HISTORY,), None, False
     labels = {row["id"]: row["vehicle_code"] for row in vehicles}
     if target and target["vehicle_id"] in labels:
         st.session_state["bogie_vehicle"] = target["vehicle_id"]
@@ -283,17 +285,18 @@ def _load(source, target):
     batches = list_vehicle_batches(vehicle)
     if not batches:
         st.info("该车辆没有历史运行批次。")
-        return (HISTORY, vehicle), None
+        return (HISTORY, vehicle), None, False
     labels = {row["id"]: f"批次 {row['id']} · {row['file_name']}" for row in batches}
     key = f"bogie_batch_{vehicle}"
     if target and target["batch_id"] in labels:
         st.session_state[key] = target["batch_id"]
     batch = st.selectbox("批次", list(labels), format_func=labels.get, key=key)
-    return (HISTORY, vehicle, batch), lambda: prepare_replay(list_batch_samples(vehicle, batch))
+    synthetic = is_synthetic_batch(next(row for row in batches if row['id'] == batch))
+    return (HISTORY, vehicle, batch), lambda: prepare_replay(list_batch_samples(vehicle, batch)), synthetic
 
 
 def _display(track, duration, threshold, cutoff, teaching, inspection, event_index, show_signals,
-             window, renderer, source, selection, camera_group, speed_tolerance, snapshot=None, channel=None):
+             window, renderer, source, selection, camera_group, speed_tolerance, snapshot=None, channel=None, *, synthetic=False):
     if st.session_state.pop("bogie_curve_moved", False):
         st.rerun(scope="app")
     state = st.session_state[STATE_KEY]
@@ -363,7 +366,7 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
                                 renderer, scene is not GAP, labels=inspection.labels, focus=inspection.focus,
                                 exploded=inspection.exploded, export_context=export_context, periodic=track is None,
                                 related_review=related_review, camera_group=link_group,
-                                sensors=viewer_sensors(snapshot, channel) if snapshot else None)
+                                sensors=viewer_sensors(snapshot, channel) if snapshot else None, synthetic=synthetic)
                 if compare:
                     with reference:
                         position = track.offsets[reference_row] if reference_row is not None else state.position
@@ -379,7 +382,8 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
                                     "bogie_reference", renderer, scene is not GAP, reference=True,
                                     export_context=reference_context,
                                     periodic=track is None, related_review=related_review, camera_group=link_group,
-                                    sensors=viewer_sensors(snapshot, channel) if snapshot and reference_row is not None else None)
+                                    sensors=viewer_sensors(snapshot, channel) if snapshot and reference_row is not None else None,
+                                    synthetic=synthetic and reference_row is not None)
                 if reference_row is not None:
                     ref_sample = track.samples[reference_row]
                     st.table([{
@@ -487,7 +491,7 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
             chart = build_replay_chart(track, index, state.position, threshold, event_index=event_index,
                                        playhead=True, window=window, seekable=not state.playing, selected_channel=channel)
             if state.playing:
-                plot_chart(chart, width="stretch", key="bogie_curves_live")
+                plot_chart(chart, width="stretch", key="bogie_curves_live", synthetic=synthetic)
             else:
                 st.caption("点击观测点定位三维和时间轴。")
                 def curve_seek():
@@ -503,7 +507,7 @@ def _display(track, duration, threshold, cutoff, teaching, inspection, event_ind
                     _seek(cursor["relative_seconds"], cursor["row"])
                     st.session_state["bogie_curve_moved"] = True
                 plot_chart(chart, width="stretch", key="bogie_curves",
-                           on_select=curve_seek, selection_mode="points")
+                           on_select=curve_seek, selection_mode="points", synthetic=synthetic)
 
 
 def _control_playback(state, action, now, track, window, *, rate=None):
@@ -552,13 +556,12 @@ def render(*, linked=False):
         source = st.radio("数据来源", choices, key="bogie_source", horizontal=True)
     with toolbar[1]:
         teaching = st.selectbox("教学场景", list(TEACHING), key="bogie_teaching") if source == TEACH else next(iter(TEACHING))
-        if source == DEMO:
-            st.caption("虚构数据，非实际测量。")
-        elif source == HISTORY:
+        if source == HISTORY:
             st.caption("历史导入样本；模型运动为示意，不用于反推位移、轮轨力或故障。")
         selection = (source,)
+        synthetic = False
         try:
-            selection, load = _load(source, requested)
+            selection, load, synthetic = _load(source, requested)
             if selection != st.session_state.get("bogie_selection") or (requested and (target or requested_scope)):
                 track = load() if load else None
                 st.session_state["bogie_track"] = track
@@ -655,6 +658,8 @@ def render(*, linked=False):
     window = active_loop["window"] if active_loop else None
     static_window = window is not None and not window.timed
     with main:
+        if synthetic:
+            render_synthetic_badge()
         if notice := st.session_state.pop("cp_window_notice", None):
             st.warning(notice)
         state = st.session_state.get(STATE_KEY, ReplayState())
@@ -754,4 +759,4 @@ def render(*, linked=False):
             st.fragment(run_every=(0.15 if track is None else 0.4) if state.playing else None)(_display)(
                 track, duration, threshold, st.session_state.get("bogie_gap_cutoff"),
                 teaching, inspection, event_index, show_signals, window, renderer, source,
-                selection, camera_group, speed_tolerance, snapshot, channel)
+                selection, camera_group, speed_tolerance, snapshot, channel, synthetic=synthetic)

@@ -6,6 +6,8 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
+from rail_vehicle.ui import data_table
+
 from rail_vehicle.flexible_track import CHANNELS, TrackCase
 from rail_vehicle.manchester_contact import DIRECTORY, REFERENCE, compare_loaded_compliance, run_external_case
 from rail_vehicle.profile_geometry import Pair, read_profile, sample_profiles
@@ -218,7 +220,7 @@ def _uncertainty():
                  f"独立 Radau 复算差 {report['independent']['difference_n']:.6g} N。")
         st.write("收益通过本次抽样判据。" if report["supported_on_draws"] else "本次抽样不足以支持稳健改善。")
         flat=[{key:value for key,value in row.items() if key!="parameters"} for row in report["rows"]]
-        st.dataframe(flat,hide_index=True)
+        data_table(flat,hide_index=True)
         st.download_button("下载不确定性证据 JSON",json_text(report),"validation-uncertainty.json",on_click="ignore")
 
 

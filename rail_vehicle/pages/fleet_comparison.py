@@ -4,6 +4,9 @@ import sqlite3
 
 import plotly.graph_objects as go
 import streamlit as st
+
+from rail_vehicle.presentation import is_synthetic_batch
+from rail_vehicle.ui import data_table
 from rail_vehicle.ui import page_title
 from rail_vehicle.ui import plot_chart, record_analysis, source_caption
 from rail_vehicle.deployment import demo_source_options
@@ -55,7 +58,8 @@ def render():
     st.caption("智能分析工作台 / 数据与参数 → 计算结果 → 证据与报告")
     st.info("描述性运行表现对比，不代表同工况试验，不输出故障、安全或车辆优劣结论。")
     source = st.radio("对比数据来源", demo_source_options("历史车辆与批次", "内置虚构对比"), horizontal=True, key="fleet_source")
-    source_caption(fictional=source == "内置虚构对比")
+    synthetic = source == "内置虚构对比"
+    source_caption(fictional=synthetic)
     try:
         if source == "内置虚构对比":
             entries = demo_entries()
@@ -83,6 +87,7 @@ def render():
                 labels = {b["id"]: f"批次 {b['id']} · {b['sample_count']} 条" for b in batches}
                 bid = st.selectbox(f"{by_id[vid]['vehicle_code']} 的运行批次", list(labels),
                                    format_func=labels.get, key=f"fleet_batch_{vid}")
+                synthetic = synthetic or is_synthetic_batch(next(row for row in batches if row["id"] == bid))
                 entries.append(dict(vehicle=by_id[vid], batch_id=bid, samples=list_batch_samples(vid, bid)))
         low, high = st.slider("共同速度区间（km/h，含边界）", 0, 600, (0, 600), key="fleet_speed_range")
         # Hash full local inputs; raw samples and private identifiers never enter AI context.
@@ -113,7 +118,7 @@ def render():
         st.warning(warning)
     results = comparison["results"]
     st.subheader("车辆与数据范围")
-    st.dataframe([dict(车辆=r["label"], 批次=r["batch_id"], 车型=r["vehicle"]["vehicle_type"],
+    data_table([dict(车辆=r["label"], 批次=r["batch_id"], 车型=r["vehicle"]["vehicle_type"],
                        登记质量_kg=r["vehicle"]["mass_kg"], 轴数=r["vehicle"]["axle_count"],
                        转向架数量=r["vehicle"]["bogie_count"], 原始样本=r["source_count"],
                        保留样本=r["sample_count"], 保留比例=r["retained_fraction"],
@@ -123,7 +128,7 @@ def render():
                        重复时间戳=r["sampling_summary"]["duplicate_timestamp_rows"]) for r in results],
                  hide_index=True, width="stretch")
     st.subheader("基础动力学统计对比")
-    st.dataframe([dict(车辆=r["label"], 平均速度_kmh=r["mean_speed_kmh"], 最大速度_kmh=r["maximum_speed_kmh"],
+    data_table([dict(车辆=r["label"], 平均速度_kmh=r["mean_speed_kmh"], 最大速度_kmh=r["maximum_speed_kmh"],
                        横向RMS_ms2=r["lateral_accel_rms"], 垂向RMS_ms2=r["vertical_accel_rms"],
                        横向绝对峰值_ms2=r["lateral_accel_peak_absolute"],
                        垂向绝对峰值_ms2=r["vertical_accel_peak_absolute"]) for r in results],
@@ -133,7 +138,7 @@ def render():
                                ("lateral_accel", "横向加速度对比", "横向加速度（m/s²）"),
                                ("vertical_accel", "垂向加速度对比", "垂向加速度（m/s²）")):
         st.subheader(title)
-        plot_chart(comparison_chart(results, field, unit), width="stretch")
+        plot_chart(comparison_chart(results, field, unit), width="stretch", synthetic=synthetic)
     st.caption("各车从首个保留样本对齐为 0 秒；保留真实时间间隔。散点不插值，不代表同一线路位置或同步测量。筛选后的跨度包含未保留样本形成的空档，并非累计运行时长。传感器安装、轴向、载荷和线路条件需人工核实。")
     st.caption("匿名映射（仅本地展示）：" + "；".join(f"B{index} = {row['label']} / 批次 {row['batch_id']}" for index, row in enumerate(results, 1)))
     selection = dict(source="demo" if source == "内置虚构对比" else "history")
@@ -141,4 +146,4 @@ def render():
         selection["entries"] = [dict(vehicle_id=entry["vehicle"]["id"], batch_id=entry["batch_id"])
                                 for entry in entries]
     ai_context, ai_result = render_experiment_ai(saved, fingerprint, selection, "fleet")
-    render_export(saved, fingerprint, selection, "fleet", ai_context=ai_context, ai_result=ai_result)
+    render_export(saved, fingerprint, selection, "fleet", ai_context=ai_context, ai_result=ai_result, synthetic=synthetic)

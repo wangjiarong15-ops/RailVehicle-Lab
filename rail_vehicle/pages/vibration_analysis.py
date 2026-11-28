@@ -4,6 +4,9 @@ import sqlite3
 
 import plotly.graph_objects as go
 import streamlit as st
+
+from rail_vehicle.presentation import is_synthetic_batch
+from rail_vehicle.ui import data_table
 from rail_vehicle.ui import page_title
 from rail_vehicle.ui import plot_chart, record_analysis, source_caption
 from rail_vehicle.deployment import demo_source_options
@@ -63,7 +66,7 @@ def _batch_comparison(current, vehicle, batch, labels, lower, upper):
             table.append(dict(批次=name, 方向=axis, 样本=result["sample_count"], 采样率_Hz=result["sampling_rate_hz"],
                               动态RMS_ms2=channel["dynamic_rms"], 峭度=channel["kurtosis"],
                               峰值因子=channel["crest_factor"], 频带RMS_ms2=channel["band_rms"]))
-    st.dataframe(table, hide_index=True, width="stretch")
+    data_table(table, hide_index=True, width="stretch")
 
 
 def render():
@@ -80,7 +83,8 @@ def render():
         st.code('.venv\\Scripts\\python.exe -m pip install -e ".[signal]"', language="powershell")
         return
     source = st.radio("振动数据来源", demo_source_options("历史运行批次", "内置高频虚构信号"), horizontal=True, key="vibration_source")
-    source_caption(fictional=source == "内置高频虚构信号")
+    synthetic = source == "内置高频虚构信号"
+    source_caption(fictional=synthetic)
     try:
         if source == "内置高频虚构信号":
             samples = vibration_demo_samples()
@@ -102,6 +106,7 @@ def render():
             labels = {b["id"]: f"批次 {b['id']} · {b['file_name']} · {b['sample_count']} 条" for b in batches}
             batch = st.selectbox("振动分析批次", list(labels), format_func=labels.get, key=f"vibration_batch_{vehicle}")
             samples = list_batch_samples(vehicle, batch)
+            synthetic = is_synthetic_batch(next(row for row in batches if row["id"] == batch))
             selection = dict(source="history", vehicle=vehicle, batch=batch)
         # Validation also establishes UTC chronology before relative range selection.
         track = prepare_replay(samples)
@@ -164,7 +169,7 @@ def render():
         rows.append(dict(方向=label, 均值_ms2=channel["raw_mean"], 原始RMS_ms2=channel["raw_rms"],
                          去均值RMS_ms2=channel["dynamic_rms"], 去均值绝对峰值_ms2=channel["dynamic_peak"],
                          峰值因子=channel["crest_factor"], Pearson峭度=channel["kurtosis"]))
-    st.dataframe(rows, hide_index=True, width="stretch")
+    data_table(rows, hide_index=True, width="stretch")
     correlation = result["axis_correlation"]
     st.write("横向与垂向同一行观测的 Pearson 相关系数：" +
              (f"{correlation:.4f}" if correlation is not None else "无法计算（需要至少三行、不同时间戳及两路变化信号）"))
@@ -187,21 +192,21 @@ def render():
                 maximum = max(amplitudes, default=0.)
                 peak = channel["fft_hz"][amplitudes.index(maximum)] if maximum else None
             column.metric(f"{label}频带内主峰（Hz）", f"{peak:.3f}" if peak is not None else "无非零振动")
-        plot_chart(vibration_chart(result, fft=fft), width="stretch", key="vibration_fft" if fft else "vibration_psd")
+        plot_chart(vibration_chart(result, fft=fft), width="stretch", key="vibration_fft" if fft else "vibration_psd", synthetic=synthetic)
         if fft:
             st.caption(f"整段去均值并校正周期 Hann 窗增益。FFT 频点间隔 {rate/result['sample_count']:.4f} Hz，纵轴为峰值幅值。")
         else:
             st.caption(f"Welch 采用周期 Hann 窗，每段 {result['segment_samples']} 点，50% 重叠，每段去均值。共 {result['segment_count']} 段，频点间隔 {result['frequency_resolution_hz']:.4f} Hz。")
-        st.dataframe([dict(方向=label, 频带_Hz=f"{band_low:g}–{band_high:g}",
+        data_table([dict(方向=label, 频带_Hz=f"{band_low:g}–{band_high:g}",
                            未加权频带RMS_ms2=result["channels"][field]["band_rms"]) for field, label in LABELS.items()],
                       hide_index=True, width="stretch")
         st.caption("频带 RMS=√(Σ频带内 PSD×频率间隔)，使用闭区间内的离散频点，存在频率分辨率与谱泄漏误差；不代表加权舒适性指标。")
         st.subheader("滑动振动强度")
         if result["channels"]["lateral_accel"]["rolling_rms"]:
-            plot_chart(vibration_chart(result, rolling=True), width="stretch", key="vibration_rolling")
+            plot_chart(vibration_chart(result, rolling=True), width="stretch", key="vibration_rolling", synthetic=synthetic)
             st.caption("每个滑动窗口对整段去均值后的加速度计算 RMS；窗口点数按采样率四舍五入，横轴表示窗口结束时刻。")
         else:
             st.info("当前滑动窗口不足 2 个样本或长于记录，未生成滑动曲线。")
     st.caption("本功能未实施标准频率加权或舒适等级判定。传感器安装位置、轴向、重力、抗混叠与测量链路均需核实；仅凭 CSV 不能确认这些条件。振动计算不调用 AI；可单独导出实验 PDF 或主动请求聚合指标解读。")
     ai_context, ai_result = render_experiment_ai(saved, fingerprint, selection, "vibration")
-    render_export(saved, fingerprint, selection, "vibration", ai_context=ai_context, ai_result=ai_result)
+    render_export(saved, fingerprint, selection, "vibration", ai_context=ai_context, ai_result=ai_result, synthetic=synthetic)

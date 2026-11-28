@@ -218,6 +218,8 @@ def rerun_request(archive, request=None):
 
 
 def research_pdf(report):
+    from rail_vehicle.presentation import SYNTHETIC_BADGE, is_synthetic
+
     _verified(report)
     output = BytesIO()
     regular,bold = _font_names()
@@ -235,6 +237,9 @@ def research_pdf(report):
              f"验证 CSV SHA-256 {fit['validation']['csv_sha256']}",
              f"辨识证据 {fit['evidence_id']} · {fit['evaluations']} 次求解",
              f"独立验证归一化 RMSE {fit['baseline_normalized_rmse']:.6g} → {fit['validation_normalized_rmse']:.6g}"]
+    sources = (report["source"], fit["training"].get("source"), fit["validation"].get("source"))
+    if any(map(is_synthetic, sources)):
+        lines.insert(0, SYNTHETIC_BADGE)
     fields={"secondary_y_k_n_m":("二系横向刚度","kN/m"),"secondary_y_c_ns_m":("二系横向阻尼","kN·s/m"),
             "antiroll_k_nm_rad":("等效抗侧滚刚度","kN·m/rad")}
     for key,value in (fit["identified"] or {}).items():

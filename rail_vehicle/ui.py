@@ -8,7 +8,10 @@ from urllib.parse import urlencode
 
 import plotly.graph_objects as go
 import plotly.io as pio
+import pandas as pd
 import streamlit as st
+
+from rail_vehicle.presentation import SYNTHETIC_BADGE, TABLE_HEADERS, format_number
 
 COLORS = ["#176BCE", "#0D9488", "#8258B5", "#E39A24", "#D34444", "#526E8B"]
 THEME_TOKENS = {
@@ -22,7 +25,13 @@ pio.templates["rail"] = go.layout.Template(layout=dict(
 ))
 
 
-def plot_chart(figure, *, config=None, **kwargs):
+def plot_chart(figure, *, config=None, synthetic=False, **kwargs):
+    if synthetic:
+        # The annotation is part of the figure, so browser PNG exports include it.
+        figure = go.Figure(figure)
+        figure.add_annotation(xref="paper", yref="paper", x=1, y=1, xanchor="right", yanchor="top",
+                              text=SYNTHETIC_BADGE, showarrow=False, bgcolor="#FDBA74",
+                              font={"color": "#431407", "size": 11}, borderpad=4)
     figure.update_layout(template="rail")
     chart_config = {"displaylogo": False, **(config or {})}
     return st.plotly_chart(figure, theme="streamlit", config=chart_config, **kwargs)
@@ -148,6 +157,10 @@ def source_caption(*, fictional=False):
                else "数据来源：本地导入的历史数据 · 非实时监测")
 
 
+def render_synthetic_badge():
+    st.badge(SYNTHETIC_BADGE, color="orange")
+
+
 def workflow_caption(text):
     """Provide consistent, compact workflow guidance across pages."""
     st.caption(text)
@@ -172,7 +185,15 @@ def chart_container(key=None):
 
 
 def data_table(rows, **kwargs):
-    st.dataframe(rows, hide_index=True, width="stretch", **kwargs)
+    kwargs.setdefault("hide_index", True)
+    kwargs.setdefault("width", "stretch")
+    frame = rows if isinstance(rows, pd.DataFrame) else pd.DataFrame(rows)
+    columns = {key: st.column_config.Column(label, help=help_text)
+               for key, (label, help_text) in TABLE_HEADERS.items() if key in frame.columns}
+    columns.update(kwargs.pop("column_config", {}) or {})
+    # ColumnConfig supports a single format per column. A Styler gives Streamlit
+    # per-cell display values while it sends the original numeric data for sorting.
+    return st.dataframe(frame.style.format(format_number), column_config=columns, **kwargs)
 
 
 def action_button(label, **kwargs):

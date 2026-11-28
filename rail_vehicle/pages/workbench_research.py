@@ -14,12 +14,20 @@ from rail_vehicle.workbench_planning import COMPLETION_TOKENS, cloud_proposal, l
 from rail_vehicle.workbench_queue import (LEASE, archived_round, create, dispatch, duplicate_for_replay, job, listing,
                                           note_cloud_call, record_round, recover, results, update, validate)
 from rail_vehicle.workbench_tools import TOOLS, serialize
+from rail_vehicle.presentation import SYNTHETIC_BADGE, is_synthetic, is_synthetic_batch
+from rail_vehicle.ui import data_table, render_synthetic_badge
 
 STATUS = {"draft":"待规划","queued":"排队","running":"执行中","paused":"暂停","review":"待复核",
           "error":"中断","cancelled":"已取消","complete":"已完成"}
 BOUND = {"observation_analysis":"观测分析","schematic":"结构示意","published_numerical_reference":"公开数值资料",
          "simulation":"数值仿真","simulation_comparison":"数值方案对照","synthetic":"合成记录",
          "knowledge":"工程资料","evidence_summary":"证据汇总","engineering_context":"已冻结工程上下文"}
+
+
+def _synthetic_task(record):
+    datasets = record.get("context") or {}
+    return any(is_synthetic(data.get("source")) or is_synthetic_batch(data.get("batch") or {})
+               for key in ("data", "other") if (data := datasets.get(key)))
 
 
 def _pdf(record, proof):
@@ -35,6 +43,8 @@ def _pdf(record, proof):
     page.setFont(normal,10)
     y = 761
     lines = [record["title"], f"任务 {record['id']} · {STATUS[record['status']]}"]
+    if _synthetic_task(record):
+        lines.insert(0, SYNTHETIC_BADGE)
     for step in record["steps"]:
         if step["id"] in proof:
             item = proof[step["id"]]
@@ -100,6 +110,7 @@ def _live(identifier, total):
 def _result(record, proof):
     from rail_vehicle.pages.copilot import _plot, _scene
 
+    synthetic = _synthetic_task(record)
     for step in record["steps"]:
         item = proof.get(step["id"])
         if not item:
@@ -114,10 +125,10 @@ def _result(record, proof):
             st.caption(f"{BOUND.get(data['source'],data['source'])} · {item['elapsed_ms']} ms · {item['proof'][:12]}")
             if data.get("rows"):
                 rows = data["rows"]
-                st.dataframe(rows if isinstance(rows,list) else [{"步骤":key,**v["metrics"],"可行":v["feasible"]}
+                data_table(rows if isinstance(rows,list) else [{"步骤":key,**v["metrics"],"可行":v["feasible"]}
                                                                  for key,v in rows.items()],hide_index=True)
             if data.get("figure"):
-                _plot(data["figure"],"ix_plot_"+step["id"])
+                _plot(data["figure"],"ix_plot_"+step["id"], synthetic=synthetic)
             if data.get("citations"):
                 st.json(data["citations"],expanded=False)
             if data.get("metrics"):
@@ -276,6 +287,8 @@ def render(work, config):
             record = job(identifier)
             state["x_current_task"] = identifier
             st.subheader(record["title"][:140])
+            if _synthetic_task(record):
+                render_synthetic_badge()
             context = record["context"].get("engineering")
             state["x_task_project"] = (context or {}).get("project")
             if context:

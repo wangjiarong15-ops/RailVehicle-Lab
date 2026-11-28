@@ -61,7 +61,7 @@ export async function exportInspectionPng(canvas, metadata) {
   const width = Math.min(1920, Math.max(760, canvas.width));
   const scale = width / 1000;
   const padding = Math.round(24 * scale);
-  const header = Math.round(86 * scale);
+  const header = Math.round((metadata.syntheticLabel ? 114 : 86) * scale);
   const imageWidth = width - 2 * padding;
   const imageHeight = Math.round(canvas.height * imageWidth / canvas.width);
   const lineHeight = Math.ceil(24 * scale);
@@ -94,6 +94,14 @@ export async function exportInspectionPng(canvas, metadata) {
   context.fillStyle = "#a8bbce";
   context.font = bodyFont;
   context.fillText("RailVehicle-Lab · 通用工程示意模型", padding, padding + Math.round(36 * scale));
+
+  if (metadata.syntheticLabel) {
+    const badgeY = Math.round(77 * scale);
+    context.fillStyle = "#FDBA74";
+    context.fillRect(padding, badgeY, context.measureText(metadata.syntheticLabel).width + 12 * scale, lineHeight);
+    context.fillStyle = "#431407";
+    context.fillText(metadata.syntheticLabel, padding + 6 * scale, badgeY + 2 * scale);
+  }
 
   const backdrop = context.createRadialGradient(
     width / 2, header + imageHeight / 2, 0, width / 2, header + imageHeight / 2,

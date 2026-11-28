@@ -9,6 +9,8 @@ import zlib
 import plotly.graph_objects as go
 import streamlit as st
 
+from rail_vehicle.ui import data_table
+
 from rail_vehicle.engineering_trials import PARAMETERS, check_binding, lateral_evidence
 from rail_vehicle.nonlinear_vehicle import WheelRailCase
 from rail_vehicle.research_agent import AgentJob, Plan, approved, graph, list_tasks, reservation, restore
@@ -171,7 +173,7 @@ def results(done):
         st.caption(f"速度扰动试算的减少量 {stress['reduction']:.6g} m/s²，"
                    f"成对约束{'通过' if stress['within_declared_constraints'] else '未通过'}。")
     with st.expander("实际工具记录"):
-        st.dataframe(report["tools"],hide_index=True)
+        data_table(report["tools"],hide_index=True)
         for source in report["hypotheses"]["references"]:
             st.write(source["title"],source["source"])
     choice=ranked["choice"]
