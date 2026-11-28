@@ -1,0 +1,164 @@
+{
+  "scope": "synthetic passive vertical release on level smooth track",
+  "solver_model": {
+    "schema": "rail.wheel-rail.case.v1",
+    "model": "rail.vehicle-wheel-rail.v1",
+    "source": "experimental_teaching",
+    "case": {
+      "vehicle": {
+        "body_mass_kg": 32000,
+        "body_inertia_kg_m2": 1450000,
+        "bogie_mass_kg": 3000,
+        "bogie_inertia_kg_m2": 3200,
+        "wheelset_mass_kg": 1450,
+        "bogie_half_spacing_m": 8.5,
+        "primary_k_n_m": 1200000,
+        "primary_c_ns_m": 25000,
+        "secondary_k_n_m": 650000,
+        "secondary_c_ns_m": 45000,
+        "contact_k_n_m": 90000000
+      },
+      "contact": {
+        "half_gauge_m": 0.75,
+        "radius_m": 0.42,
+        "conicity": 0.1,
+        "normal_n_m32": 80000000000.0,
+        "creep_x_n": 5000000.0,
+        "creep_y_n": 4500000.0,
+        "friction": 0.3,
+        "flange_clearance_m": 0.008,
+        "flange_k_n_m": 4000000.0,
+        "law": "saturated"
+      },
+      "route": {
+        "sections": [
+          {
+            "metres": 300.0,
+            "end_curvature_m_inv": 0.0,
+            "end_cant_m": 0.0
+          }
+        ],
+        "wavelength_m": 8.0,
+        "align_m": 0,
+        "left_m": 0,
+        "right_m": 0,
+        "profile": []
+      },
+      "primary_left": {
+        "stiffness_n_m": 600000.0,
+        "damping_ns_m": 12500.0,
+        "progression_start_m": 0.045,
+        "progression_n_m": 300000.0,
+        "stop_m": 0.085,
+        "stop_n_m": 3000000.0,
+        "quadratic_damping_ns2_m2": 18000.0
+      },
+      "primary_right": {
+        "stiffness_n_m": 600000.0,
+        "damping_ns_m": 12500.0,
+        "progression_start_m": 0.045,
+        "progression_n_m": 300000.0,
+        "stop_m": 0.085,
+        "stop_n_m": 3000000.0,
+        "quadratic_damping_ns2_m2": 18000.0
+      },
+      "secondary_left": {
+        "stiffness_n_m": 325000.0,
+        "damping_ns_m": 22500.0,
+        "progression_start_m": 0.045,
+        "progression_n_m": 300000.0,
+        "stop_m": 0.085,
+        "stop_n_m": 3000000.0,
+        "quadratic_damping_ns2_m2": 18000.0
+      },
+      "secondary_right": {
+        "stiffness_n_m": 325000.0,
+        "damping_ns_m": 22500.0,
+        "progression_start_m": 0.045,
+        "progression_n_m": 300000.0,
+        "stop_m": 0.085,
+        "stop_n_m": 3000000.0,
+        "quadratic_damping_ns2_m2": 18000.0
+      },
+      "speed_m_s": 20.0,
+      "duration_s": 1.0,
+      "disturbance_m": 0,
+      "antiroll_n_m_rad": 130000.0,
+      "antiroll_n_m_s_rad": 8000.0
+    }
+  },
+  "results": [
+    {
+      "front_wheel_initially_lifted": false,
+      "runs": [
+        {
+          "method": "DOP853",
+          "duration_s": 1.0,
+          "samples": 8001,
+          "body_release_m": 0.008,
+          "front_wheel_lift_m": 0.0,
+          "released_j": 37.30658089532517,
+          "damping_work_j": 37.30658089557535,
+          "closure_j": 2.501820972611313e-10,
+          "quadrature_coarse_closure_j": 5.562188931662604e-08,
+          "max_energy_rise_j": 0.0,
+          "off_subspace_peak": 8.868185957117658e-18,
+          "front_separated_samples": 0,
+          "front_in_contact_at_end": true
+        },
+        {
+          "method": "RK45",
+          "duration_s": 1.0,
+          "samples": 8001,
+          "body_release_m": 0.008,
+          "front_wheel_lift_m": 0.0,
+          "released_j": 37.306580895296065,
+          "damping_work_j": 37.3065808955087,
+          "closure_j": 2.1263701910356758e-10,
+          "quadrature_coarse_closure_j": 5.555095583531511e-08,
+          "max_energy_rise_j": 0.0,
+          "off_subspace_peak": 3.865816893627664e-18,
+          "front_separated_samples": 0,
+          "front_in_contact_at_end": true
+        }
+      ],
+      "max_body_position_difference_m": 4.418774374181922e-15
+    },
+    {
+      "front_wheel_initially_lifted": true,
+      "runs": [
+        {
+          "method": "DOP853",
+          "duration_s": 1.0,
+          "samples": 8001,
+          "body_release_m": 0.008,
+          "front_wheel_lift_m": 0.00015331096021898216,
+          "released_j": 50.495875612476084,
+          "damping_work_j": 50.49586320263857,
+          "closure_j": 1.2409837516713651e-05,
+          "quadrature_coarse_closure_j": 0.0002007341279934849,
+          "max_energy_rise_j": 0.0,
+          "off_subspace_peak": 1.0926181960474712e-17,
+          "front_separated_samples": 130,
+          "front_in_contact_at_end": true
+        },
+        {
+          "method": "RK45",
+          "duration_s": 1.0,
+          "samples": 8001,
+          "body_release_m": 0.008,
+          "front_wheel_lift_m": 0.00015331096021898216,
+          "released_j": 50.49587560308282,
+          "damping_work_j": 50.495895151641385,
+          "closure_j": 1.9548558562121343e-05,
+          "quadrature_coarse_closure_j": 0.000232587578388177,
+          "max_energy_rise_j": 0.0,
+          "off_subspace_peak": 3.56207792247779e-18,
+          "front_separated_samples": 130,
+          "front_in_contact_at_end": true
+        }
+      ],
+      "max_body_position_difference_m": 8.7156211067696e-12
+    }
+  ]
+}

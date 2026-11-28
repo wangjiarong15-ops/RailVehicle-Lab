@@ -1,0 +1,21 @@
+{
+  "source": "RC2 frozen Python data layer, seeded fictional data",
+  "rc2_source": "40e73ba6",
+  "rc3_exe_initializations": 2,
+  "sqlite": {
+    "vehicles": {
+      "count": 1,
+      "sha256": "41d454427db511358cb6cd7cb1528f1e6b7671cef0c42ce2f987c4559552c24e"
+    },
+    "import_batches": {
+      "count": 2,
+      "sha256": "1dc6ec9462fc43be669e5ed91fd0bcb415f45c622e80f74db43fc09f473aa4df"
+    },
+    "run_samples": {
+      "count": 240,
+      "sha256": "1520edecea7679e3e6f71380b1885f6a9429db3848433811da62e81f1dee7c69"
+    }
+  },
+  "backup_sha256": "4e4b3ec3352517bd223d986045958da648b2b6632a36ba0d4fb62f8f0dbc49c2",
+  "unchanged": true
+}

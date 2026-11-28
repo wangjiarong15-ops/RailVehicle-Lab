@@ -1,0 +1,22 @@
+{
+  "scope": "local Windows x64 and isolated synthetic data; no external device",
+  "startup_exit_restart": true,
+  "restore_backup_sha256": "87ced7bfb04c43e18bff3a31ee5879d0ccad987b0109dd14a3c711dceb72eba5",
+  "sqlite": {
+    "vehicles": {
+      "count": 1,
+      "sha256": "ce51ac0d8a83795115db0bae229fd25118f4b7cd24f05002c9542b51d8804868"
+    },
+    "import_batches": {
+      "count": 2,
+      "sha256": "8f4519b9bee65f6af6b5224556a7f1c077067d726c9d77ad3d76c1b592667bd5"
+    },
+    "run_samples": {
+      "count": 240,
+      "sha256": "1520edecea7679e3e6f71380b1885f6a9429db3848433811da62e81f1dee7c69"
+    }
+  },
+  "new_assembly_from_extracted_glb": true,
+  "solver_cross_check_and_pdf": true,
+  "cloud_calls": 0
+}

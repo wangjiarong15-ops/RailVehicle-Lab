@@ -1,0 +1,34 @@
+{
+  "archive": "RailVehicle-Lab-V1.0-RC3-Windows-x64.zip",
+  "bytes": 172505965,
+  "sha256": "27a14e3de2952046d51df4ae1c0b907ed8f9804bc4fc1ccd1dacad9a2c9811de",
+  "channel": "V1.0 RC3 Windows x64",
+  "source_commit": "ec7e9d8e32df6a3fe5845d41513dd2e4d143eb5d",
+  "source_tracked_clean": true,
+  "files_verified_from_extracted_zip": 8190,
+  "license_notice_files": 51,
+  "application_text_files_scanned": 164,
+  "sensitive_name_matches": 0,
+  "credential_pattern_matches": 0,
+  "asset_sha256": {
+    "_internal/rail_vehicle/assets/bogie_viewer/bogie.glb": "0424bf84bbb5cf816269eaa67d4d0d2e848ed1799ffd5e737d1b0d9ca9a9e5c9",
+    "_internal/rail_vehicle/assets/bogie_viewer/carbody.glb": "fe8145a1e0f10c4fe151b924d4bbe53b121cf04e6c32e37f6b13a2ce77526d2d",
+    "_internal/rail_vehicle/assets/bogie_viewer/toolbar.js": "e109a4e0169311c884d9c96f1d60a7850b1e2ca8988a5a572da3d0e5b4843da0",
+    "_internal/rail_vehicle/assets/bogie_viewer/vehicle-assembly.js": "5125ec6a09974a61d16fee9bdc71af4732ef890c39a2e77782dac9a68ae8a544"
+  },
+  "top_compressed_groups_bytes": {
+    "RailVehicle-Lab.exe": 39895796,
+    "pyarrow": 26884821,
+    "scipy": 24946456,
+    "streamlit": 11033990,
+    "plotly": 8075976,
+    "numpy.libs": 6757159,
+    "PIL": 6738204,
+    "sklearn": 6710320
+  },
+  "source_dependency_osv": {
+    "packages_checked": 68,
+    "editable_project_skipped": 1,
+    "packages_with_advisories": 0
+  }
+}

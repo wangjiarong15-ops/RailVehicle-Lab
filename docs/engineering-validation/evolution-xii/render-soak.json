@@ -1,0 +1,192 @@
+{
+  "scope": "synthetic twin single/dual; captured frames and post-GC page state",
+  "dimensions": [
+    1366,
+    768
+  ],
+  "single": {
+    "renderer": "default",
+    "adapter": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "p50_ms": 5.599999999998545,
+    "p95_ms": 11.19999999999709,
+    "p99_ms": 16.69999999999709,
+    "samples": [
+      {
+        "seconds": 30.005,
+        "heap_bytes": 51671357,
+        "resources": {
+          "geometries": 74,
+          "textures": 1
+        },
+        "submitted": 4610,
+        "captured": 4236,
+        "replays": 9
+      },
+      {
+        "seconds": 60.00879999999702,
+        "heap_bytes": 63152054,
+        "resources": {
+          "geometries": 74,
+          "textures": 1
+        },
+        "submitted": 9604,
+        "captured": 8691,
+        "replays": 19
+      },
+      {
+        "seconds": 90.00120000000298,
+        "heap_bytes": 67887126,
+        "resources": {
+          "geometries": 74,
+          "textures": 1
+        },
+        "submitted": 14724,
+        "captured": 13219,
+        "replays": 28
+      },
+      {
+        "seconds": 120.00190000000596,
+        "heap_bytes": 67058229,
+        "resources": {
+          "geometries": 74,
+          "textures": 1
+        },
+        "submitted": 19831,
+        "captured": 17786,
+        "replays": 38
+      },
+      {
+        "seconds": 150.00379999999703,
+        "heap_bytes": 68090157,
+        "resources": {
+          "geometries": 74,
+          "textures": 1
+        },
+        "submitted": 24896,
+        "captured": 22255,
+        "replays": 48
+      },
+      {
+        "seconds": 180.00429999999702,
+        "heap_bytes": 50282345,
+        "resources": {
+          "geometries": 74,
+          "textures": 1
+        },
+        "submitted": 29806,
+        "captured": 26659,
+        "replays": 57
+      },
+      {
+        "seconds": 180.01010000000895,
+        "heap_bytes": 50282345,
+        "resources": {
+          "geometries": 74,
+          "textures": 1
+        },
+        "submitted": 29806,
+        "captured": 26659,
+        "replays": 57
+      }
+    ]
+  },
+  "afterSingle": {
+    "documents": 3,
+    "nodes": 1492,
+    "jsEventListeners": 549,
+    "heap_bytes": 29860416
+  },
+  "dual": {
+    "renderer": "default",
+    "adapter": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "p50_ms": 5.600000000005821,
+    "p95_ms": 11.30000000000291,
+    "p99_ms": 22.29999999998836,
+    "samples": [
+      {
+        "seconds": 30.00070000000298,
+        "heap_bytes": 70237256,
+        "resources": {
+          "geometries": 78,
+          "textures": 1
+        },
+        "submitted": 4247,
+        "captured": 3944,
+        "replays": 9
+      },
+      {
+        "seconds": 60.007,
+        "heap_bytes": 72709621,
+        "resources": {
+          "geometries": 78,
+          "textures": 1
+        },
+        "submitted": 8645,
+        "captured": 8141,
+        "replays": 19
+      },
+      {
+        "seconds": 90.00220000000299,
+        "heap_bytes": 67255787,
+        "resources": {
+          "geometries": 78,
+          "textures": 1
+        },
+        "submitted": 12806,
+        "captured": 12009,
+        "replays": 28
+      },
+      {
+        "seconds": 120.00490000000596,
+        "heap_bytes": 65718749,
+        "resources": {
+          "geometries": 78,
+          "textures": 1
+        },
+        "submitted": 17110,
+        "captured": 16060,
+        "replays": 38
+      },
+      {
+        "seconds": 150.009299999997,
+        "heap_bytes": 85888997,
+        "resources": {
+          "geometries": 78,
+          "textures": 1
+        },
+        "submitted": 21073,
+        "captured": 19648,
+        "replays": 48
+      },
+      {
+        "seconds": 180.00260000000895,
+        "heap_bytes": 85907376,
+        "resources": {
+          "geometries": 78,
+          "textures": 1
+        },
+        "submitted": 25127,
+        "captured": 23347,
+        "replays": 57
+      },
+      {
+        "seconds": 180.01390000000595,
+        "heap_bytes": 85907376,
+        "resources": {
+          "geometries": 78,
+          "textures": 1
+        },
+        "submitted": 25127,
+        "captured": 23347,
+        "replays": 57
+      }
+    ]
+  },
+  "afterDual": {
+    "documents": 3,
+    "nodes": 2146,
+    "jsEventListeners": 542,
+    "heap_bytes": 29490188
+  },
+  "dedicated_vram_measured": false
+}
