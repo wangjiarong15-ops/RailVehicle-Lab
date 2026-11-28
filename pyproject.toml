@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rail-vehicle-lab"
-version = "0.1.0"
+version = "1.0.0rc3"
 description = "轨道车辆运行与动力学智能分析平台 MVP"
 readme = "README.md"
 requires-python = ">=3.10"

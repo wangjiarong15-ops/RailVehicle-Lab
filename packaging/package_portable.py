@@ -18,7 +18,9 @@ ZIP_NAME = "RailVehicle-Lab-V0.5-Windows-x64-Beta.zip"
 RC_VERSION = "V1.0 RC1 Windows x64"
 RC_ZIP_NAME = "RailVehicle-Lab-V1.0-RC1-Windows-x64.zip"
 RC2_VERSION = "V1.0 RC2 Windows x64"
-ARCHIVES = {VERSION:ZIP_NAME, RC_VERSION:RC_ZIP_NAME, RC2_VERSION:"RailVehicle-Lab-V1.0-RC2-Windows-x64.zip"}
+RC3_VERSION = "V1.0 RC3 Windows x64"
+ARCHIVES = {VERSION:ZIP_NAME, RC_VERSION:RC_ZIP_NAME, RC2_VERSION:"RailVehicle-Lab-V1.0-RC2-Windows-x64.zip",
+            RC3_VERSION:"RailVehicle-Lab-V1.0-RC3-Windows-x64.zip"}
 BLOCKED_SUFFIXES = {".csv", ".db", ".sqlite", ".sqlite3", ".log", ".key", ".pfx", ".p12"}
 BLOCKED_NAMES = {".venv", "__pycache__", ".git", ".ssh", ".aws", ".git-credentials", ".netrc", "_netrc", "secrets.toml", ".env"}
 
@@ -27,17 +29,25 @@ def add_release_documents(bundle: Path, commit: str, version: str = VERSION) -> 
     templates = Path(__file__).resolve().parent
     for source, target in (("PORTABLE_README.txt", "使用说明.txt"), ("PORTABLE_FEEDBACK.txt", "公测反馈模板.txt")):
         body = (templates / source).read_text(encoding="utf-8")
-        if version in (RC_VERSION,RC2_VERSION):
+        if version in (RC_VERSION, RC2_VERSION, RC3_VERSION):
             body = body.replace("RailVehicle-Lab V0.5", "RailVehicle-Lab "+version.removesuffix(" Windows x64"), 1)
             if source == "PORTABLE_README.txt":
                 body += ("\n工程项目提供资料版本与引用定位。高级轮轨动力学可打开工程研究并独立复算。"
                          "数字孪生工作台可恢复已保存的本机采集记录。\n")
-                if version == RC2_VERSION:
+                if version in (RC2_VERSION, RC3_VERSION):
                     body += ("在工程 Copilot 选择“工程研究”，绑定内置合成频谱数据后输入“横向异常与悬挂优化”。"
                              "审批计划后可输入“细化试验”或“复核候选”，在工具结果中查看参数、来源和独立积分差。"
                              "首次打开三维转向架可在零件清单观察弹簧座与空气弹簧。\n")
+                if version == RC3_VERSION:
+                    body += ("数字孪生的虚构试验可在整车视窗开启“装配调试”，核对轮轨基准、前后架和二系安装面。"
+                             "联动分析页的检查、测量和零件工具在较窄视窗中可从“更多工具”打开。"
+                             "第三方组件与资料来源见“第三方声明.md”。\n")
         with (bundle / target).open("x", encoding="utf-8-sig", newline="\r\n") as stream:
             stream.write(body)
+    if version == RC3_VERSION:
+        notice = templates.parent / "docs" / "THIRD_PARTY_NOTICES.md"
+        with (bundle / "第三方声明.md").open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(notice.read_text(encoding="utf-8"))
     with (bundle / "VERSION.txt").open("x", encoding="utf-8-sig", newline="\r\n") as stream:
         stream.write(f"RailVehicle-Lab {version}\n源码提交：{commit}\n"
                      "类型：免安装目录式用户公测；未签名，非正式发布。\n"
@@ -174,16 +184,17 @@ def main() -> int:
     channel = parser.add_mutually_exclusive_group()
     channel.add_argument("--rc", action="store_true", help="记录 V1.0 RC1 构建渠道")
     channel.add_argument("--rc2", action="store_true", help="记录 V1.0 RC2 构建渠道")
+    channel.add_argument("--rc3", action="store_true", help="记录 V1.0 RC3 构建渠道")
     args = parser.parse_args()
     try:
         if args.record_build:
             if args.output is not None or args.source_clean is None:
                 parser.error("记录构建时需要 --source-clean，不能指定输出目录。")
-            version = RC2_VERSION if args.rc2 else RC_VERSION if args.rc else VERSION
+            version = RC3_VERSION if args.rc3 else RC2_VERSION if args.rc2 else RC_VERSION if args.rc else VERSION
             add_release_documents(args.bundle, args.record_build, version)
             write_build_metadata(args.bundle, args.record_build, args.source_clean == "true", version)
             return 0
-        if args.output is None or args.source_clean is not None or args.rc or args.rc2:
+        if args.output is None or args.source_clean is not None or args.rc or args.rc2 or args.rc3:
             parser.error("打包时需要指定输出目录。")
         archive, digest = create_archive(args.bundle, args.output)
     except ValueError as exc:

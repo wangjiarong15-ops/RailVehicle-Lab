@@ -170,10 +170,11 @@ def check_bundle():
     from rail_vehicle.ui import TWIN
 
     bundle = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    required = ("app.py", "rail_vehicle/assets/bogie_viewer/bogie.glb",
-                "rail_vehicle/assets/bogie_viewer/viewer.js", "rail_vehicle/assets/bogie_viewer/vehicle-details.js",
-                "rail_vehicle/assets/bogie_viewer/measurement.js")
-    if not all((bundle / path).is_file() for path in required):
+    from rail_vehicle.bogie_viewer import ASSETS, webgl_available
+
+    required_assets = ("bogie.glb", "carbody.glb", "model_contract.json", "assembly-layout.json", "assembly.json")
+    if (not (bundle / "app.py").is_file() or not webgl_available()
+            or not all((ASSETS / name).is_file() for name in required_assets)):
         raise PortableError("缺少运行入口或三维资源。请重新完整解压。")
     if not TWIN or not all(callable(page.render) for page in (copilot,research_agent,twin,validation_lab,workbench_research)):
         raise PortableError("当前页面模块版本不匹配。请重新完整解压。")

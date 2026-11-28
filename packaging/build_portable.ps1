@@ -3,10 +3,11 @@ param(
     [string]$Python = ".venv/Scripts/python.exe",
     [string]$OutputRoot = "dist",
     [switch]$Rc,
-    [switch]$Rc2
+    [switch]$Rc2,
+    [switch]$Rc3
 )
 $ErrorActionPreference = 'Stop'
-if ($Rc -and $Rc2) { throw 'Select one release candidate channel.' }
+if (@($Rc, $Rc2, $Rc3).Where({ $_ }).Count -gt 1) { throw 'Select one release candidate channel.' }
 Set-Location (Join-Path $PSScriptRoot '..')
 $railCommit = (git rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine Git commit.' }
@@ -45,6 +46,7 @@ Copy-Item -LiteralPath 'packaging/Start-Demo.bat' -Destination $railBundle
 $railMetadataArgs = @($railBundle, '--record-build', $railCommit, '--source-clean', $railClean.ToString().ToLowerInvariant())
 if ($Rc) { $railMetadataArgs += '--rc' }
 if ($Rc2) { $railMetadataArgs += '--rc2' }
+if ($Rc3) { $railMetadataArgs += '--rc3' }
 & $railPython 'packaging/package_portable.py' @railMetadataArgs
 if ($LASTEXITCODE -ne 0) { throw 'Failed to record build metadata.' }
 New-Item -ItemType Directory -Force -Path $railOutput | Out-Null

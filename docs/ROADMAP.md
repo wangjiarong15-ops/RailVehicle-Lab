@@ -1,5 +1,9 @@
 # 功能里程碑与后续路线
 
+## Evolution XII 收尾
+
+以 Windows V1.0 RC3 渠道固定待公测版本，收录精细客车 GLB、联动页布局和整车装配自检。V1.1 优先取得同工况台架响应和独立无 Python Windows 验收，再扩展公开轮轨基准。[功能矩阵](evolution-xii-finalization.md) · [发布验收](evolution-xii-acceptance.md)
+
 ## Evolution VIII 物理校准与工程研究（2026-11-27）
 
 将 CONTACT 竖向柔度按横移分组校准，并另行对照固定间隙网格的两载荷响应。Copilot 支持可恢复的轮轨求解工作流、约束 Pareto 和同条件双视窗。下一步补齐各接触位置独立载荷曲线及同步台架时程，验证接触压力与参数的可迁移性。[操作与验收](evolution-viii-calibration.md)
