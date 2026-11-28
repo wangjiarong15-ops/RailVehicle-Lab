@@ -1,0 +1,317 @@
+{
+  "scope": "headless Edge, 1366x768 teaching playback; captured canvas frames and post-GC page metrics",
+  "cycles": 1,
+  "tests": [
+    {
+      "mode": "native",
+      "before": {
+        "heap_used_bytes": 27630232,
+        "cpu_task_seconds": 1.715889,
+        "documents": 3,
+        "nodes": 2208,
+        "jsEventListeners": 563
+      },
+      "samples": {
+        "renderer": "default",
+        "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "seconds": 1800.047900000006,
+        "submitted": 296062,
+        "captured": 254225,
+        "p50_ms": 5.599999999976717,
+        "p95_ms": 11.200000000186265,
+        "p99_ms": 16.800000000046566,
+        "triangles": 47974,
+        "checkpoints": [
+          {
+            "seconds": 60.0015,
+            "submitted": 9497,
+            "captured": 8209,
+            "js_heap_bytes": 72609169
+          },
+          {
+            "seconds": 120.00459999999404,
+            "submitted": 18713,
+            "captured": 16216,
+            "js_heap_bytes": 78208889
+          },
+          {
+            "seconds": 180.01579999999703,
+            "submitted": 28157,
+            "captured": 24460,
+            "js_heap_bytes": 68090861
+          },
+          {
+            "seconds": 240.00240000000596,
+            "submitted": 37802,
+            "captured": 32868,
+            "js_heap_bytes": 63597854
+          },
+          {
+            "seconds": 300.0005,
+            "submitted": 46869,
+            "captured": 40771,
+            "js_heap_bytes": 70782959
+          },
+          {
+            "seconds": 360.0035,
+            "submitted": 56419,
+            "captured": 48990,
+            "js_heap_bytes": 78638373
+          },
+          {
+            "seconds": 420.00059999999405,
+            "submitted": 65867,
+            "captured": 57139,
+            "js_heap_bytes": 76618053
+          },
+          {
+            "seconds": 480.00240000000593,
+            "submitted": 75085,
+            "captured": 65065,
+            "js_heap_bytes": 68186961
+          },
+          {
+            "seconds": 540.000700000003,
+            "submitted": 84767,
+            "captured": 73267,
+            "js_heap_bytes": 67414799
+          },
+          {
+            "seconds": 600.0015,
+            "submitted": 94938,
+            "captured": 81825,
+            "js_heap_bytes": 64192383
+          },
+          {
+            "seconds": 660.0007999999971,
+            "submitted": 105200,
+            "captured": 90358,
+            "js_heap_bytes": 59045375
+          },
+          {
+            "seconds": 720.002799999997,
+            "submitted": 115289,
+            "captured": 98832,
+            "js_heap_bytes": 74183238
+          },
+          {
+            "seconds": 780.001700000003,
+            "submitted": 124905,
+            "captured": 106970,
+            "js_heap_bytes": 68343144
+          },
+          {
+            "seconds": 840.0000999999941,
+            "submitted": 134801,
+            "captured": 115254,
+            "js_heap_bytes": 73497807
+          },
+          {
+            "seconds": 900.008400000006,
+            "submitted": 144632,
+            "captured": 123642,
+            "js_heap_bytes": 75742434
+          },
+          {
+            "seconds": 960.006400000006,
+            "submitted": 154444,
+            "captured": 132120,
+            "js_heap_bytes": 82914276
+          },
+          {
+            "seconds": 1020,
+            "submitted": 164478,
+            "captured": 140807,
+            "js_heap_bytes": 73575606
+          },
+          {
+            "seconds": 1080.000299999997,
+            "submitted": 174799,
+            "captured": 149742,
+            "js_heap_bytes": 52729019
+          },
+          {
+            "seconds": 1140.005099999994,
+            "submitted": 185344,
+            "captured": 158871,
+            "js_heap_bytes": 78502031
+          },
+          {
+            "seconds": 1200.001799999997,
+            "submitted": 195922,
+            "captured": 167929,
+            "js_heap_bytes": 68239983
+          },
+          {
+            "seconds": 1260.003200000003,
+            "submitted": 206423,
+            "captured": 176987,
+            "js_heap_bytes": 56417027
+          },
+          {
+            "seconds": 1320.001,
+            "submitted": 216292,
+            "captured": 185425,
+            "js_heap_bytes": 73486695
+          },
+          {
+            "seconds": 1380.0125,
+            "submitted": 226189,
+            "captured": 194075,
+            "js_heap_bytes": 64002746
+          },
+          {
+            "seconds": 1440.001099999994,
+            "submitted": 235941,
+            "captured": 202546,
+            "js_heap_bytes": 76762021
+          },
+          {
+            "seconds": 1500.001799999997,
+            "submitted": 246321,
+            "captured": 211451,
+            "js_heap_bytes": 67601505
+          },
+          {
+            "seconds": 1560.000400000006,
+            "submitted": 256906,
+            "captured": 220504,
+            "js_heap_bytes": 72014411
+          },
+          {
+            "seconds": 1620.000900000006,
+            "submitted": 267473,
+            "captured": 229593,
+            "js_heap_bytes": 76345467
+          },
+          {
+            "seconds": 1680.000200000003,
+            "submitted": 277352,
+            "captured": 238044,
+            "js_heap_bytes": 60936280
+          },
+          {
+            "seconds": 1740.002099999994,
+            "submitted": 286889,
+            "captured": 246272,
+            "js_heap_bytes": 73229152
+          },
+          {
+            "seconds": 1800.003700000003,
+            "submitted": 296062,
+            "captured": 254225,
+            "js_heap_bytes": 65076450
+          }
+        ],
+        "renderer_resources": {
+          "geometries": 165,
+          "textures": 3
+        },
+        "draw_calls": 165,
+        "load_ms": 172
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 29649476,
+          "cpu_task_seconds": 978.905566,
+          "documents": 3,
+          "nodes": 1877,
+          "jsEventListeners": 520
+        }
+      ],
+      "detached_roots": [
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 795
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 225
+        },
+        {
+          "tag": "BUTTON",
+          "attributes": [
+            "kind",
+            "tertiary",
+            "data-testid",
+            "stBaseButton-tertiary",
+            "class",
+            "st-emotion-cache-1fdw1pm e1aouyeq3"
+          ],
+          "nodes": 17
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "style",
+            "display: none; opacity: 0; position: fixed;"
+          ],
+          "nodes": 2
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "style",
+            "display: none; opacity: 0; position: fixed;"
+          ],
+          "nodes": 2
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "width",
+            "8192",
+            "height",
+            "1024"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "I",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "data-testid",
+          "nodes": 1
+        }
+      ]
+    }
+  ]
+}

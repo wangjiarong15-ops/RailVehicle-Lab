@@ -17,6 +17,8 @@ EXE_NAME = "RailVehicle-Lab.exe"
 ZIP_NAME = "RailVehicle-Lab-V0.5-Windows-x64-Beta.zip"
 RC_VERSION = "V1.0 RC1 Windows x64"
 RC_ZIP_NAME = "RailVehicle-Lab-V1.0-RC1-Windows-x64.zip"
+RC2_VERSION = "V1.0 RC2 Windows x64"
+ARCHIVES = {VERSION:ZIP_NAME, RC_VERSION:RC_ZIP_NAME, RC2_VERSION:"RailVehicle-Lab-V1.0-RC2-Windows-x64.zip"}
 BLOCKED_SUFFIXES = {".csv", ".db", ".sqlite", ".sqlite3", ".log", ".key", ".pfx", ".p12"}
 BLOCKED_NAMES = {".venv", "__pycache__", ".git", ".ssh", ".aws", ".git-credentials", ".netrc", "_netrc", "secrets.toml", ".env"}
 
@@ -25,11 +27,15 @@ def add_release_documents(bundle: Path, commit: str, version: str = VERSION) -> 
     templates = Path(__file__).resolve().parent
     for source, target in (("PORTABLE_README.txt", "使用说明.txt"), ("PORTABLE_FEEDBACK.txt", "公测反馈模板.txt")):
         body = (templates / source).read_text(encoding="utf-8")
-        if version == RC_VERSION:
-            body = body.replace("RailVehicle-Lab V0.5", "RailVehicle-Lab V1.0 RC1", 1)
+        if version in (RC_VERSION,RC2_VERSION):
+            body = body.replace("RailVehicle-Lab V0.5", "RailVehicle-Lab "+version.removesuffix(" Windows x64"), 1)
             if source == "PORTABLE_README.txt":
                 body += ("\n工程项目提供资料版本与引用定位。高级轮轨动力学可打开工程研究并独立复算。"
                          "数字孪生工作台可恢复已保存的本机采集记录。\n")
+                if version == RC2_VERSION:
+                    body += ("在工程 Copilot 选择“工程研究”，绑定内置合成频谱数据后输入“横向异常与悬挂优化”。"
+                             "审批计划后可输入“细化试验”或“复核候选”，在工具结果中查看参数、来源和独立积分差。"
+                             "首次打开三维转向架可在零件清单观察弹簧座与空气弹簧。\n")
         with (bundle / target).open("x", encoding="utf-8-sig", newline="\r\n") as stream:
             stream.write(body)
     with (bundle / "VERSION.txt").open("x", encoding="utf-8-sig", newline="\r\n") as stream:
@@ -84,7 +90,7 @@ def write_build_metadata(bundle: Path, commit: str, clean: bool, version: str = 
     inventory = {path.relative_to(bundle).as_posix(): sha256_file(path) for path in files}
     if EXE_NAME not in inventory:
         raise ValueError("构建缺少启动程序。")
-    if version not in (VERSION, RC_VERSION):
+    if version not in ARCHIVES:
         raise ValueError("构建渠道无效。")
     metadata = {"version": version, "source_commit": commit, "source_clean": clean,
                 "exe_sha256": inventory[EXE_NAME], "files_sha256": inventory}
@@ -116,7 +122,7 @@ def create_archive(bundle: Path, output: Path) -> tuple[Path, str]:
         commit = metadata["source_commit"]
         expected_hash = metadata["exe_sha256"]
         inventory = metadata["files_sha256"]
-        if (metadata.get("version") not in (VERSION, RC_VERSION) or metadata.get("source_clean") is not True or not isinstance(commit, str)
+        if (metadata.get("version") not in tuple(ARCHIVES) or metadata.get("source_clean") is not True or not isinstance(commit, str)
                 or not re.fullmatch(r"[0-9a-f]{40,64}", commit)
                 or not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash)
                 or not isinstance(inventory, dict)):
@@ -128,7 +134,7 @@ def create_archive(bundle: Path, output: Path) -> tuple[Path, str]:
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError("构建版本信息无效或文件已改变，请重新运行构建脚本。") from exc
     output.mkdir(parents=True, exist_ok=True)
-    archive = output / (RC_ZIP_NAME if metadata["version"] == RC_VERSION else ZIP_NAME)
+    archive = output / ARCHIVES[metadata["version"]]
     checksum = archive.with_name(archive.name + ".sha256")
     if archive.exists() or checksum.exists():
         raise FileExistsError("输出文件已存在；请选择其他输出目录。")
@@ -165,17 +171,19 @@ def main() -> int:
     parser.add_argument("output", type=Path, nargs="?", help="压缩包输出目录")
     parser.add_argument("--record-build", metavar="COMMIT", help=argparse.SUPPRESS)
     parser.add_argument("--source-clean", choices=("true", "false"), help=argparse.SUPPRESS)
-    parser.add_argument("--rc", action="store_true", help="记录 V1.0 RC1 构建渠道")
+    channel = parser.add_mutually_exclusive_group()
+    channel.add_argument("--rc", action="store_true", help="记录 V1.0 RC1 构建渠道")
+    channel.add_argument("--rc2", action="store_true", help="记录 V1.0 RC2 构建渠道")
     args = parser.parse_args()
     try:
         if args.record_build:
             if args.output is not None or args.source_clean is None:
                 parser.error("记录构建时需要 --source-clean，不能指定输出目录。")
-            version = RC_VERSION if args.rc else VERSION
+            version = RC2_VERSION if args.rc2 else RC_VERSION if args.rc else VERSION
             add_release_documents(args.bundle, args.record_build, version)
             write_build_metadata(args.bundle, args.record_build, args.source_clean == "true", version)
             return 0
-        if args.output is None or args.source_clean is not None or args.rc:
+        if args.output is None or args.source_clean is not None or args.rc or args.rc2:
             parser.error("打包时需要指定输出目录。")
         archive, digest = create_archive(args.bundle, args.output)
     except ValueError as exc:

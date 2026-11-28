@@ -1,0 +1,778 @@
+{
+  "scope": "headless Edge, 1366x768 teaching playback; captured canvas frames and post-GC page metrics",
+  "cycles": 30,
+  "tests": [
+    {
+      "mode": "native",
+      "before": {
+        "heap_used_bytes": 17305520,
+        "cpu_task_seconds": 1.038674,
+        "documents": 3,
+        "nodes": 1276,
+        "jsEventListeners": 404
+      },
+      "samples": {
+        "renderer": "default",
+        "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "seconds": 25.001600000008942,
+        "submitted": 3554,
+        "captured": 3172,
+        "p50_ms": 5.600000000000364,
+        "p95_ms": 16.699999999999818,
+        "p99_ms": 22.299999999999272,
+        "triangles": 47974,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 165,
+          "textures": 3
+        },
+        "draw_calls": 165,
+        "load_ms": 182
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 29753188,
+          "cpu_task_seconds": 17.271987,
+          "documents": 3,
+          "nodes": 1847,
+          "jsEventListeners": 483
+        },
+        {
+          "heap_used_bytes": 31277020,
+          "cpu_task_seconds": 17.974723,
+          "documents": 3,
+          "nodes": 2466,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 32526616,
+          "cpu_task_seconds": 18.579057,
+          "documents": 3,
+          "nodes": 3175,
+          "jsEventListeners": 606
+        },
+        {
+          "heap_used_bytes": 33195676,
+          "cpu_task_seconds": 19.204064,
+          "documents": 3,
+          "nodes": 3866,
+          "jsEventListeners": 667
+        },
+        {
+          "heap_used_bytes": 34522048,
+          "cpu_task_seconds": 19.756277,
+          "documents": 3,
+          "nodes": 4615,
+          "jsEventListeners": 728
+        },
+        {
+          "heap_used_bytes": 34569448,
+          "cpu_task_seconds": 20.301772,
+          "documents": 3,
+          "nodes": 5238,
+          "jsEventListeners": 787
+        },
+        {
+          "heap_used_bytes": 34082456,
+          "cpu_task_seconds": 21.071629,
+          "documents": 3,
+          "nodes": 7187,
+          "jsEventListeners": 961
+        },
+        {
+          "heap_used_bytes": 34812288,
+          "cpu_task_seconds": 21.511237,
+          "documents": 3,
+          "nodes": 6790,
+          "jsEventListeners": 911
+        },
+        {
+          "heap_used_bytes": 34727616,
+          "cpu_task_seconds": 22.289843,
+          "documents": 3,
+          "nodes": 8593,
+          "jsEventListeners": 1083
+        },
+        {
+          "heap_used_bytes": 35684616,
+          "cpu_task_seconds": 22.714159,
+          "documents": 3,
+          "nodes": 8110,
+          "jsEventListeners": 1033
+        },
+        {
+          "heap_used_bytes": 35672600,
+          "cpu_task_seconds": 23.379981,
+          "documents": 3,
+          "nodes": 8787,
+          "jsEventListeners": 1094
+        },
+        {
+          "heap_used_bytes": 36220508,
+          "cpu_task_seconds": 23.997328,
+          "documents": 3,
+          "nodes": 9562,
+          "jsEventListeners": 1155
+        },
+        {
+          "heap_used_bytes": 36207972,
+          "cpu_task_seconds": 24.649767,
+          "documents": 3,
+          "nodes": 10199,
+          "jsEventListeners": 1216
+        },
+        {
+          "heap_used_bytes": 36745036,
+          "cpu_task_seconds": 25.513832,
+          "documents": 3,
+          "nodes": 10922,
+          "jsEventListeners": 1277
+        },
+        {
+          "heap_used_bytes": 36709448,
+          "cpu_task_seconds": 26.255398,
+          "documents": 3,
+          "nodes": 11611,
+          "jsEventListeners": 1338
+        },
+        {
+          "heap_used_bytes": 37498808,
+          "cpu_task_seconds": 26.826163,
+          "documents": 3,
+          "nodes": 12348,
+          "jsEventListeners": 1399
+        },
+        {
+          "heap_used_bytes": 37392160,
+          "cpu_task_seconds": 27.415289,
+          "documents": 3,
+          "nodes": 13103,
+          "jsEventListeners": 1460
+        },
+        {
+          "heap_used_bytes": 37959252,
+          "cpu_task_seconds": 27.97595,
+          "documents": 3,
+          "nodes": 13774,
+          "jsEventListeners": 1521
+        },
+        {
+          "heap_used_bytes": 37526452,
+          "cpu_task_seconds": 28.545172,
+          "documents": 3,
+          "nodes": 14413,
+          "jsEventListeners": 1582
+        },
+        {
+          "heap_used_bytes": 37138560,
+          "cpu_task_seconds": 29.248534,
+          "documents": 3,
+          "nodes": 15122,
+          "jsEventListeners": 1643
+        },
+        {
+          "heap_used_bytes": 38143664,
+          "cpu_task_seconds": 29.949257,
+          "documents": 3,
+          "nodes": 15869,
+          "jsEventListeners": 1704
+        },
+        {
+          "heap_used_bytes": 38150480,
+          "cpu_task_seconds": 30.681483,
+          "documents": 3,
+          "nodes": 17732,
+          "jsEventListeners": 1876
+        },
+        {
+          "heap_used_bytes": 38428108,
+          "cpu_task_seconds": 31.100002,
+          "documents": 3,
+          "nodes": 17225,
+          "jsEventListeners": 1826
+        },
+        {
+          "heap_used_bytes": 38236316,
+          "cpu_task_seconds": 31.894358,
+          "documents": 3,
+          "nodes": 19138,
+          "jsEventListeners": 1998
+        },
+        {
+          "heap_used_bytes": 39230992,
+          "cpu_task_seconds": 32.394045,
+          "documents": 3,
+          "nodes": 18661,
+          "jsEventListeners": 1948
+        },
+        {
+          "heap_used_bytes": 39611080,
+          "cpu_task_seconds": 32.992904,
+          "documents": 3,
+          "nodes": 19424,
+          "jsEventListeners": 2009
+        },
+        {
+          "heap_used_bytes": 39431336,
+          "cpu_task_seconds": 33.792179,
+          "documents": 3,
+          "nodes": 21247,
+          "jsEventListeners": 2181
+        },
+        {
+          "heap_used_bytes": 39528948,
+          "cpu_task_seconds": 34.250315,
+          "documents": 3,
+          "nodes": 20748,
+          "jsEventListeners": 2131
+        },
+        {
+          "heap_used_bytes": 39678496,
+          "cpu_task_seconds": 34.893097,
+          "documents": 3,
+          "nodes": 21389,
+          "jsEventListeners": 2188
+        },
+        {
+          "heap_used_bytes": 40359324,
+          "cpu_task_seconds": 35.532974,
+          "documents": 3,
+          "nodes": 22156,
+          "jsEventListeners": 2253
+        }
+      ],
+      "detached_roots": [
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 669
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 665
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        }
+      ]
+    },
+    {
+      "mode": "software",
+      "before": {
+        "heap_used_bytes": 14332836,
+        "cpu_task_seconds": 0.554697,
+        "documents": 4,
+        "nodes": 1099,
+        "jsEventListeners": 346
+      },
+      "samples": {
+        "renderer": "software",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "seconds": 25.005,
+        "submitted": 697,
+        "captured": 693,
+        "p50_ms": 33.40000000000009,
+        "p95_ms": 55.599999999998545,
+        "p99_ms": 55.79999999999927,
+        "triangles": 47974,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 194,
+          "textures": 3
+        },
+        "draw_calls": 32,
+        "load_ms": 229
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31717728,
+          "cpu_task_seconds": 11.101721,
+          "documents": 3,
+          "nodes": 2971,
+          "jsEventListeners": 601
+        },
+        {
+          "heap_used_bytes": 35448840,
+          "cpu_task_seconds": 11.953855,
+          "documents": 4,
+          "nodes": 3770,
+          "jsEventListeners": 759
+        },
+        {
+          "heap_used_bytes": 38774668,
+          "cpu_task_seconds": 12.885158,
+          "documents": 3,
+          "nodes": 4982,
+          "jsEventListeners": 1070
+        },
+        {
+          "heap_used_bytes": 33051748,
+          "cpu_task_seconds": 13.920272,
+          "documents": 3,
+          "nodes": 5080,
+          "jsEventListeners": 779
+        },
+        {
+          "heap_used_bytes": 33400344,
+          "cpu_task_seconds": 14.808392,
+          "documents": 3,
+          "nodes": 5783,
+          "jsEventListeners": 840
+        },
+        {
+          "heap_used_bytes": 33737552,
+          "cpu_task_seconds": 15.712138,
+          "documents": 3,
+          "nodes": 6486,
+          "jsEventListeners": 901
+        },
+        {
+          "heap_used_bytes": 38317800,
+          "cpu_task_seconds": 16.577056,
+          "documents": 3,
+          "nodes": 7597,
+          "jsEventListeners": 1292
+        },
+        {
+          "heap_used_bytes": 34667108,
+          "cpu_task_seconds": 17.711424,
+          "documents": 3,
+          "nodes": 7892,
+          "jsEventListeners": 1023
+        },
+        {
+          "heap_used_bytes": 35497804,
+          "cpu_task_seconds": 18.406679,
+          "documents": 3,
+          "nodes": 7479,
+          "jsEventListeners": 961
+        },
+        {
+          "heap_used_bytes": 35081748,
+          "cpu_task_seconds": 19.221843,
+          "documents": 3,
+          "nodes": 8094,
+          "jsEventListeners": 1022
+        },
+        {
+          "heap_used_bytes": 35038352,
+          "cpu_task_seconds": 20.224174,
+          "documents": 3,
+          "nodes": 10001,
+          "jsEventListeners": 1206
+        },
+        {
+          "heap_used_bytes": 35742672,
+          "cpu_task_seconds": 20.971085,
+          "documents": 3,
+          "nodes": 9468,
+          "jsEventListeners": 1142
+        },
+        {
+          "heap_used_bytes": 35984756,
+          "cpu_task_seconds": 21.981442,
+          "documents": 3,
+          "nodes": 10171,
+          "jsEventListeners": 1203
+        },
+        {
+          "heap_used_bytes": 36394896,
+          "cpu_task_seconds": 22.927874,
+          "documents": 3,
+          "nodes": 11044,
+          "jsEventListeners": 1272
+        },
+        {
+          "heap_used_bytes": 36503648,
+          "cpu_task_seconds": 23.981364,
+          "documents": 3,
+          "nodes": 12813,
+          "jsEventListeners": 1450
+        },
+        {
+          "heap_used_bytes": 37090040,
+          "cpu_task_seconds": 24.921967,
+          "documents": 3,
+          "nodes": 13544,
+          "jsEventListeners": 1551
+        },
+        {
+          "heap_used_bytes": 36587208,
+          "cpu_task_seconds": 25.91606,
+          "documents": 3,
+          "nodes": 14219,
+          "jsEventListeners": 1572
+        },
+        {
+          "heap_used_bytes": 36793528,
+          "cpu_task_seconds": 26.872344,
+          "documents": 3,
+          "nodes": 14922,
+          "jsEventListeners": 1633
+        },
+        {
+          "heap_used_bytes": 41716640,
+          "cpu_task_seconds": 27.863004,
+          "documents": 4,
+          "nodes": 15728,
+          "jsEventListeners": 1790
+        },
+        {
+          "heap_used_bytes": 37305312,
+          "cpu_task_seconds": 28.753768,
+          "documents": 3,
+          "nodes": 16328,
+          "jsEventListeners": 1755
+        },
+        {
+          "heap_used_bytes": 40090104,
+          "cpu_task_seconds": 29.583684,
+          "documents": 3,
+          "nodes": 17128,
+          "jsEventListeners": 1996
+        },
+        {
+          "heap_used_bytes": 38130084,
+          "cpu_task_seconds": 30.37807,
+          "documents": 3,
+          "nodes": 16534,
+          "jsEventListeners": 1754
+        },
+        {
+          "heap_used_bytes": 38534752,
+          "cpu_task_seconds": 31.370398,
+          "documents": 3,
+          "nodes": 18437,
+          "jsEventListeners": 1938
+        },
+        {
+          "heap_used_bytes": 38236256,
+          "cpu_task_seconds": 32.29035,
+          "documents": 3,
+          "nodes": 19140,
+          "jsEventListeners": 1999
+        },
+        {
+          "heap_used_bytes": 39033240,
+          "cpu_task_seconds": 33.311986,
+          "documents": 3,
+          "nodes": 19843,
+          "jsEventListeners": 2060
+        },
+        {
+          "heap_used_bytes": 38594316,
+          "cpu_task_seconds": 34.656482,
+          "documents": 3,
+          "nodes": 20546,
+          "jsEventListeners": 2121
+        },
+        {
+          "heap_used_bytes": 39090644,
+          "cpu_task_seconds": 35.774493,
+          "documents": 3,
+          "nodes": 21357,
+          "jsEventListeners": 2218
+        },
+        {
+          "heap_used_bytes": 39610604,
+          "cpu_task_seconds": 36.75029,
+          "documents": 3,
+          "nodes": 22060,
+          "jsEventListeners": 2279
+        },
+        {
+          "heap_used_bytes": 39569896,
+          "cpu_task_seconds": 37.61682,
+          "documents": 3,
+          "nodes": 22763,
+          "jsEventListeners": 2340
+        },
+        {
+          "heap_used_bytes": 39768972,
+          "cpu_task_seconds": 38.48826,
+          "documents": 3,
+          "nodes": 23466,
+          "jsEventListeners": 2401
+        }
+      ],
+      "detached_roots": [
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 673
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 667
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 657
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 657
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 657
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,478 @@
+{
+  "scope": "headless Edge, 1366x768 teaching playback; captured canvas frames and post-GC page metrics",
+  "cycles": 30,
+  "tests": [
+    {
+      "mode": "native",
+      "before": {
+        "heap_used_bytes": 27480616,
+        "cpu_task_seconds": 1.889738,
+        "documents": 3,
+        "nodes": 2101,
+        "jsEventListeners": 527
+      },
+      "samples": {
+        "renderer": "default",
+        "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "seconds": 25.002900000005962,
+        "submitted": 3578,
+        "captured": 3268,
+        "p50_ms": 5.600000000000364,
+        "p95_ms": 16.600000000000364,
+        "p99_ms": 22.299999999999272,
+        "triangles": 47974,
+        "renderer_resources": null,
+        "draw_calls": 157,
+        "load_ms": 235
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31201620,
+          "cpu_task_seconds": 17.357309,
+          "documents": 3,
+          "nodes": 2971,
+          "jsEventListeners": 596
+        },
+        {
+          "heap_used_bytes": 31519512,
+          "cpu_task_seconds": 17.797556,
+          "documents": 3,
+          "nodes": 2462,
+          "jsEventListeners": 546
+        },
+        {
+          "heap_used_bytes": 32898560,
+          "cpu_task_seconds": 18.363619,
+          "documents": 3,
+          "nodes": 3277,
+          "jsEventListeners": 607
+        },
+        {
+          "heap_used_bytes": 33264684,
+          "cpu_task_seconds": 19.075381,
+          "documents": 3,
+          "nodes": 3934,
+          "jsEventListeners": 668
+        },
+        {
+          "heap_used_bytes": 34062980,
+          "cpu_task_seconds": 19.658368,
+          "documents": 3,
+          "nodes": 4583,
+          "jsEventListeners": 729
+        },
+        {
+          "heap_used_bytes": 33914076,
+          "cpu_task_seconds": 20.394447,
+          "documents": 3,
+          "nodes": 6486,
+          "jsEventListeners": 901
+        },
+        {
+          "heap_used_bytes": 34582008,
+          "cpu_task_seconds": 20.836988,
+          "documents": 3,
+          "nodes": 6089,
+          "jsEventListeners": 851
+        },
+        {
+          "heap_used_bytes": 34860584,
+          "cpu_task_seconds": 21.395025,
+          "documents": 3,
+          "nodes": 6692,
+          "jsEventListeners": 912
+        },
+        {
+          "heap_used_bytes": 35631636,
+          "cpu_task_seconds": 22.003071,
+          "documents": 3,
+          "nodes": 7391,
+          "jsEventListeners": 973
+        },
+        {
+          "heap_used_bytes": 35846736,
+          "cpu_task_seconds": 22.627044,
+          "documents": 3,
+          "nodes": 8118,
+          "jsEventListeners": 1034
+        },
+        {
+          "heap_used_bytes": 36000752,
+          "cpu_task_seconds": 23.270766,
+          "documents": 3,
+          "nodes": 8881,
+          "jsEventListeners": 1095
+        },
+        {
+          "heap_used_bytes": 36013308,
+          "cpu_task_seconds": 23.899771,
+          "documents": 3,
+          "nodes": 9502,
+          "jsEventListeners": 1156
+        },
+        {
+          "heap_used_bytes": 36452664,
+          "cpu_task_seconds": 24.485724,
+          "documents": 3,
+          "nodes": 10267,
+          "jsEventListeners": 1217
+        },
+        {
+          "heap_used_bytes": 37013492,
+          "cpu_task_seconds": 25.144989,
+          "documents": 3,
+          "nodes": 10970,
+          "jsEventListeners": 1278
+        },
+        {
+          "heap_used_bytes": 37389096,
+          "cpu_task_seconds": 25.738024,
+          "documents": 3,
+          "nodes": 11667,
+          "jsEventListeners": 1339
+        },
+        {
+          "heap_used_bytes": 38058476,
+          "cpu_task_seconds": 26.356649,
+          "documents": 3,
+          "nodes": 12396,
+          "jsEventListeners": 1400
+        },
+        {
+          "heap_used_bytes": 37903316,
+          "cpu_task_seconds": 26.931705,
+          "documents": 3,
+          "nodes": 13039,
+          "jsEventListeners": 1461
+        },
+        {
+          "heap_used_bytes": 37450556,
+          "cpu_task_seconds": 27.548841,
+          "documents": 3,
+          "nodes": 13716,
+          "jsEventListeners": 1522
+        },
+        {
+          "heap_used_bytes": 37468116,
+          "cpu_task_seconds": 28.217271,
+          "documents": 3,
+          "nodes": 14499,
+          "jsEventListeners": 1583
+        },
+        {
+          "heap_used_bytes": 38044272,
+          "cpu_task_seconds": 28.860925,
+          "documents": 3,
+          "nodes": 15214,
+          "jsEventListeners": 1644
+        },
+        {
+          "heap_used_bytes": 38063824,
+          "cpu_task_seconds": 29.466187,
+          "documents": 3,
+          "nodes": 15825,
+          "jsEventListeners": 1705
+        },
+        {
+          "heap_used_bytes": 38707568,
+          "cpu_task_seconds": 30.126165,
+          "documents": 3,
+          "nodes": 16574,
+          "jsEventListeners": 1766
+        },
+        {
+          "heap_used_bytes": 38687896,
+          "cpu_task_seconds": 30.76689,
+          "documents": 3,
+          "nodes": 17277,
+          "jsEventListeners": 1827
+        },
+        {
+          "heap_used_bytes": 38711616,
+          "cpu_task_seconds": 31.400993,
+          "documents": 3,
+          "nodes": 17940,
+          "jsEventListeners": 1888
+        },
+        {
+          "heap_used_bytes": 39203244,
+          "cpu_task_seconds": 32.039686,
+          "documents": 3,
+          "nodes": 18683,
+          "jsEventListeners": 1949
+        },
+        {
+          "heap_used_bytes": 39462940,
+          "cpu_task_seconds": 32.719919,
+          "documents": 3,
+          "nodes": 19366,
+          "jsEventListeners": 2010
+        },
+        {
+          "heap_used_bytes": 39478804,
+          "cpu_task_seconds": 33.49278,
+          "documents": 3,
+          "nodes": 20037,
+          "jsEventListeners": 2071
+        },
+        {
+          "heap_used_bytes": 39679672,
+          "cpu_task_seconds": 34.289366,
+          "documents": 3,
+          "nodes": 20772,
+          "jsEventListeners": 2132
+        },
+        {
+          "heap_used_bytes": 39985540,
+          "cpu_task_seconds": 34.995007,
+          "documents": 3,
+          "nodes": 21391,
+          "jsEventListeners": 2189
+        },
+        {
+          "heap_used_bytes": 39948560,
+          "cpu_task_seconds": 35.575655,
+          "documents": 3,
+          "nodes": 22134,
+          "jsEventListeners": 2253
+        }
+      ]
+    },
+    {
+      "mode": "software",
+      "before": {
+        "heap_used_bytes": 9241964,
+        "cpu_task_seconds": 0.318244,
+        "documents": 3,
+        "nodes": 491,
+        "jsEventListeners": 327
+      },
+      "samples": {
+        "renderer": "software",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "seconds": 25.00140000000596,
+        "submitted": 700,
+        "captured": 696,
+        "p50_ms": 33.40000000000009,
+        "p95_ms": 50.19999999999891,
+        "p99_ms": 55.70000000000073,
+        "triangles": 47974,
+        "renderer_resources": null,
+        "draw_calls": 32,
+        "load_ms": 188
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31129052,
+          "cpu_task_seconds": 10.352596,
+          "documents": 3,
+          "nodes": 2588,
+          "jsEventListeners": 578
+        },
+        {
+          "heap_used_bytes": 31503404,
+          "cpu_task_seconds": 11.102123,
+          "documents": 3,
+          "nodes": 2131,
+          "jsEventListeners": 516
+        },
+        {
+          "heap_used_bytes": 35969800,
+          "cpu_task_seconds": 12.245979,
+          "documents": 3,
+          "nodes": 3978,
+          "jsEventListeners": 779
+        },
+        {
+          "heap_used_bytes": 33077644,
+          "cpu_task_seconds": 13.14439,
+          "documents": 3,
+          "nodes": 4697,
+          "jsEventListeners": 761
+        },
+        {
+          "heap_used_bytes": 33572916,
+          "cpu_task_seconds": 13.977795,
+          "documents": 3,
+          "nodes": 5400,
+          "jsEventListeners": 822
+        },
+        {
+          "heap_used_bytes": 33870940,
+          "cpu_task_seconds": 14.798398,
+          "documents": 3,
+          "nodes": 6103,
+          "jsEventListeners": 883
+        },
+        {
+          "heap_used_bytes": 34226648,
+          "cpu_task_seconds": 15.673056,
+          "documents": 3,
+          "nodes": 6806,
+          "jsEventListeners": 944
+        },
+        {
+          "heap_used_bytes": 34387208,
+          "cpu_task_seconds": 16.609293,
+          "documents": 3,
+          "nodes": 7509,
+          "jsEventListeners": 1005
+        },
+        {
+          "heap_used_bytes": 34791520,
+          "cpu_task_seconds": 17.475277,
+          "documents": 3,
+          "nodes": 8212,
+          "jsEventListeners": 1066
+        },
+        {
+          "heap_used_bytes": 35265724,
+          "cpu_task_seconds": 18.336814,
+          "documents": 3,
+          "nodes": 8915,
+          "jsEventListeners": 1127
+        },
+        {
+          "heap_used_bytes": 39371820,
+          "cpu_task_seconds": 19.208469,
+          "documents": 4,
+          "nodes": 9721,
+          "jsEventListeners": 1308
+        },
+        {
+          "heap_used_bytes": 35557108,
+          "cpu_task_seconds": 20.080299,
+          "documents": 3,
+          "nodes": 10321,
+          "jsEventListeners": 1249
+        },
+        {
+          "heap_used_bytes": 36383220,
+          "cpu_task_seconds": 20.743078,
+          "documents": 3,
+          "nodes": 9910,
+          "jsEventListeners": 1187
+        },
+        {
+          "heap_used_bytes": 36173320,
+          "cpu_task_seconds": 21.745918,
+          "documents": 3,
+          "nodes": 11727,
+          "jsEventListeners": 1371
+        },
+        {
+          "heap_used_bytes": 36561224,
+          "cpu_task_seconds": 22.643237,
+          "documents": 3,
+          "nodes": 12430,
+          "jsEventListeners": 1432
+        },
+        {
+          "heap_used_bytes": 36703304,
+          "cpu_task_seconds": 23.586579,
+          "documents": 3,
+          "nodes": 13133,
+          "jsEventListeners": 1493
+        },
+        {
+          "heap_used_bytes": 36969132,
+          "cpu_task_seconds": 24.480786,
+          "documents": 3,
+          "nodes": 13836,
+          "jsEventListeners": 1554
+        },
+        {
+          "heap_used_bytes": 36763368,
+          "cpu_task_seconds": 25.379452,
+          "documents": 3,
+          "nodes": 14539,
+          "jsEventListeners": 1615
+        },
+        {
+          "heap_used_bytes": 41564884,
+          "cpu_task_seconds": 26.206159,
+          "documents": 3,
+          "nodes": 15351,
+          "jsEventListeners": 1777
+        },
+        {
+          "heap_used_bytes": 37323292,
+          "cpu_task_seconds": 27.0516,
+          "documents": 3,
+          "nodes": 15945,
+          "jsEventListeners": 1737
+        },
+        {
+          "heap_used_bytes": 37545472,
+          "cpu_task_seconds": 27.899701,
+          "documents": 3,
+          "nodes": 16648,
+          "jsEventListeners": 1798
+        },
+        {
+          "heap_used_bytes": 38356456,
+          "cpu_task_seconds": 28.81424,
+          "documents": 3,
+          "nodes": 17351,
+          "jsEventListeners": 1859
+        },
+        {
+          "heap_used_bytes": 42610320,
+          "cpu_task_seconds": 29.663547,
+          "documents": 4,
+          "nodes": 18155,
+          "jsEventListeners": 2016
+        },
+        {
+          "heap_used_bytes": 38384660,
+          "cpu_task_seconds": 30.831803,
+          "documents": 3,
+          "nodes": 18757,
+          "jsEventListeners": 1981
+        },
+        {
+          "heap_used_bytes": 38500508,
+          "cpu_task_seconds": 31.80556,
+          "documents": 3,
+          "nodes": 19460,
+          "jsEventListeners": 2042
+        },
+        {
+          "heap_used_bytes": 39667232,
+          "cpu_task_seconds": 32.519658,
+          "documents": 3,
+          "nodes": 18983,
+          "jsEventListeners": 1980
+        },
+        {
+          "heap_used_bytes": 44040144,
+          "cpu_task_seconds": 33.62549,
+          "documents": 4,
+          "nodes": 20969,
+          "jsEventListeners": 2284
+        },
+        {
+          "heap_used_bytes": 38972772,
+          "cpu_task_seconds": 34.502656,
+          "documents": 3,
+          "nodes": 21569,
+          "jsEventListeners": 2225
+        },
+        {
+          "heap_used_bytes": 39851808,
+          "cpu_task_seconds": 35.420474,
+          "documents": 3,
+          "nodes": 22272,
+          "jsEventListeners": 2286
+        },
+        {
+          "heap_used_bytes": 39564324,
+          "cpu_task_seconds": 36.241623,
+          "documents": 3,
+          "nodes": 22975,
+          "jsEventListeners": 2347
+        }
+      ]
+    }
+  ]
+}

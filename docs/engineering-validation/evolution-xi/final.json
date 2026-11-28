@@ -1,0 +1,654 @@
+{
+  "scope": "headless Edge, 1366x768 teaching playback; captured canvas frames and post-GC page metrics",
+  "cycles": 30,
+  "tests": [
+    {
+      "mode": "native",
+      "before": {
+        "heap_used_bytes": 27588868,
+        "cpu_task_seconds": 1.563467,
+        "documents": 3,
+        "nodes": 2208,
+        "jsEventListeners": 563
+      },
+      "samples": {
+        "renderer": "default",
+        "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "seconds": 25.00320000000298,
+        "submitted": 4125,
+        "captured": 3520,
+        "p50_ms": 5.600000000000364,
+        "p95_ms": 11.200000000000728,
+        "p99_ms": 16.800000000000182,
+        "triangles": 47974,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 165,
+          "textures": 3
+        },
+        "draw_calls": 165,
+        "load_ms": 174
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 32116412,
+          "cpu_task_seconds": 16.640316,
+          "documents": 3,
+          "nodes": 1979,
+          "jsEventListeners": 508
+        },
+        {
+          "heap_used_bytes": 31387852,
+          "cpu_task_seconds": 17.152646,
+          "documents": 3,
+          "nodes": 1767,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 31965232,
+          "cpu_task_seconds": 17.722703,
+          "documents": 3,
+          "nodes": 1765,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 32479152,
+          "cpu_task_seconds": 18.367507,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 32680792,
+          "cpu_task_seconds": 18.901902,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33888120,
+          "cpu_task_seconds": 19.284973,
+          "documents": 3,
+          "nodes": 1875,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 33860048,
+          "cpu_task_seconds": 19.798613,
+          "documents": 3,
+          "nodes": 1855,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 33045732,
+          "cpu_task_seconds": 20.291638,
+          "documents": 3,
+          "nodes": 1771,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34142032,
+          "cpu_task_seconds": 20.818845,
+          "documents": 3,
+          "nodes": 1771,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 33516080,
+          "cpu_task_seconds": 21.412385,
+          "documents": 3,
+          "nodes": 1825,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34429304,
+          "cpu_task_seconds": 22.051856,
+          "documents": 3,
+          "nodes": 1805,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 33903872,
+          "cpu_task_seconds": 22.988527,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33467620,
+          "cpu_task_seconds": 23.642565,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33625480,
+          "cpu_task_seconds": 24.151657,
+          "documents": 3,
+          "nodes": 1791,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 33607556,
+          "cpu_task_seconds": 24.846984,
+          "documents": 3,
+          "nodes": 1759,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34805712,
+          "cpu_task_seconds": 25.600989,
+          "documents": 3,
+          "nodes": 1825,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 33741448,
+          "cpu_task_seconds": 26.128845,
+          "documents": 3,
+          "nodes": 1761,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34034032,
+          "cpu_task_seconds": 26.673133,
+          "documents": 3,
+          "nodes": 1845,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 33709184,
+          "cpu_task_seconds": 27.275486,
+          "documents": 3,
+          "nodes": 1721,
+          "jsEventListeners": 481
+        },
+        {
+          "heap_used_bytes": 33949600,
+          "cpu_task_seconds": 27.822312,
+          "documents": 3,
+          "nodes": 1791,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34884024,
+          "cpu_task_seconds": 28.34343,
+          "documents": 3,
+          "nodes": 1845,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 35035788,
+          "cpu_task_seconds": 28.852938,
+          "documents": 3,
+          "nodes": 1811,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34083140,
+          "cpu_task_seconds": 29.363827,
+          "documents": 3,
+          "nodes": 1771,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34639948,
+          "cpu_task_seconds": 29.901214,
+          "documents": 3,
+          "nodes": 1851,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34894084,
+          "cpu_task_seconds": 30.469846,
+          "documents": 3,
+          "nodes": 1811,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34749848,
+          "cpu_task_seconds": 31.019745,
+          "documents": 3,
+          "nodes": 1761,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 34893492,
+          "cpu_task_seconds": 31.552385,
+          "documents": 3,
+          "nodes": 1765,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 35311380,
+          "cpu_task_seconds": 32.098428,
+          "documents": 3,
+          "nodes": 1905,
+          "jsEventListeners": 490
+        },
+        {
+          "heap_used_bytes": 35304144,
+          "cpu_task_seconds": 32.602492,
+          "documents": 3,
+          "nodes": 1831,
+          "jsEventListeners": 484
+        },
+        {
+          "heap_used_bytes": 35216188,
+          "cpu_task_seconds": 33.148527,
+          "documents": 3,
+          "nodes": 1791,
+          "jsEventListeners": 484
+        }
+      ],
+      "detached_roots": [
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 649
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 222
+        },
+        {
+          "tag": "BUTTON",
+          "attributes": [
+            "kind",
+            "tertiary",
+            "data-testid",
+            "stBaseButton-tertiary",
+            "class",
+            "st-emotion-cache-1fdw1pm e1aouyeq3"
+          ],
+          "nodes": 16
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "I",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "sandbox",
+          "nodes": 1
+        },
+        {
+          "tag": "title",
+          "nodes": 1
+        },
+        {
+          "tag": "data-testid",
+          "nodes": 1
+        },
+        {
+          "tag": "allow",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "mode": "software",
+      "before": {
+        "heap_used_bytes": 7865412,
+        "cpu_task_seconds": 0.484275,
+        "documents": 1,
+        "nodes": 157,
+        "jsEventListeners": 149
+      },
+      "samples": {
+        "renderer": "software",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "seconds": 25.00509999999404,
+        "submitted": 712,
+        "captured": 706,
+        "p50_ms": 33.399999999999636,
+        "p95_ms": 50.20000000000073,
+        "p99_ms": 61.099999999999454,
+        "triangles": 47974,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 194,
+          "textures": 3
+        },
+        "draw_calls": 32,
+        "load_ms": 170
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31056860,
+          "cpu_task_seconds": 10.604193,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 31666732,
+          "cpu_task_seconds": 11.358704,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 32588156,
+          "cpu_task_seconds": 12.141896,
+          "documents": 3,
+          "nodes": 2616,
+          "jsEventListeners": 609
+        },
+        {
+          "heap_used_bytes": 32669736,
+          "cpu_task_seconds": 12.76573,
+          "documents": 3,
+          "nodes": 1857,
+          "jsEventListeners": 472
+        },
+        {
+          "heap_used_bytes": 32849180,
+          "cpu_task_seconds": 13.710859,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 35772084,
+          "cpu_task_seconds": 14.561321,
+          "documents": 3,
+          "nodes": 3068,
+          "jsEventListeners": 763
+        },
+        {
+          "heap_used_bytes": 33344616,
+          "cpu_task_seconds": 15.508925,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33784564,
+          "cpu_task_seconds": 16.378109,
+          "documents": 3,
+          "nodes": 2611,
+          "jsEventListeners": 585
+        },
+        {
+          "heap_used_bytes": 34067144,
+          "cpu_task_seconds": 17.601512,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34388528,
+          "cpu_task_seconds": 18.599839,
+          "documents": 3,
+          "nodes": 3001,
+          "jsEventListeners": 627
+        },
+        {
+          "heap_used_bytes": 33523488,
+          "cpu_task_seconds": 19.436682,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33538652,
+          "cpu_task_seconds": 20.247626,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33629160,
+          "cpu_task_seconds": 20.988809,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33721808,
+          "cpu_task_seconds": 21.752084,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34131088,
+          "cpu_task_seconds": 22.551804,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33875740,
+          "cpu_task_seconds": 23.381172,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33904728,
+          "cpu_task_seconds": 24.176791,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 33817556,
+          "cpu_task_seconds": 25.096363,
+          "documents": 3,
+          "nodes": 1716,
+          "jsEventListeners": 469
+        },
+        {
+          "heap_used_bytes": 33891192,
+          "cpu_task_seconds": 26.340632,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34626940,
+          "cpu_task_seconds": 27.203681,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34660948,
+          "cpu_task_seconds": 28.130538,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34317820,
+          "cpu_task_seconds": 28.752309,
+          "documents": 3,
+          "nodes": 1825,
+          "jsEventListeners": 472
+        },
+        {
+          "heap_used_bytes": 34159584,
+          "cpu_task_seconds": 29.741498,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34680092,
+          "cpu_task_seconds": 30.594668,
+          "documents": 3,
+          "nodes": 2611,
+          "jsEventListeners": 609
+        },
+        {
+          "heap_used_bytes": 34364420,
+          "cpu_task_seconds": 31.537329,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34363824,
+          "cpu_task_seconds": 32.333581,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34333608,
+          "cpu_task_seconds": 33.08764,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34353780,
+          "cpu_task_seconds": 33.795893,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34445692,
+          "cpu_task_seconds": 34.607478,
+          "documents": 3,
+          "nodes": 2268,
+          "jsEventListeners": 535
+        },
+        {
+          "heap_used_bytes": 34816236,
+          "cpu_task_seconds": 35.319189,
+          "documents": 3,
+          "nodes": 1883,
+          "jsEventListeners": 472
+        }
+      ],
+      "detached_roots": [
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 530
+        },
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 194
+        },
+        {
+          "tag": "BUTTON",
+          "attributes": [
+            "kind",
+            "tertiary",
+            "data-testid",
+            "stBaseButton-tertiary",
+            "class",
+            "st-emotion-cache-1fdw1pm e1aouyeq3"
+          ],
+          "nodes": 16
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "style",
+            "display: none; opacity: 0; position: fixed;"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "style",
+            "display: none; opacity: 0; position: fixed;"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "I",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "width",
+            "8192",
+            "height",
+            "1024"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        }
+      ]
+    }
+  ]
+}

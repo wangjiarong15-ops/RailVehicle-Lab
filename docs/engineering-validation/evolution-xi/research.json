@@ -1,0 +1,1915 @@
+{
+  "source": "synthetic observations, teaching solver, published numerical reference",
+  "tasks": [
+    {
+      "goal": "横向异常与悬挂优化",
+      "mode": "offline",
+      "job": "a94e4b8952fc49db88b39160b6280591",
+      "replay_job": "39d1e7ab878745c299aa22109f0a7842",
+      "context_digest": "0917d3cbe98941577281f069db80f0299494a2c8e2218dad0994eac1106dadad",
+      "cloud_calls": 0,
+      "rounds": 3,
+      "replayed_identically": true,
+      "tools": [
+        {
+          "args": {},
+          "depends": [],
+          "id": "r0_quality",
+          "recover": null,
+          "tool": "quality",
+          "evidence": "96972121f8e235c39def8aead4ff6891c5771e8de2e0783cd2c2a995fbcbbe71",
+          "input": "f8c41ce68acb49a788ae929491eb3f3e01ce53dd806c64528d9e01a519173eb9",
+          "elapsed_ms": 1,
+          "references": [],
+          "source": "observation_analysis",
+          "rows": [],
+          "text": "共 640 条，重复时间戳 0 条。采样间隔中位数 0.02 s。"
+        },
+        {
+          "args": {
+            "axis": "lateral"
+          },
+          "depends": [
+            "r0_quality"
+          ],
+          "id": "r0_event",
+          "recover": null,
+          "tool": "events",
+          "evidence": "bc3dc508b437535fac2a1571ce6a79f2105f7862cc79a1544a0a71e4dcdc337a",
+          "input": "cf2fcb4cbe8d836f24528258fd8f10c482976ae3cf10d9ab276ddb7bb308066b",
+          "elapsed_ms": 3,
+          "references": [
+            "metric.exceedance.lateral"
+          ],
+          "source": "observation_analysis",
+          "rows": [],
+          "text": "横向加速度绝对值超过 1 m/s² 的连续区段共 1 个。"
+        },
+        {
+          "args": {
+            "accuracy": "standard",
+            "duration_s": 1.25,
+            "radius_m": 450.0,
+            "secondary_c": 1.0,
+            "secondary_k": 1.0,
+            "speed_m_s": 20.0,
+            "track": "curve"
+          },
+          "depends": [
+            "r0_event"
+          ],
+          "id": "r0_baseline",
+          "recover": null,
+          "tool": "solve31",
+          "evidence": "ddd2ed17b9a6fe988877561d0a8751ec995ca4441e5e6a952acadefd7ac6a23f",
+          "input": "296fd5782f9c7f0873f9d93512ea1df35d338a1d908ba3d2fc95e3ea14f827ab",
+          "elapsed_ms": 6764,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3"
+          ],
+          "source": "simulation",
+          "metrics": {
+            "body_y_rms_m_s2": 0.05459568484180182,
+            "body_z_rms_m_s2": 0.01415340014789116,
+            "flange_proxy_peak_kn": 0.0,
+            "linear_limit_samples": 0,
+            "peak_travel_time_s": 1.25,
+            "primary_travel_peak_mm": 7.820001004635027,
+            "roll_peak_mrad": 9.15618658056631,
+            "saturation_demand_samples": 0,
+            "secondary_travel_peak_mm": 19.835328152670947,
+            "separated_samples": 0,
+            "tread_lateral_peak_kn": 1.9624893126958494,
+            "tread_y_over_q": 0.03716357339501773,
+            "uncompensated_body_peak_m_s2": 0.10974622004942625,
+            "wheel_normal_max_kn": 61.21293286537899,
+            "wheel_normal_min_kn": 45.968965808784404,
+            "wheel_unloading": 0.1438301419352419
+          },
+          "text": "31 自由度教学模型已完成求解。",
+          "solver": {
+            "accuracy": "standard",
+            "atol": 2e-08,
+            "max_step_s": 0.012,
+            "method": "DOP853",
+            "rtol": 8e-06,
+            "sample_hz": 100
+          },
+          "model": "rail.vehicle-wheel-rail.v1",
+          "samples": 126
+        },
+        {
+          "args": {
+            "accuracy": "standard",
+            "duration_s": 1.25,
+            "radius_m": 450.0,
+            "secondary_c": 0.75,
+            "secondary_k": 0.75,
+            "speed_m_s": 20.0,
+            "track": "curve"
+          },
+          "depends": [
+            "r0_event"
+          ],
+          "id": "r0_candidate",
+          "recover": null,
+          "tool": "solve31",
+          "evidence": "02176e55176be815798b866e7df48b12f2d0f1a08f32b43cf06a57bc26332c4f",
+          "input": "0687f87f5554695acef6044bce93d70c52649ca590dde6f442df3749231ae95f",
+          "elapsed_ms": 2058,
+          "references": [
+            "wheelrail.914e9eb39e3dc1c77281"
+          ],
+          "source": "simulation",
+          "metrics": {
+            "body_y_rms_m_s2": 0.04483379367710937,
+            "body_z_rms_m_s2": 0.014153399297829607,
+            "flange_proxy_peak_kn": 0.0,
+            "linear_limit_samples": 0,
+            "peak_travel_time_s": 1.25,
+            "primary_travel_peak_mm": 7.564927912022843,
+            "roll_peak_mrad": 9.463115531768349,
+            "saturation_demand_samples": 0,
+            "secondary_travel_peak_mm": 20.298736102563378,
+            "separated_samples": 0,
+            "tread_lateral_peak_kn": 1.819749425232602,
+            "tread_y_over_q": 0.03461960456575119,
+            "uncompensated_body_peak_m_s2": 0.10974622004942625,
+            "wheel_normal_max_kn": 60.9825498823427,
+            "wheel_normal_min_kn": 46.207587318339655,
+            "wheel_unloading": 0.13938582737709115
+          },
+          "text": "31 自由度教学模型已完成求解。",
+          "solver": {
+            "accuracy": "standard",
+            "atol": 2e-08,
+            "max_step_s": 0.012,
+            "method": "DOP853",
+            "rtol": 8e-06,
+            "sample_hz": 100
+          },
+          "model": "rail.vehicle-wheel-rail.v1",
+          "samples": 126
+        },
+        {
+          "args": {
+            "travel_mm": 35.0,
+            "unloading_ratio": 0.4
+          },
+          "depends": [
+            "r0_baseline",
+            "r0_candidate"
+          ],
+          "id": "r0_pareto",
+          "recover": null,
+          "tool": "pareto31",
+          "evidence": "96a0bda73e4a9d8d700bd8ce48f0b0efca7e4f40ff89472207dc8eccb0fb92ca",
+          "input": "938e26517f88421f7e02f82fff588a99720f79b1ab94cc136e6d6b59bb32e916",
+          "elapsed_ms": 4,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281"
+          ],
+          "source": "simulation_comparison",
+          "pareto": [
+            "r0_candidate"
+          ],
+          "rows": {
+            "r0_baseline": {
+              "feasible": true,
+              "metrics": {
+                "body_y_rms_m_s2": 0.05459568484180182,
+                "body_z_rms_m_s2": 0.01415340014789116,
+                "flange_proxy_peak_kn": 0.0,
+                "linear_limit_samples": 0,
+                "peak_travel_time_s": 1.25,
+                "primary_travel_peak_mm": 7.820001004635027,
+                "roll_peak_mrad": 9.15618658056631,
+                "saturation_demand_samples": 0,
+                "secondary_travel_peak_mm": 19.835328152670947,
+                "separated_samples": 0,
+                "tread_lateral_peak_kn": 1.9624893126958494,
+                "tread_y_over_q": 0.03716357339501773,
+                "uncompensated_body_peak_m_s2": 0.10974622004942625,
+                "wheel_normal_max_kn": 61.21293286537899,
+                "wheel_normal_min_kn": 45.968965808784404,
+                "wheel_unloading": 0.1438301419352419
+              }
+            },
+            "r0_candidate": {
+              "feasible": true,
+              "metrics": {
+                "body_y_rms_m_s2": 0.04483379367710937,
+                "body_z_rms_m_s2": 0.014153399297829607,
+                "flange_proxy_peak_kn": 0.0,
+                "linear_limit_samples": 0,
+                "peak_travel_time_s": 1.25,
+                "primary_travel_peak_mm": 7.564927912022843,
+                "roll_peak_mrad": 9.463115531768349,
+                "saturation_demand_samples": 0,
+                "secondary_travel_peak_mm": 20.298736102563378,
+                "separated_samples": 0,
+                "tread_lateral_peak_kn": 1.819749425232602,
+                "tread_y_over_q": 0.03461960456575119,
+                "uncompensated_body_peak_m_s2": 0.10974622004942625,
+                "wheel_normal_max_kn": 60.9825498823427,
+                "wheel_normal_min_kn": 46.207587318339655,
+                "wheel_unloading": 0.13938582737709115
+              }
+            }
+          },
+          "text": "非支配解 1 个。筛选仅针对本次模型与声明约束。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_baseline",
+            "r0_candidate",
+            "r0_pareto"
+          ],
+          "id": "r0_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "5ec7285eb62ac5f8d4310788380ecf3dc3cc3929d5dbbdab7a9e6dd85aa2a377",
+          "input": "bac4ff7239a16b8da7a3ee135bce6b34b3eb7a1d7811621ac2905825ce9d5d54",
+          "elapsed_ms": 0,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "simulation",
+              "step": "r0_baseline",
+              "summary": "31 自由度教学模型已完成求解。"
+            },
+            {
+              "source": "simulation",
+              "step": "r0_candidate",
+              "summary": "31 自由度教学模型已完成求解。"
+            },
+            {
+              "source": "simulation_comparison",
+              "step": "r0_pareto",
+              "summary": "非支配解 1 个。筛选仅针对本次模型与声明约束。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        },
+        {
+          "args": {
+            "accuracy": "standard",
+            "duration_s": 1.25,
+            "radius_m": 450.0,
+            "secondary_c": 0.8125,
+            "secondary_k": 0.8125,
+            "speed_m_s": 20.0,
+            "track": "curve"
+          },
+          "depends": [
+            "r0_pareto"
+          ],
+          "id": "r6_refine",
+          "recover": null,
+          "tool": "solve31",
+          "evidence": "05ceb7695aaba128af5d2760e582030c55c827f30e1c5a761a12945ee9d8f28b",
+          "input": "281ca5693ddc8019bfc3de0e9d81456a6676f19b9438ddf384afd3371cd5b29c",
+          "elapsed_ms": 1957,
+          "references": [
+            "wheelrail.812117bf5b83885a1bae"
+          ],
+          "source": "simulation",
+          "metrics": {
+            "body_y_rms_m_s2": 0.04760823271994607,
+            "body_z_rms_m_s2": 0.014153369943600377,
+            "flange_proxy_peak_kn": 0.0,
+            "linear_limit_samples": 0,
+            "peak_travel_time_s": 1.25,
+            "primary_travel_peak_mm": 7.638022166974587,
+            "roll_peak_mrad": 9.378624076096974,
+            "saturation_demand_samples": 0,
+            "secondary_travel_peak_mm": 20.17047012002593,
+            "separated_samples": 0,
+            "tread_lateral_peak_kn": 1.8588009757854955,
+            "tread_y_over_q": 0.03529810016996889,
+            "uncompensated_body_peak_m_s2": 0.10974622004942625,
+            "wheel_normal_max_kn": 61.04589805396548,
+            "wheel_normal_min_kn": 46.13855399663318,
+            "wheel_unloading": 0.1406715697949873
+          },
+          "text": "31 自由度教学模型已完成求解。",
+          "solver": {
+            "accuracy": "standard",
+            "atol": 2e-08,
+            "max_step_s": 0.012,
+            "method": "DOP853",
+            "rtol": 8e-06,
+            "sample_hz": 100
+          },
+          "model": "rail.vehicle-wheel-rail.v1",
+          "samples": 126
+        },
+        {
+          "args": {
+            "travel_mm": 35.0,
+            "unloading_ratio": 0.4
+          },
+          "depends": [
+            "r0_baseline",
+            "r0_candidate",
+            "r6_refine"
+          ],
+          "id": "r6_front",
+          "recover": null,
+          "tool": "pareto31",
+          "evidence": "5201a4e2d10caf082b1fa3e6c03b48bcb00ac4c3fe5a9ba3008b786d0b61801f",
+          "input": "f1fce79551063d33cfb440432e99617783f634e78966c247b38aa6e202d0d30c",
+          "elapsed_ms": 0,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.812117bf5b83885a1bae"
+          ],
+          "source": "simulation_comparison",
+          "pareto": [
+            "r0_candidate",
+            "r6_refine"
+          ],
+          "rows": {
+            "r0_baseline": {
+              "feasible": true,
+              "metrics": {
+                "body_y_rms_m_s2": 0.05459568484180182,
+                "body_z_rms_m_s2": 0.01415340014789116,
+                "flange_proxy_peak_kn": 0.0,
+                "linear_limit_samples": 0,
+                "peak_travel_time_s": 1.25,
+                "primary_travel_peak_mm": 7.820001004635027,
+                "roll_peak_mrad": 9.15618658056631,
+                "saturation_demand_samples": 0,
+                "secondary_travel_peak_mm": 19.835328152670947,
+                "separated_samples": 0,
+                "tread_lateral_peak_kn": 1.9624893126958494,
+                "tread_y_over_q": 0.03716357339501773,
+                "uncompensated_body_peak_m_s2": 0.10974622004942625,
+                "wheel_normal_max_kn": 61.21293286537899,
+                "wheel_normal_min_kn": 45.968965808784404,
+                "wheel_unloading": 0.1438301419352419
+              }
+            },
+            "r0_candidate": {
+              "feasible": true,
+              "metrics": {
+                "body_y_rms_m_s2": 0.04483379367710937,
+                "body_z_rms_m_s2": 0.014153399297829607,
+                "flange_proxy_peak_kn": 0.0,
+                "linear_limit_samples": 0,
+                "peak_travel_time_s": 1.25,
+                "primary_travel_peak_mm": 7.564927912022843,
+                "roll_peak_mrad": 9.463115531768349,
+                "saturation_demand_samples": 0,
+                "secondary_travel_peak_mm": 20.298736102563378,
+                "separated_samples": 0,
+                "tread_lateral_peak_kn": 1.819749425232602,
+                "tread_y_over_q": 0.03461960456575119,
+                "uncompensated_body_peak_m_s2": 0.10974622004942625,
+                "wheel_normal_max_kn": 60.9825498823427,
+                "wheel_normal_min_kn": 46.207587318339655,
+                "wheel_unloading": 0.13938582737709115
+              }
+            },
+            "r6_refine": {
+              "feasible": true,
+              "metrics": {
+                "body_y_rms_m_s2": 0.04760823271994607,
+                "body_z_rms_m_s2": 0.014153369943600377,
+                "flange_proxy_peak_kn": 0.0,
+                "linear_limit_samples": 0,
+                "peak_travel_time_s": 1.25,
+                "primary_travel_peak_mm": 7.638022166974587,
+                "roll_peak_mrad": 9.378624076096974,
+                "saturation_demand_samples": 0,
+                "secondary_travel_peak_mm": 20.17047012002593,
+                "separated_samples": 0,
+                "tread_lateral_peak_kn": 1.8588009757854955,
+                "tread_y_over_q": 0.03529810016996889,
+                "uncompensated_body_peak_m_s2": 0.10974622004942625,
+                "wheel_normal_max_kn": 61.04589805396548,
+                "wheel_normal_min_kn": 46.13855399663318,
+                "wheel_unloading": 0.1406715697949873
+              }
+            }
+          },
+          "text": "非支配解 2 个。筛选仅针对本次模型与声明约束。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_pareto",
+            "r6_refine",
+            "r6_front"
+          ],
+          "id": "r6_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "5bc26ec0f5c6e3d4fb4429a0be0b015c039b2bd0c863c91728714de69e231ce5",
+          "input": "1b222e56583b716c7a84dc1f078b03f854ca4b1e7ae4cbc5045c3ce5b1043b86",
+          "elapsed_ms": 0,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.812117bf5b83885a1bae",
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.812117bf5b83885a1bae"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "simulation_comparison",
+              "step": "r0_pareto",
+              "summary": "非支配解 1 个。筛选仅针对本次模型与声明约束。"
+            },
+            {
+              "source": "simulation",
+              "step": "r6_refine",
+              "summary": "31 自由度教学模型已完成求解。"
+            },
+            {
+              "source": "simulation_comparison",
+              "step": "r6_front",
+              "summary": "非支配解 2 个。筛选仅针对本次模型与声明约束。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        },
+        {
+          "args": {
+            "accuracy": "independent",
+            "duration_s": 1.25,
+            "radius_m": 450.0,
+            "secondary_c": 0.75,
+            "secondary_k": 0.75,
+            "speed_m_s": 20.0,
+            "track": "curve"
+          },
+          "depends": [
+            "r0_candidate"
+          ],
+          "id": "r9_verify",
+          "recover": null,
+          "tool": "solve31",
+          "evidence": "31ed41e43f1a7bf9eacd3bd277eee74a3d187cb3f043c7e6f5865796c7673e0f",
+          "input": "33d7dafe298811911603251e4a97917ea8eefcdcbcc8475cb651723e4e3cc1f0",
+          "elapsed_ms": 3345,
+          "references": [
+            "wheelrail.2b7f8e159262929ea543"
+          ],
+          "source": "simulation",
+          "metrics": {
+            "body_y_rms_m_s2": 0.04483402574838713,
+            "body_z_rms_m_s2": 0.014153398750355057,
+            "flange_proxy_peak_kn": 0.0,
+            "linear_limit_samples": 0,
+            "peak_travel_time_s": 1.25,
+            "primary_travel_peak_mm": 7.564911615259983,
+            "roll_peak_mrad": 9.463156766838553,
+            "saturation_demand_samples": 0,
+            "secondary_travel_peak_mm": 20.29878273754327,
+            "separated_samples": 0,
+            "tread_lateral_peak_kn": 1.8197446319113573,
+            "tread_y_over_q": 0.03461932745184887,
+            "uncompensated_body_peak_m_s2": 0.10974622004942625,
+            "wheel_normal_max_kn": 60.98262682358968,
+            "wheel_normal_min_kn": 46.2076559940335,
+            "wheel_unloading": 0.13938454829547564
+          },
+          "text": "31 自由度教学模型已完成求解。",
+          "solver": {
+            "accuracy": "independent",
+            "atol": 1e-09,
+            "max_step_s": 0.003,
+            "method": "RK45",
+            "rtol": 1e-06,
+            "sample_hz": 100
+          },
+          "model": "rail.vehicle-wheel-rail.v1",
+          "samples": 126
+        },
+        {
+          "args": {
+            "rms_tolerance_m_s2": 0.0001,
+            "travel_tolerance_mm": 0.02,
+            "unloading_tolerance": 0.001
+          },
+          "depends": [
+            "r0_candidate",
+            "r9_verify"
+          ],
+          "id": "r9_tolerances",
+          "recover": null,
+          "tool": "verify_solve",
+          "evidence": "5a91f506b194f9d1697d9afdb47e0d8539c3db4327b736e5627ebaafc724e719",
+          "input": "730947c7b5b07d354406b21d1c983510dd88f4168f7a5aeb814adbe33edbf30e",
+          "elapsed_ms": 0,
+          "references": [
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.2b7f8e159262929ea543"
+          ],
+          "source": "simulation_comparison",
+          "metrics": {
+            "body_y_rms_m_s2": 2.320712777573175e-07,
+            "body_z_rms_m_s2": 5.474745500694267e-10,
+            "passed": true,
+            "secondary_travel_peak_mm": 4.6634979891990724e-05,
+            "tolerances": {
+              "rms_tolerance_m_s2": 0.0001,
+              "travel_tolerance_mm": 0.02,
+              "unloading_tolerance": 0.001
+            },
+            "wheel_unloading": 1.2790816155128226e-06
+          },
+          "text": "独立积分器对照通过所设数值容差。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_candidate",
+            "r9_verify",
+            "r9_tolerances"
+          ],
+          "id": "r9_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "dccd7c72c5df1ac9a134aeb7e8d6695aa12e71c5bfd565029da2fb3ec408bddd",
+          "input": "daaeacf45c47413bba4186c70aa74d6bc23862f0dec45a86794ba67881a30591",
+          "elapsed_ms": 0,
+          "references": [
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.2b7f8e159262929ea543",
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.2b7f8e159262929ea543"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "simulation",
+              "step": "r0_candidate",
+              "summary": "31 自由度教学模型已完成求解。"
+            },
+            {
+              "source": "simulation",
+              "step": "r9_verify",
+              "summary": "31 自由度教学模型已完成求解。"
+            },
+            {
+              "source": "simulation_comparison",
+              "step": "r9_tolerances",
+              "summary": "独立积分器对照通过所设数值容差。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        }
+      ]
+    },
+    {
+      "goal": "垂向振动频谱与响应分析",
+      "mode": "offline",
+      "job": "1d58a4fbee4d44529eb75aea664d95ab",
+      "replay_job": "dec534dd877949868062a93ba42648f7",
+      "context_digest": "0917d3cbe98941577281f069db80f0299494a2c8e2218dad0994eac1106dadad",
+      "cloud_calls": 0,
+      "rounds": 1,
+      "replayed_identically": true,
+      "tools": [
+        {
+          "args": {},
+          "depends": [],
+          "id": "r0_quality",
+          "recover": null,
+          "tool": "quality",
+          "evidence": "96972121f8e235c39def8aead4ff6891c5771e8de2e0783cd2c2a995fbcbbe71",
+          "input": "f8c41ce68acb49a788ae929491eb3f3e01ce53dd806c64528d9e01a519173eb9",
+          "elapsed_ms": 1,
+          "references": [],
+          "source": "observation_analysis",
+          "rows": [],
+          "text": "共 640 条，重复时间戳 0 条。采样间隔中位数 0.02 s。"
+        },
+        {
+          "args": {
+            "axis": "vertical"
+          },
+          "depends": [
+            "r0_quality"
+          ],
+          "id": "r0_vibration",
+          "recover": null,
+          "tool": "vibration",
+          "evidence": "3876eb90e72c1618f2259e5178b2dbacf9b908f81162a63d0129bf37188d90fb",
+          "input": "c401bf9aa13827e1b9490c6119da55438f345c0f7cc150e0bec344e2b4ec8863",
+          "elapsed_ms": 1628,
+          "references": [],
+          "source": "observation_analysis",
+          "rows": [],
+          "text": "垂向信号峭度 1.5。",
+          "figure_points": 196,
+          "frequency_axis": "频率（Hz）",
+          "peaks": {
+            "Welch 功率谱密度": 5.0
+          }
+        },
+        {
+          "args": {
+            "axis": "vertical"
+          },
+          "depends": [
+            "r0_quality"
+          ],
+          "id": "r0_event",
+          "recover": null,
+          "tool": "events",
+          "evidence": "ce6efb1ffe2c5ba991c59e750de3055152cbe88be7022900030d686b5565056d",
+          "input": "ae348f7e3bf00da0af14bbb153ed85038bfe7d6c1919689fbfd78c6fe90f3521",
+          "elapsed_ms": 4,
+          "references": [
+            "metric.exceedance.vertical"
+          ],
+          "source": "observation_analysis",
+          "rows": [],
+          "text": "垂向加速度绝对值超过 1 m/s² 的连续区段共 0 个。"
+        },
+        {
+          "args": {
+            "query": "悬挂振动 频谱 信号原因 待验证"
+          },
+          "depends": [],
+          "id": "r0_reference",
+          "recover": null,
+          "tool": "knowledge",
+          "evidence": "2d38b3cb48a66175f863480e1c23fb369b7b10b343e713d94ead393cab492584",
+          "input": "8178060f6052335e0c607acaab8c454d982cc70bb87381890366b01eb5cb3d65",
+          "elapsed_ms": 1,
+          "references": [],
+          "source": "knowledge",
+          "rows": [],
+          "text": "本地检索命中 3 条资料。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_vibration",
+            "r0_event",
+            "r0_reference"
+          ],
+          "id": "r0_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "32e497704a3f99d848dde40503b32ac95634d36a771a0fbd1ca4529a19f43c99",
+          "input": "d3918fa8e7bcf58f846cfe8523e531c1ed0fb9b77789830efc3a4a864cd9f2c8",
+          "elapsed_ms": 0,
+          "references": [
+            "metric.exceedance.vertical"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "observation_analysis",
+              "step": "r0_vibration",
+              "summary": "垂向信号峭度 1.5。"
+            },
+            {
+              "source": "observation_analysis",
+              "step": "r0_event",
+              "summary": "垂向加速度绝对值超过 1 m/s² 的连续区段共 0 个。"
+            },
+            {
+              "source": "knowledge",
+              "step": "r0_reference",
+              "summary": "本地检索命中 3 条资料。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        }
+      ]
+    },
+    {
+      "goal": "多车辆运行质量比较",
+      "mode": "offline",
+      "job": "29d09efd32444fec833a450ab03c072b",
+      "replay_job": "de39863fbbc44681bd5cb952fc842647",
+      "context_digest": "0917d3cbe98941577281f069db80f0299494a2c8e2218dad0994eac1106dadad",
+      "cloud_calls": 0,
+      "rounds": 1,
+      "replayed_identically": true,
+      "tools": [
+        {
+          "args": {
+            "max_kmh": 600.0,
+            "min_kmh": 0.0
+          },
+          "depends": [],
+          "id": "r0_fleet",
+          "recover": null,
+          "tool": "compare_fleet",
+          "evidence": "a382c06c7d77b01eaac863f4409b6e5cc87ad4146b06bc2ecda67a66ad10720c",
+          "input": "346731157731c8d7f36e9b0cdd505081be148fe221b879e4b2eddba61a491c02",
+          "elapsed_ms": 13,
+          "references": [
+            "dataset.bc375a2f1fa22627a844c8593f1f36c16cf7779cf89e77a4fdf73853d1b3df03",
+            "dataset.25332489867dc90acabe233dc380a718518c50cc6b5b2f2232d0bb74b96b5148"
+          ],
+          "source": "observation_analysis",
+          "rows": [
+            {
+              "垂向 RMS (m/s²)": 0.11313708498984758,
+              "批次": -71,
+              "来源": "内置虚构数据",
+              "样本": 640,
+              "横向 RMS (m/s²)": 0.21138279396219625,
+              "车辆": "FICTIONAL-SPECTRUM"
+            },
+            {
+              "垂向 RMS (m/s²)": 0.11313708498984758,
+              "批次": -72,
+              "来源": "内置虚构数据",
+              "样本": 640,
+              "横向 RMS (m/s²)": 0.24618037340799084,
+              "车辆": "FICTIONAL-SPECTRUM-B"
+            }
+          ],
+          "text": "相同速度区间不代表相同线路、载荷、传感器位置或运行工况；本页不进行车辆优劣或安全排名。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_fleet"
+          ],
+          "id": "r0_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "05bd6045e2498c534dd362dafd81eabfd9b35a2ede75943a7049be2220145617",
+          "input": "ce0ee4e6290275dda3519069b19a58729aa2a3c2704944d57ce53132e3d392fe",
+          "elapsed_ms": 0,
+          "references": [
+            "dataset.bc375a2f1fa22627a844c8593f1f36c16cf7779cf89e77a4fdf73853d1b3df03",
+            "dataset.25332489867dc90acabe233dc380a718518c50cc6b5b2f2232d0bb74b96b5148"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "observation_analysis",
+              "step": "r0_fleet",
+              "summary": "相同速度区间不代表相同线路、载荷、传感器位置或运行工况；本页不进行车辆优劣或安全排名。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        }
+      ]
+    },
+    {
+      "goal": "轮轨接触误差研究",
+      "mode": "offline",
+      "job": "f783c454bdf1494caebb6257a07fc5da",
+      "replay_job": "71b7471e3cb84f55ad496d94ffdfdb2f",
+      "context_digest": "0917d3cbe98941577281f069db80f0299494a2c8e2218dad0994eac1106dadad",
+      "cloud_calls": 0,
+      "rounds": 1,
+      "replayed_identically": true,
+      "tools": [
+        {
+          "args": {
+            "tangent_weight": 1.0
+          },
+          "depends": [],
+          "id": "r0_contact",
+          "recover": null,
+          "tool": "contact_fit",
+          "evidence": "e29b4a20683b269a71bd77fc01fe798943ca7baac6ab321e58032315a6df4585",
+          "input": "67f93c4d3ff12813fb7e0a8af24692fdb45aa0af43996b496d22067a561222a9",
+          "elapsed_ms": 28,
+          "references": [
+            "contact-calibration.c69351b98bf881de887e53557c18744b47ff8a24bc8dec5f80dec36a7874202e"
+          ],
+          "source": "published_numerical_reference",
+          "metrics": {
+            "bound_limited": false,
+            "bounds_n_m32": [
+              2000000000.0,
+              200000000000.0
+            ],
+            "centred_left": {
+              "fitted_relative_error": [
+                0.37106387156241083,
+                -0.3512565613092231
+              ],
+              "initial_relative_error": [
+                0.5625000000000009,
+                -0.43074003795066396
+              ]
+            },
+            "effective_n_m32": 97327035526.76642,
+            "errors": {
+              "fit": {
+                "cases": [
+                  2,
+                  3,
+                  5,
+                  6,
+                  8,
+                  9,
+                  11
+                ],
+                "count": 14,
+                "fitted_rmse_relative": [
+                  0.11328813204780487,
+                  0.1194718942083603
+                ],
+                "initial_rmse_relative": [
+                  0.1774065905274442,
+                  0.17169699168236321
+                ]
+              },
+              "held_out": {
+                "cases": [
+                  1,
+                  4,
+                  7,
+                  10
+                ],
+                "count": 8,
+                "fitted_rmse_relative": [
+                  0.19813343336021233,
+                  0.1893270289328136
+                ],
+                "initial_rmse_relative": [
+                  0.30524078728806997,
+                  0.23773493435343157
+                ]
+              }
+            },
+            "evidence_id": "contact-calibration.c69351b98bf881de887e53557c18744b47ff8a24bc8dec5f80dec36a7874202e",
+            "initial_n_m32": 80000000000.0,
+            "jacobian_norm_log_coefficient": 3.496906669536575,
+            "leave_one_fit_group_out_range_n_m32": [
+              93063737840.17413,
+              98486969393.74797
+            ],
+            "revision": "5644061ade1b0214e7ce70d780066f630d05f782",
+            "schema": "rail.contact-compliance.v1",
+            "scope": "effective vertical compliance, fixed 10 kN Manchester test, no deployment to main model",
+            "sha256": "5cfafd7017b2da1034ae36fc9be45270b4fce90f8734be59951a7c57d781e80e",
+            "source": "https://github.com/eve70a/CONTACT/blob/5644061ade1b0214e7ce70d780066f630d05f782/testbank/contact_mbench.ref_out",
+            "tangent_weight": 1.0
+          },
+          "patch_shape": {
+            "assumption": "single elliptical pressure field, grid-count area and sampled peak",
+            "rows": [
+              {
+                "case": 1,
+                "ellipse_force_n": 11646.541333333334,
+                "force_error_fraction": 0.1650036344236605,
+                "mean_to_peak": 0.5722442805909989,
+                "reference_normal_n": 9997.0,
+                "shift_mm": 0.0,
+                "side": "left"
+              },
+              {
+                "case": 1,
+                "ellipse_force_n": 11646.541333333334,
+                "force_error_fraction": 0.1650036344236605,
+                "mean_to_peak": 0.5722442805909989,
+                "reference_normal_n": 9997.0,
+                "shift_mm": 0.0,
+                "side": "right"
+              },
+              {
+                "case": 2,
+                "ellipse_force_n": 10425.378666666667,
+                "force_error_fraction": 0.03735111111111111,
+                "mean_to_peak": 0.6426625079261709,
+                "reference_normal_n": 10050.0,
+                "shift_mm": 0.5,
+                "side": "left"
+              },
+              {
+                "case": 2,
+                "ellipse_force_n": 19346.06666666667,
+                "force_error_fraction": 0.9600878081729147,
+                "mean_to_peak": 0.34012081697916197,
+                "reference_normal_n": 9870.0,
+                "shift_mm": 0.5,
+                "side": "right"
+              },
+              {
+                "case": 3,
+                "ellipse_force_n": 10354.464000000002,
+                "force_error_fraction": 0.030294925373134607,
+                "mean_to_peak": 0.6470639136897863,
+                "reference_normal_n": 10050.0,
+                "shift_mm": 1.0,
+                "side": "left"
+              },
+              {
+                "case": 3,
+                "ellipse_force_n": 11979.408000000001,
+                "force_error_fraction": 0.21903001933448674,
+                "mean_to_peak": 0.5468828954931106,
+                "reference_normal_n": 9827.0,
+                "shift_mm": 1.0,
+                "side": "right"
+              },
+              {
+                "case": 4,
+                "ellipse_force_n": 10227.82666666667,
+                "force_error_fraction": 0.017694195688225722,
+                "mean_to_peak": 0.6550756302740105,
+                "reference_normal_n": 10050.0,
+                "shift_mm": 1.5,
+                "side": "left"
+              },
+              {
+                "case": 4,
+                "ellipse_force_n": 10336.197333333335,
+                "force_error_fraction": 0.05353147827268723,
+                "mean_to_peak": 0.6327923563894806,
+                "reference_normal_n": 9811.0,
+                "shift_mm": 1.5,
+                "side": "right"
+              },
+              {
+                "case": 5,
+                "ellipse_force_n": 10311.92,
+                "force_error_fraction": 0.02708366533864548,
+                "mean_to_peak": 0.6490870112775635,
+                "reference_normal_n": 10040.0,
+                "shift_mm": 2.0,
+                "side": "left"
+              },
+              {
+                "case": 5,
+                "ellipse_force_n": 10029.973333333333,
+                "force_error_fraction": 0.023571112698574703,
+                "mean_to_peak": 0.6513144601248524,
+                "reference_normal_n": 9799.0,
+                "shift_mm": 2.0,
+                "side": "right"
+              },
+              {
+                "case": 6,
+                "ellipse_force_n": 10293.250666666669,
+                "force_error_fraction": 0.025224169986719946,
+                "mean_to_peak": 0.6502642896873005,
+                "reference_normal_n": 10040.0,
+                "shift_mm": 2.5,
+                "side": "left"
+              },
+              {
+                "case": 6,
+                "ellipse_force_n": 9933.44,
+                "force_error_fraction": 0.014962705629917306,
+                "mean_to_peak": 0.6568385842836586,
+                "reference_normal_n": 9787.0,
+                "shift_mm": 2.5,
+                "side": "right"
+              },
+              {
+                "case": 7,
+                "ellipse_force_n": 10188.821333333335,
+                "force_error_fraction": 0.01583462944499847,
+                "mean_to_peak": 0.6562747984196012,
+                "reference_normal_n": 10030.0,
+                "shift_mm": 3.0,
+                "side": "left"
+              },
+              {
+                "case": 7,
+                "ellipse_force_n": 10079.893333333335,
+                "force_error_fraction": 0.031296637337153266,
+                "mean_to_peak": 0.6464354120149418,
+                "reference_normal_n": 9774.0,
+                "shift_mm": 3.0,
+                "side": "right"
+              },
+              {
+                "case": 8,
+                "ellipse_force_n": 10240.618666666667,
+                "force_error_fraction": 0.020998870056497143,
+                "mean_to_peak": 0.6529553422814038,
+                "reference_normal_n": 10030.0,
+                "shift_mm": 3.5,
+                "side": "left"
+              },
+              {
+                "case": 8,
+                "ellipse_force_n": 9995.925333333334,
+                "force_error_fraction": 0.024172677595628578,
+                "mean_to_peak": 0.6509318997180716,
+                "reference_normal_n": 9760.0,
+                "shift_mm": 3.5,
+                "side": "right"
+              },
+              {
+                "case": 9,
+                "ellipse_force_n": 10220.650666666668,
+                "force_error_fraction": 0.019008042539049752,
+                "mean_to_peak": 0.6542310156900643,
+                "reference_normal_n": 10030.0,
+                "shift_mm": 4.0,
+                "side": "left"
+              },
+              {
+                "case": 9,
+                "ellipse_force_n": 9939.424,
+                "force_error_fraction": 0.019951154438173413,
+                "mean_to_peak": 0.6536260719601726,
+                "reference_normal_n": 9745.0,
+                "shift_mm": 4.0,
+                "side": "right"
+              },
+              {
+                "case": 10,
+                "ellipse_force_n": 10256.597333333337,
+                "force_error_fraction": 0.022591957460950773,
+                "mean_to_peak": 0.6519381086488981,
+                "reference_normal_n": 10030.0,
+                "shift_mm": 4.5,
+                "side": "left"
+              },
+              {
+                "case": 10,
+                "ellipse_force_n": 10041.36,
+                "force_error_fraction": 0.03242442936458989,
+                "mean_to_peak": 0.6457292637650677,
+                "reference_normal_n": 9726.0,
+                "shift_mm": 4.5,
+                "side": "right"
+              },
+              {
+                "case": 11,
+                "ellipse_force_n": 10201.002666666667,
+                "force_error_fraction": 0.017049119308740535,
+                "mean_to_peak": 0.6554911203499996,
+                "reference_normal_n": 10030.0,
+                "shift_mm": 5.0,
+                "side": "left"
+              },
+              {
+                "case": 11,
+                "ellipse_force_n": 16140.90666666667,
+                "force_error_fraction": 0.6780233565512703,
+                "mean_to_peak": 0.39729284104651696,
+                "reference_normal_n": 9619.0,
+                "shift_mm": 5.0,
+                "side": "right"
+              },
+              {
+                "case": 12,
+                "ellipse_force_n": 10244.752,
+                "force_error_fraction": 0.022430339321357406,
+                "mean_to_peak": 0.6520411621481906,
+                "reference_normal_n": 10020.0,
+                "shift_mm": 5.5,
+                "side": "left"
+              },
+              {
+                "case": 12,
+                "ellipse_force_n": 10223.68,
+                "force_error_fraction": 0.06175926887527261,
+                "mean_to_peak": 0.6278887184784083,
+                "reference_normal_n": 9629.0,
+                "shift_mm": 5.5,
+                "side": "right"
+              },
+              {
+                "case": 13,
+                "ellipse_force_n": 10150.746666666668,
+                "force_error_fraction": 0.013048569527611464,
+                "mean_to_peak": 0.6580796683593719,
+                "reference_normal_n": 10020.0,
+                "shift_mm": 6.0,
+                "side": "left"
+              },
+              {
+                "case": 13,
+                "ellipse_force_n": 10172.480000000001,
+                "force_error_fraction": 0.04773715109692045,
+                "mean_to_peak": 0.6362919039080603,
+                "reference_normal_n": 9709.0,
+                "shift_mm": 6.0,
+                "side": "right"
+              },
+              {
+                "case": 14,
+                "ellipse_force_n": 10208.986666666668,
+                "force_error_fraction": 0.01987878787878805,
+                "mean_to_peak": 0.6536724506774423,
+                "reference_normal_n": 10010.0,
+                "shift_mm": 6.5,
+                "side": "left"
+              },
+              {
+                "case": 14,
+                "ellipse_force_n": 17283.920000000002,
+                "force_error_fraction": 0.11942487046632144,
+                "mean_to_peak": 0.5955439121063586,
+                "reference_normal_n": 15440.0,
+                "shift_mm": 6.5,
+                "side": "right"
+              },
+              {
+                "case": 15,
+                "ellipse_force_n": 10222.733333333334,
+                "force_error_fraction": 0.021252081252081334,
+                "mean_to_peak": 0.6527934472841576,
+                "reference_normal_n": 10010.0,
+                "shift_mm": 7.0,
+                "side": "left"
+              },
+              {
+                "case": 15,
+                "ellipse_force_n": 15662.080000000002,
+                "force_error_fraction": 0.11632786885245916,
+                "mean_to_peak": 0.5971961152882205,
+                "reference_normal_n": 14030.0,
+                "shift_mm": 7.0,
+                "side": "right"
+              },
+              {
+                "case": 16,
+                "ellipse_force_n": 10224.482666666669,
+                "force_error_fraction": 0.021426839826840016,
+                "mean_to_peak": 0.652681759155345,
+                "reference_normal_n": 10010.0,
+                "shift_mm": 7.5,
+                "side": "left"
+              },
+              {
+                "case": 16,
+                "ellipse_force_n": 14587.733333333335,
+                "force_error_fraction": 0.10013071895424863,
+                "mean_to_peak": 0.6059885931558935,
+                "reference_normal_n": 13260.0,
+                "shift_mm": 7.5,
+                "side": "right"
+              },
+              {
+                "case": 17,
+                "ellipse_force_n": 10264.104000000003,
+                "force_error_fraction": 0.024361676646706965,
+                "mean_to_peak": 0.6508118000363206,
+                "reference_normal_n": 10020.0,
+                "shift_mm": 8.0,
+                "side": "left"
+              },
+              {
+                "case": 17,
+                "ellipse_force_n": 13977.760000000002,
+                "force_error_fraction": 0.09888050314465424,
+                "mean_to_peak": 0.6066780371103809,
+                "reference_normal_n": 12720.0,
+                "shift_mm": 8.0,
+                "side": "right"
+              },
+              {
+                "case": 18,
+                "ellipse_force_n": 10338.720000000001,
+                "force_error_fraction": 0.031808383233532966,
+                "mean_to_peak": 0.6461147995109645,
+                "reference_normal_n": 10020.0,
+                "shift_mm": 8.5,
+                "side": "left"
+              },
+              {
+                "case": 18,
+                "ellipse_force_n": 13506.560000000003,
+                "force_error_fraction": 0.09720227457351771,
+                "mean_to_peak": 0.6076059830679806,
+                "reference_normal_n": 12310.0,
+                "shift_mm": 8.5,
+                "side": "right"
+              },
+              {
+                "case": 19,
+                "ellipse_force_n": 10289.589333333333,
+                "force_error_fraction": 0.02690512308715909,
+                "mean_to_peak": 0.6491998644066391,
+                "reference_normal_n": 10020.0,
+                "shift_mm": 9.0,
+                "side": "left"
+              },
+              {
+                "case": 19,
+                "ellipse_force_n": 13094.400000000001,
+                "force_error_fraction": 0.09393483709273198,
+                "mean_to_peak": 0.6094208211143695,
+                "reference_normal_n": 11970.0,
+                "shift_mm": 9.0,
+                "side": "right"
+              },
+              {
+                "case": 20,
+                "ellipse_force_n": 10194.773333333334,
+                "force_error_fraction": 0.01744244843646059,
+                "mean_to_peak": 0.6552377165815685,
+                "reference_normal_n": 10020.0,
+                "shift_mm": 9.5,
+                "side": "left"
+              },
+              {
+                "case": 20,
+                "ellipse_force_n": 12747.22666666667,
+                "force_error_fraction": 0.09137214611872158,
+                "mean_to_peak": 0.6108518245014339,
+                "reference_normal_n": 11680.0,
+                "shift_mm": 9.5,
+                "side": "right"
+              },
+              {
+                "case": 21,
+                "ellipse_force_n": 10217.6,
+                "force_error_fraction": 0.01972055888223556,
+                "mean_to_peak": 0.6537738803632946,
+                "reference_normal_n": 10020.0,
+                "shift_mm": 10.0,
+                "side": "left"
+              },
+              {
+                "case": 21,
+                "ellipse_force_n": 12474.96,
+                "force_error_fraction": 0.0904685314685314,
+                "mean_to_peak": 0.6113580056903323,
+                "reference_normal_n": 11440.0,
+                "shift_mm": 10.0,
+                "side": "right"
+              }
+            ],
+            "scope": "pressure field consistency only; no new tangent stiffness or vehicle parameters",
+            "skipped_multiple_patches": 0
+          },
+          "load_check": {
+            "fit": {
+              "approach_mm": 0.05,
+              "area_mm2": 97.0,
+              "normal_n": 42083.0,
+              "peak_pressure_mpa": 675.0
+            },
+            "fit_n_m32": 119028698690.69391,
+            "held_out": {
+              "approach_mm": 0.030000000000000002,
+              "area_mm2": 56.0,
+              "normal_n": 19563.0,
+              "peak_pressure_mpa": 523.0
+            },
+            "held_out_fitted_mm": 0.030004692448231268,
+            "held_out_nominal_mm": 0.03910482187210099,
+            "reference": "https://github.com/eve70a/CONTACT/blob/5644061ade1b0214e7ce70d780066f630d05f782/testbank/contact_nonhz.ref_out",
+            "reference_sha256": "4da5b73d194fc47b3d9181346675a7674a532c353886bc56de89b328973750c6",
+            "reference_tangent_available": false
+          },
+          "text": "已执行分组接触柔度校准与独立载荷对照。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_contact"
+          ],
+          "id": "r0_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "cad236b7dcd3734fbb5efadb04875c76934f4eb4866d1534921dec52a114c5bd",
+          "input": "78dc6a275917a602419726f4d0e44ede2f38c701347e5fa7e6d455d15166d51d",
+          "elapsed_ms": 0,
+          "references": [
+            "contact-calibration.c69351b98bf881de887e53557c18744b47ff8a24bc8dec5f80dec36a7874202e"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "published_numerical_reference",
+              "step": "r0_contact",
+              "summary": "已执行分组接触柔度校准与独立载荷对照。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        }
+      ]
+    },
+    {
+      "goal": "悬挂参数辨识及独立验证",
+      "mode": "offline",
+      "job": "1ade0d8c65d04bd4a530e5b2f036289b",
+      "replay_job": "ace8425f531e4998b6a0f981531be9e2",
+      "context_digest": "0917d3cbe98941577281f069db80f0299494a2c8e2218dad0994eac1106dadad",
+      "cloud_calls": 0,
+      "rounds": 1,
+      "replayed_identically": true,
+      "tools": [
+        {
+          "args": {
+            "spectral_weight": 0.5
+          },
+          "depends": [],
+          "id": "r0_fit",
+          "recover": null,
+          "tool": "identify_demo",
+          "evidence": "aa2badfde28b45f2a683ab60b94eea1b52460d6535e5520d6e3e916ffcbb07be",
+          "input": "4567e2a46dad78e3314544581c6e679d91a6907a0e1a7ddd849ff59a19eecfa5",
+          "elapsed_ms": 2121,
+          "references": [
+            "identification.e7078feaede6cce3836e"
+          ],
+          "source": "synthetic",
+          "metrics": {
+            "baseline_normalized_rmse": 0.16319860758601376,
+            "bounds": {
+              "antiroll_k_nm_rad": [
+                0.0,
+                450000.0
+              ],
+              "secondary_y_c_ns_m": [
+                8000.0,
+                32000.0
+              ],
+              "secondary_y_k_n_m": [
+                80000.0,
+                280000.0
+              ]
+            },
+            "budget": 84,
+            "case": {
+              "case": {
+                "duration_s": 3,
+                "lateral_m": 0.008,
+                "length_m": 8.0,
+                "profile": [],
+                "seed": 42,
+                "speed_m_s": 20.0,
+                "track": "sine",
+                "transverse": {
+                  "antiroll_k_nm_rad": 100000.0,
+                  "body_mount_height_m": 0.85,
+                  "body_roll_inertia": 65000.0,
+                  "body_yaw_inertia": 1500000.0,
+                  "bogie_lower_height_m": 0.35,
+                  "bogie_roll_inertia": 2200.0,
+                  "bogie_upper_height_m": 0.45,
+                  "bogie_yaw_inertia": 3600.0,
+                  "primary_y_c_ns_m": 22000.0,
+                  "primary_y_k_n_m": 550000.0,
+                  "secondary_y_c_ns_m": 16000.0,
+                  "secondary_y_k_n_m": 180000.0,
+                  "secondary_yaw_c_nms_rad": 12000.0,
+                  "secondary_yaw_k_nm_rad": 150000.0
+                },
+                "vehicle": {
+                  "body_inertia_kg_m2": 1450000,
+                  "body_mass_kg": 32000,
+                  "bogie_half_spacing_m": 8.5,
+                  "bogie_inertia_kg_m2": 3200,
+                  "bogie_mass_kg": 3000,
+                  "contact_k_n_m": 90000000,
+                  "primary_c_ns_m": 25000,
+                  "primary_k_n_m": 1200000,
+                  "secondary_c_ns_m": 45000,
+                  "secondary_k_n_m": 650000,
+                  "wheelset_mass_kg": 1450
+                },
+                "vertical_m": 0.003
+              },
+              "model": "rail.vehicle-coupled.v1",
+              "parameter_source": "teaching",
+              "schema": "rail.coupled-experiment.v1"
+            },
+            "channels": [
+              "body_y_accel",
+              "body_roll",
+              "secondary_front_y"
+            ],
+            "condition": 18.539558697375192,
+            "conditional_95_interval": null,
+            "evaluations": 60,
+            "evidence_id": "identification.e7078feaede6cce3836e",
+            "fit_normalized_rmse": 0.01832392249940427,
+            "flags": [],
+            "identified": {
+              "antiroll_k_nm_rad": 253680.55670904147,
+              "secondary_y_c_ns_m": 21003.9410549911,
+              "secondary_y_k_n_m": 141911.82862434766
+            },
+            "linear_contact_screen": [
+              {
+                "evidence_id": "simulation.0b58b459db52e221",
+                "minimum_n": 104933.61146627291
+              },
+              {
+                "evidence_id": "simulation.7a5eebf8dbd3aaae",
+                "minimum_n": 100883.81657582535
+              }
+            ],
+            "model": "rail.vehicle-coupled.v1",
+            "rank": 3,
+            "schema": "rail.twin-identification.v1",
+            "solver": {
+              "fit_step_ms": 1.0,
+              "method": "bounded two-start least squares",
+              "validation_step_ms": 0.5
+            },
+            "source": "demonstration",
+            "spectral": {
+              "band_hz": [
+                0.2,
+                12.0
+              ],
+              "baseline_rmse_si": {
+                "body_roll": 3.1533903047134463e-06,
+                "body_y_accel": 0.0011363119828285517,
+                "secondary_front_y": 4.2014828825899895e-05
+              },
+              "fitted_rmse_si": {
+                "body_roll": 2.353217887534865e-07,
+                "body_y_accel": 0.00011322058571661139,
+                "secondary_front_y": 5.897924006182178e-06
+              },
+              "interval_scope": "time and spectrum covary; i.i.d. interval withheld",
+              "weight": 0.5,
+              "window": "Hann"
+            },
+            "start_spread": 9.243649204096174e-09,
+            "training": {
+              "alignment_record": "合成时钟带已知独立偏移和速率",
+              "channels": {
+                "body_roll": {
+                  "clock_scale": 1.001,
+                  "mapping": "body.roll.+y-up",
+                  "offset_s": 0.03,
+                  "sensor": "EDIT-body_roll",
+                  "unit": "rad",
+                  "version": 1
+                },
+                "body_y_accel": {
+                  "clock_scale": 1.001,
+                  "mapping": "body.cg.+y",
+                  "offset_s": 0.015,
+                  "sensor": "EDIT-body_y_accel",
+                  "unit": "m/s^2",
+                  "version": 1
+                },
+                "secondary_front_y": {
+                  "clock_scale": 1.001,
+                  "mapping": "secondary.front.body-minus-bogie.+y",
+                  "offset_s": 0.045,
+                  "sensor": "EDIT-secondary_front_y",
+                  "unit": "m",
+                  "version": 1
+                },
+                "speed": {
+                  "clock_scale": 1.001,
+                  "mapping": "vehicle.forward",
+                  "offset_s": 0.0,
+                  "sensor": "EDIT-speed",
+                  "unit": "m/s",
+                  "version": 1
+                }
+              },
+              "csv_sha256": "8eee56f55167209ba4415123065f386fd1827107cf798a7b1c08aea6ee89c02f",
+              "excitation_record": "由已知教学输入产生",
+              "input_sha256": "5c68a53b2a6b48e02daa5764722dacb333bc4e0334b73709bece87815ca71523",
+              "metadata_sha256": "27421159ed024fa1e77678748df3322338f94aae31e912ab4792ecda3c070985",
+              "record": "虚构观测-10",
+              "schema": "rail.twin-observation.v1",
+              "source": "demonstration",
+              "vehicle_ref": "虚构教学车"
+            },
+            "validation": {
+              "alignment_record": "合成时钟带已知独立偏移和速率",
+              "channels": {
+                "body_roll": {
+                  "clock_scale": 1.0,
+                  "mapping": "body.roll.+y-up",
+                  "offset_s": -0.036,
+                  "sensor": "EDIT-body_roll",
+                  "unit": "rad",
+                  "version": 1
+                },
+                "body_y_accel": {
+                  "clock_scale": 1.0,
+                  "mapping": "body.cg.+y",
+                  "offset_s": -0.018,
+                  "sensor": "EDIT-body_y_accel",
+                  "unit": "m/s^2",
+                  "version": 1
+                },
+                "secondary_front_y": {
+                  "clock_scale": 1.0,
+                  "mapping": "secondary.front.body-minus-bogie.+y",
+                  "offset_s": -0.05399999999999999,
+                  "sensor": "EDIT-secondary_front_y",
+                  "unit": "m",
+                  "version": 1
+                },
+                "speed": {
+                  "clock_scale": 1.0,
+                  "mapping": "vehicle.forward",
+                  "offset_s": -0.0,
+                  "sensor": "EDIT-speed",
+                  "unit": "m/s",
+                  "version": 1
+                }
+              },
+              "csv_sha256": "b4c2c9add9298f5f855aaad80577dfcd2b97edc111a3a39a049d21f3f2ab46f3",
+              "excitation_record": "由已知教学输入产生",
+              "input_sha256": "3f950f63b99a6128c72851f92e1bc512da046242db0a914d4bc6d109381e3207",
+              "metadata_sha256": "fabaa2e0ee96da4517e5556185e7e58ab44fc97585e00183dc5e9471fce4e66d",
+              "record": "虚构观测-11",
+              "schema": "rail.twin-observation.v1",
+              "source": "demonstration",
+              "vehicle_ref": "虚构教学车"
+            },
+            "validation_baseline": {
+              "body_roll": {
+                "correlation": 0.9840882544491957,
+                "mae": 1.0355275468766646e-05,
+                "peak_abs": 2.4187705756573582e-05,
+                "rmse": 1.237048064154387e-05,
+                "samples": 154
+              },
+              "body_y_accel": {
+                "correlation": 0.9866197076724927,
+                "mae": 0.004971589588408472,
+                "peak_abs": 0.01403321906928804,
+                "rmse": 0.006286013385633676,
+                "samples": 154
+              },
+              "secondary_front_y": {
+                "correlation": 0.9986163271438401,
+                "mae": 0.000130879570376165,
+                "peak_abs": 0.0003299452677043819,
+                "rmse": 0.00015226125933993367,
+                "samples": 154
+              }
+            },
+            "validation_case": {
+              "case": {
+                "duration_s": 3,
+                "lateral_m": 0.008,
+                "length_m": 8.0,
+                "profile": [],
+                "seed": 97,
+                "speed_m_s": 24.0,
+                "track": "random",
+                "transverse": {
+                  "antiroll_k_nm_rad": 100000.0,
+                  "body_mount_height_m": 0.85,
+                  "body_roll_inertia": 65000.0,
+                  "body_yaw_inertia": 1500000.0,
+                  "bogie_lower_height_m": 0.35,
+                  "bogie_roll_inertia": 2200.0,
+                  "bogie_upper_height_m": 0.45,
+                  "bogie_yaw_inertia": 3600.0,
+                  "primary_y_c_ns_m": 22000.0,
+                  "primary_y_k_n_m": 550000.0,
+                  "secondary_y_c_ns_m": 16000.0,
+                  "secondary_y_k_n_m": 180000.0,
+                  "secondary_yaw_c_nms_rad": 12000.0,
+                  "secondary_yaw_k_nm_rad": 150000.0
+                },
+                "vehicle": {
+                  "body_inertia_kg_m2": 1450000,
+                  "body_mass_kg": 32000,
+                  "bogie_half_spacing_m": 8.5,
+                  "bogie_inertia_kg_m2": 3200,
+                  "bogie_mass_kg": 3000,
+                  "contact_k_n_m": 90000000,
+                  "primary_c_ns_m": 25000,
+                  "primary_k_n_m": 1200000,
+                  "secondary_c_ns_m": 45000,
+                  "secondary_k_n_m": 650000,
+                  "wheelset_mass_kg": 1450
+                },
+                "vertical_m": 0.003
+              },
+              "model": "rail.vehicle-coupled.v1",
+              "parameter_source": "teaching",
+              "schema": "rail.coupled-experiment.v1"
+            },
+            "validation_fitted": {
+              "body_roll": {
+                "correlation": 0.9996051183606331,
+                "mae": 1.20941518937967e-06,
+                "peak_abs": 5.911121753502433e-06,
+                "rmse": 1.5253798234899626e-06,
+                "samples": 154
+              },
+              "body_y_accel": {
+                "correlation": 0.9996138470967356,
+                "mae": 0.0007750834647899307,
+                "peak_abs": 0.0026249882037622033,
+                "rmse": 0.0009495181926169998,
+                "samples": 154
+              },
+              "secondary_front_y": {
+                "correlation": 0.9995205047424467,
+                "mae": 3.607150305685886e-05,
+                "peak_abs": 0.00013287160224118187,
+                "rmse": 4.714139044034449e-05,
+                "samples": 154
+              }
+            },
+            "validation_normalized_rmse": 0.02624332551754095
+          },
+          "text": "已用合成记录拟合二系悬挂，并在独立合成记录上验证。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_fit"
+          ],
+          "id": "r0_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "770301970c01c187da11a42558ccff7c737af54f14790eb864823666d6aaf19b",
+          "input": "e41111755614e1533e35fbfea15827c3a8d15c13f62f6db8620223fa6f889864",
+          "elapsed_ms": 0,
+          "references": [
+            "identification.e7078feaede6cce3836e"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "synthetic",
+              "step": "r0_fit",
+              "summary": "已用合成记录拟合二系悬挂，并在独立合成记录上验证。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        }
+      ]
+    },
+    {
+      "goal": "曲线工况多目标优化与三维复核",
+      "mode": "offline",
+      "job": "b4ad631ee0d14a1da76b52b2737d1fb7",
+      "replay_job": "d901e6fc00544b98ba891249a728ee71",
+      "context_digest": "0917d3cbe98941577281f069db80f0299494a2c8e2218dad0994eac1106dadad",
+      "cloud_calls": 0,
+      "rounds": 1,
+      "replayed_identically": true,
+      "tools": [
+        {
+          "args": {
+            "accuracy": "standard",
+            "duration_s": 1.25,
+            "radius_m": 450.0,
+            "secondary_c": 1.0,
+            "secondary_k": 1.0,
+            "speed_m_s": 20.0,
+            "track": "curve"
+          },
+          "depends": [],
+          "id": "r0_baseline",
+          "recover": null,
+          "tool": "solve31",
+          "evidence": "ddd2ed17b9a6fe988877561d0a8751ec995ca4441e5e6a952acadefd7ac6a23f",
+          "input": "555329029901e66d48f6514ae7c6200a3f7a6efbca80387956cd6431d6428947",
+          "elapsed_ms": 1985,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3"
+          ],
+          "source": "simulation",
+          "metrics": {
+            "body_y_rms_m_s2": 0.05459568484180182,
+            "body_z_rms_m_s2": 0.01415340014789116,
+            "flange_proxy_peak_kn": 0.0,
+            "linear_limit_samples": 0,
+            "peak_travel_time_s": 1.25,
+            "primary_travel_peak_mm": 7.820001004635027,
+            "roll_peak_mrad": 9.15618658056631,
+            "saturation_demand_samples": 0,
+            "secondary_travel_peak_mm": 19.835328152670947,
+            "separated_samples": 0,
+            "tread_lateral_peak_kn": 1.9624893126958494,
+            "tread_y_over_q": 0.03716357339501773,
+            "uncompensated_body_peak_m_s2": 0.10974622004942625,
+            "wheel_normal_max_kn": 61.21293286537899,
+            "wheel_normal_min_kn": 45.968965808784404,
+            "wheel_unloading": 0.1438301419352419
+          },
+          "text": "31 自由度教学模型已完成求解。",
+          "solver": {
+            "accuracy": "standard",
+            "atol": 2e-08,
+            "max_step_s": 0.012,
+            "method": "DOP853",
+            "rtol": 8e-06,
+            "sample_hz": 100
+          },
+          "model": "rail.vehicle-wheel-rail.v1",
+          "samples": 126
+        },
+        {
+          "args": {
+            "accuracy": "standard",
+            "duration_s": 1.25,
+            "radius_m": 450.0,
+            "secondary_c": 0.75,
+            "secondary_k": 0.75,
+            "speed_m_s": 20.0,
+            "track": "curve"
+          },
+          "depends": [],
+          "id": "r0_candidate",
+          "recover": null,
+          "tool": "solve31",
+          "evidence": "02176e55176be815798b866e7df48b12f2d0f1a08f32b43cf06a57bc26332c4f",
+          "input": "189cd3f98e97b9bbd227570b0bcc42dc31ab945fdc05257767f2b5e62e23c6cc",
+          "elapsed_ms": 1928,
+          "references": [
+            "wheelrail.914e9eb39e3dc1c77281"
+          ],
+          "source": "simulation",
+          "metrics": {
+            "body_y_rms_m_s2": 0.04483379367710937,
+            "body_z_rms_m_s2": 0.014153399297829607,
+            "flange_proxy_peak_kn": 0.0,
+            "linear_limit_samples": 0,
+            "peak_travel_time_s": 1.25,
+            "primary_travel_peak_mm": 7.564927912022843,
+            "roll_peak_mrad": 9.463115531768349,
+            "saturation_demand_samples": 0,
+            "secondary_travel_peak_mm": 20.298736102563378,
+            "separated_samples": 0,
+            "tread_lateral_peak_kn": 1.819749425232602,
+            "tread_y_over_q": 0.03461960456575119,
+            "uncompensated_body_peak_m_s2": 0.10974622004942625,
+            "wheel_normal_max_kn": 60.9825498823427,
+            "wheel_normal_min_kn": 46.207587318339655,
+            "wheel_unloading": 0.13938582737709115
+          },
+          "text": "31 自由度教学模型已完成求解。",
+          "solver": {
+            "accuracy": "standard",
+            "atol": 2e-08,
+            "max_step_s": 0.012,
+            "method": "DOP853",
+            "rtol": 8e-06,
+            "sample_hz": 100
+          },
+          "model": "rail.vehicle-wheel-rail.v1",
+          "samples": 126
+        },
+        {
+          "args": {
+            "travel_mm": 35.0,
+            "unloading_ratio": 0.4
+          },
+          "depends": [
+            "r0_baseline",
+            "r0_candidate"
+          ],
+          "id": "r0_pareto",
+          "recover": null,
+          "tool": "pareto31",
+          "evidence": "96a0bda73e4a9d8d700bd8ce48f0b0efca7e4f40ff89472207dc8eccb0fb92ca",
+          "input": "938e26517f88421f7e02f82fff588a99720f79b1ab94cc136e6d6b59bb32e916",
+          "elapsed_ms": 0,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281"
+          ],
+          "source": "simulation_comparison",
+          "pareto": [
+            "r0_candidate"
+          ],
+          "rows": {
+            "r0_baseline": {
+              "feasible": true,
+              "metrics": {
+                "body_y_rms_m_s2": 0.05459568484180182,
+                "body_z_rms_m_s2": 0.01415340014789116,
+                "flange_proxy_peak_kn": 0.0,
+                "linear_limit_samples": 0,
+                "peak_travel_time_s": 1.25,
+                "primary_travel_peak_mm": 7.820001004635027,
+                "roll_peak_mrad": 9.15618658056631,
+                "saturation_demand_samples": 0,
+                "secondary_travel_peak_mm": 19.835328152670947,
+                "separated_samples": 0,
+                "tread_lateral_peak_kn": 1.9624893126958494,
+                "tread_y_over_q": 0.03716357339501773,
+                "uncompensated_body_peak_m_s2": 0.10974622004942625,
+                "wheel_normal_max_kn": 61.21293286537899,
+                "wheel_normal_min_kn": 45.968965808784404,
+                "wheel_unloading": 0.1438301419352419
+              }
+            },
+            "r0_candidate": {
+              "feasible": true,
+              "metrics": {
+                "body_y_rms_m_s2": 0.04483379367710937,
+                "body_z_rms_m_s2": 0.014153399297829607,
+                "flange_proxy_peak_kn": 0.0,
+                "linear_limit_samples": 0,
+                "peak_travel_time_s": 1.25,
+                "primary_travel_peak_mm": 7.564927912022843,
+                "roll_peak_mrad": 9.463115531768349,
+                "saturation_demand_samples": 0,
+                "secondary_travel_peak_mm": 20.298736102563378,
+                "separated_samples": 0,
+                "tread_lateral_peak_kn": 1.819749425232602,
+                "tread_y_over_q": 0.03461960456575119,
+                "uncompensated_body_peak_m_s2": 0.10974622004942625,
+                "wheel_normal_max_kn": 60.9825498823427,
+                "wheel_normal_min_kn": 46.207587318339655,
+                "wheel_unloading": 0.13938582737709115
+              }
+            }
+          },
+          "text": "非支配解 1 个。筛选仅针对本次模型与声明约束。"
+        },
+        {
+          "args": {
+            "focus": "front_secondary"
+          },
+          "depends": [
+            "r0_baseline",
+            "r0_candidate"
+          ],
+          "id": "r0_view",
+          "recover": null,
+          "tool": "paired_view",
+          "evidence": "7d98f184226f23d7d439a4a9d4b46de0e40262559afd5e53936eee081a948717",
+          "input": "d73dd5d699f3bec20b3ca9bea5463f6ae535f7796d6b41a1ed4c340443de08d8",
+          "elapsed_ms": 11,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281"
+          ],
+          "source": "simulation_comparison",
+          "metrics": {
+            "frames": 126,
+            "sample_hz": 100
+          },
+          "paired_view": {
+            "focus": "front_secondary",
+            "steps": [
+              "r0_baseline",
+              "r0_candidate"
+            ]
+          },
+          "text": "已核对两组工况与三维回放时间网格。"
+        },
+        {
+          "args": {},
+          "depends": [
+            "r0_baseline",
+            "r0_candidate",
+            "r0_pareto",
+            "r0_view"
+          ],
+          "id": "r0_report",
+          "recover": null,
+          "tool": "evidence_report",
+          "evidence": "4c5bee6d5cd8f4bb003d3b59ce552c6e2159431ca4d1a02ce952547ccce52b51",
+          "input": "da3c6ed4ce15a05e0a05e17ff9a403dd2685728d8affddb561e41ba3a3bf0aad",
+          "elapsed_ms": 0,
+          "references": [
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281",
+            "wheelrail.ab740a4caebcaf8da0d3",
+            "wheelrail.914e9eb39e3dc1c77281"
+          ],
+          "source": "evidence_summary",
+          "rows": [
+            {
+              "source": "simulation",
+              "step": "r0_baseline",
+              "summary": "31 自由度教学模型已完成求解。"
+            },
+            {
+              "source": "simulation",
+              "step": "r0_candidate",
+              "summary": "31 自由度教学模型已完成求解。"
+            },
+            {
+              "source": "simulation_comparison",
+              "step": "r0_pareto",
+              "summary": "非支配解 1 个。筛选仅针对本次模型与声明约束。"
+            },
+            {
+              "source": "simulation_comparison",
+              "step": "r0_view",
+              "summary": "已核对两组工况与三维回放时间网格。"
+            }
+          ],
+          "text": "已整理依赖步骤的证据摘要。"
+        }
+      ]
+    }
+  ]
+}

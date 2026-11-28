@@ -30,6 +30,8 @@ Evolution IX 将工程研究接入独立工作区、结构化多轮工具图和�
 
 Evolution X 支持工程项目上下文与资料版本、本机采集检查点、跨页面工况复算和 31 自由度配对扰动。 [工程流程与验证边界](docs/evolution-x-platform.md) · [V1.0 RC1 公测说明](docs/windows-rc1.md)
 
+Evolution XI 在整车求解回放中装配精细 GLB 轮对，支持按实际试验结果细化悬挂参数、复核候选及跨车辆对照。三维生命周期、工程误差与可复算记录见[工程验收报告](docs/evolution-xi-simulation.md)。
+
 ## 采样数据质量检查
 
 CSV 导入预览按车辆分别检查重复 UTC 时刻、原 CSV 行序中的时间倒序和长采样间隔，

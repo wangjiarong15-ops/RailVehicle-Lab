@@ -63,6 +63,21 @@ class PortableArchiveTests(unittest.TestCase):
                 self.assertIn("V1.0 RC1", first_line)
                 self.assertNotIn("V0.5", first_line)
 
+    def test_rc2_preserves_rc1_archive_and_identifies_its_source(self):
+        for version, label in ((archive_tool.RC_VERSION, "RC1"), (archive_tool.RC2_VERSION, "RC2")):
+            bundle = self.root / label
+            bundle.mkdir()
+            (bundle / archive_tool.EXE_NAME).write_bytes(b"synthetic launcher")
+            archive_tool.add_release_documents(bundle, "b" * 40, version)
+            archive_tool.write_build_metadata(bundle, "b" * 40, True, version)
+            package, digest = archive_tool.create_archive(bundle, self.output)
+            self.assertIn(label, package.name)
+            with zipfile.ZipFile(package) as zipped:
+                for name in ("VERSION.txt", "使用说明.txt", "公测反馈模板.txt"):
+                    self.assertIn(label, zipped.read(f"{archive_tool.BUNDLE_NAME}/{name}").decode("utf-8-sig").splitlines()[0])
+            self.assertEqual(digest, hashlib.sha256(package.read_bytes()).hexdigest())
+        self.assertEqual(len(list(self.output.glob("*.zip"))), 2)
+
     def test_rejects_unrecorded_dirty_or_changed_build(self):
         for change in ("missing", "dirty", "tampered", "invalid_commit"):
             with self.subTest(change=change):
