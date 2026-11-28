@@ -62,6 +62,8 @@ def playback(result,alternative=None,*,initial_focus="vehicle"):
         raise ValueError("轮轨观察位置无效。")
     primary["advanced"]["initial_focus"]=initial_focus
     if alternative is not None:
+        if not np.array_equal(result["time_s"], alternative["time_s"]):
+            raise ValueError("两次求解的实际采样时刻不同，无法同步播放。")
         other,alternate=_payload(alternative)
         if (case.route,case.speed_m_s,case.duration_s,case.vehicle,case.contact)!=(
                 other.route,other.speed_m_s,other.duration_s,other.vehicle,other.contact):

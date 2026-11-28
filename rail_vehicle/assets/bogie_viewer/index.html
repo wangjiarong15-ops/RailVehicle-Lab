@@ -156,6 +156,7 @@
   <script type="module">
     const send = (type, data = {}) => parent.postMessage({isStreamlitMessage: true, type, ...data}, "*");
     let args, startup, update;
+    const lifetime = new AbortController();
     const error = (cause) => {
       document.querySelector("#message").textContent =
         cause?.message === "assembly-unavailable" ? "本地装配资源缺失或损坏。请检查模型资源；其他分析页面仍可使用。" :
@@ -175,10 +176,15 @@
         send("streamlit:setFrameHeight", {height});
       }
     }
-    try {
-      parent.addEventListener("resize", resize);
-      addEventListener("pagehide", () => parent.removeEventListener("resize", resize), {once: true});
-    } catch {}
+    // A parent Window listener can outlive its iframe. Observe height locally
+    // even when only the host height changes and no iframe resize event fires.
+    const sizeTimer = setInterval(resize, 250);
+    addEventListener("pagehide", event => {
+      if (event.persisted) return;
+      clearInterval(sizeTimer);
+      lifetime.abort();
+      args = startup = update = null;
+    });
     window.addEventListener("message", (event) => {
       if (event.source !== parent || event.data?.type !== "streamlit:render") return;
       args = event.data.args;
@@ -186,11 +192,12 @@
       resize();
       if (update) update(args);
       else startup ??= import("./viewer.js").then(({mount}) =>
-        mount(value=>send("streamlit:setComponentValue", {value, dataType:"json"}))).then((apply) => {
+        mount(value=>send("streamlit:setComponentValue", {value, dataType:"json"}), lifetime.signal)).then((apply) => {
+        if (lifetime.signal.aborted) return;
         update = apply;
         update(args);
-      }).catch(error);
-    });
+      }).catch(cause => { if (!lifetime.signal.aborted) error(cause); });
+    }, {signal:lifetime.signal});
     send("streamlit:componentReady", {apiVersion: 1});
   </script>
 </body>

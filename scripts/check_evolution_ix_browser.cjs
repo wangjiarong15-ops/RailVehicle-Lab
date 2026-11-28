@@ -115,6 +115,20 @@ async function localRun(browser){
     await frame.locator("#lateral-peak").click();
     await frame.locator("#workbench[data-wheelrail-glb=true]").scrollIntoViewIfNeeded();
     await page.screenshot({path:resolve(output,"1366-solver-workbench.png")});
+    if(process.env.RAIL_XI_DETAIL==="1"){
+      await frame.locator("#solver-values-toggle").click();
+      const surface=frame.locator("#surface");
+      await surface.screenshot({path:resolve(output,"solver-vehicle.png")});
+      await frame.locator("#wheelrail-shell").click();
+      for(const target of ["front_frame","front_wheel","front_primary","front_secondary"]){
+        await frame.locator("#wheelrail-target").selectOption(target);
+        await frame.locator(`#workbench[data-wheelrail-focus="${target}"]`).waitFor();
+        await frame.locator("#sim-next").click();
+        await surface.screenshot({path:resolve(output,`solver-${target}.png`)});
+      }
+      await frame.locator("#wheelrail-target").selectOption("vehicle");
+      await frame.locator("#wheelrail-shell").click();
+    }
     const performance=await screenCaptureMetrics(frame);
     assert(performance.draw_calls>0 && performance.triangles>0 && performance.render_submissions>5);
     assert(performance.capture_video_callbacks>0);

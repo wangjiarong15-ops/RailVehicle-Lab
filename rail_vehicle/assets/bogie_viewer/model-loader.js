@@ -53,7 +53,7 @@ function inspect(gltf, contract) {
     if (material?.isMeshStandardMaterial && surfaceRoughness.has(material.name))
       material.roughness = surfaceRoughness.get(material.name);
   }
-  return {root, parts};
+  return {root, parts, dimensions:contract.dimensions};
 }
 
 function disposeRejected(gltf) {
@@ -65,10 +65,11 @@ function disposeRejected(gltf) {
   resources.forEach((resource) => resource.dispose());
 }
 
-export async function loadDetailedModel() {
+export async function loadDetailedModel(lifetime) {
   let gltf;
   try {
-    const signal = AbortSignal.timeout(6000);
+    const timeout = AbortSignal.timeout(6000);
+    const signal = lifetime ? AbortSignal.any([timeout,lifetime]) : timeout;
     const [asset, specification, {GLTFLoader}] = await Promise.all([
       fetch("./bogie.glb", {signal}),
       fetch("./model_contract.json", {signal}),
@@ -79,6 +80,7 @@ export async function loadDetailedModel() {
     const manager = new THREE.LoadingManager();
     manager.setURLModifier(() => { throw new Error("Bogie GLB must be self-contained"); });
     gltf = await new GLTFLoader(manager).parseAsync(bytes, "");
+    signal.throwIfAborted();
     return inspect(gltf, contract);
   } catch {
     disposeRejected(gltf);

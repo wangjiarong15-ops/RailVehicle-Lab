@@ -7,9 +7,13 @@ const UP=new THREE.Vector3(0,0,1);
 
 export function wheelRailFrameParts(detailed) {
   const ids=["side_beam_l","side_beam_r","cross_members","motor_a","motor_b"];
-  if (!detailed || ids.some(id=>!detailed.parts.has(id))) return [];
   const wheelParts=["axle_a", ...["wheel","disc","axlebox","caliper"].flatMap(
     name=>["l","r"].map(side=>name+"_a_"+side))];
+  if (!detailed || [...ids,...wheelParts].some(id=>!detailed.parts.has(id))) return [];
+  // In the inspection contract A and left occupy negative X and Y.
+  // In the solver the lead axle and the left rail occupy positive X and Y.
+  // A proper rotation preserves handedness, normals and the original GLB pivots.
+  const inspectionToVehicle=new THREE.Matrix4().makeRotationZ(Math.PI);
   // Capture rest matrices before the inspection assembly reparents the meshes.
   const axle=detailed.parts.get("axle_a").spec.origin;
   const toAxle=new THREE.Matrix4().makeTranslation(-axle[0],-axle[1],-axle[2]);
@@ -17,9 +21,10 @@ export function wheelRailFrameParts(detailed) {
     const {spec,meshes}=detailed.parts.get(id);
     const carrier=ids.includes(id)?"frame":spec.spin?"spin":"bearing";
     return meshes.map(mesh=>({carrier,id,geometry:mesh.geometry,material:mesh.material,
-      matrix:carrier==="frame"?mesh.matrixWorld.clone():toAxle.clone().multiply(mesh.matrixWorld),
+      matrix:inspectionToVehicle.clone().multiply(carrier==="frame"?mesh.matrixWorld:
+        toAxle.clone().multiply(mesh.matrixWorld)),
       modelRadius:detailed.dimensions.tread_radius,modelHalfGauge:detailed.dimensions.wheel_centres/2,
-      lateral:spec.origin[1]}));
+      lateral:-spec.origin[1]}));
   });
 }
 
@@ -137,8 +142,9 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     mesh.frustumCulled=false;
     scene.add(mesh);
     const radiusScale=dims.radius/part.modelRadius;
-    const lateralScale=part.id==="axle_a"?dims.half_gauge/part.modelHalfGauge:1;
-    const rest=new THREE.Matrix4().makeScale(radiusScale,lateralScale,radiusScale).multiply(part.matrix);
+    // Bearing centres remain fixed to the frame. Adjust the wheel seat positions
+    // to the solver gauge while keeping the axle long enough to meet both boxes.
+    const rest=new THREE.Matrix4().makeScale(radiusScale,1,radiusScale).multiply(part.matrix);
     if(part.id.startsWith("wheel_")) rest.elements[13]+=Math.sign(part.lateral)*(dims.half_gauge-part.modelHalfGauge);
     return {mesh,rest,carriers:part.carrier==="spin"?spins:roots.slice(3)};
   });

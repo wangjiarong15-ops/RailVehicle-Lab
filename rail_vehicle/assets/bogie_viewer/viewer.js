@@ -17,8 +17,8 @@ import {sensorMarker} from "./sensor-marker.js";
 import {vehicleOverview} from "./vehicle-overview.js";
 import {wheelRailFrameParts, wheelRailScene} from "./wheelrail-scene.js";
 
-async function readAssembly(path) {
-  const response = await fetch(path);
+async function readAssembly(path, signal) {
+  const response = await fetch(path, {signal});
   if (!response.ok) throw new Error("Missing bogie assembly: " + path);
   const data = await response.json();
   if (data.format !== 1 || !data.links?.length || !data.parts || data.axleX?.length !== 2 ||
@@ -27,22 +27,24 @@ async function readAssembly(path) {
   return data;
 }
 
-export async function mount(sendValue) {
+export async function mount(sendValue, lifetime) {
   const loadStarted=performance.now();
   const [layout, detailed] = await Promise.all([
-    readAssembly("./assembly-layout.json").catch(() => null), loadDetailedModel(),
+    readAssembly("./assembly-layout.json", lifetime).catch(() => null), loadDetailedModel(lifetime),
   ]);
+  lifetime.throwIfAborted();
   // Older bundles carry the same layout in the full procedural mesh document.
   let data = layout;
   if (!detailed || !data) {
     try {
-      data = await readAssembly("./assembly.json");
+      data = await readAssembly("./assembly.json", lifetime);
       if (!detailed && !data.mesh?.length) throw new Error("Missing fallback geometry");
     } catch (cause) {
       throw new Error("assembly-unavailable", {cause});
     }
   }
   const workbench = document.querySelector("#workbench");
+  lifetime.throwIfAborted();
   const surface = document.querySelector("#surface");
   const message = document.querySelector("#message");
   const viewControl = document.querySelector("#view");
@@ -163,7 +165,7 @@ export async function mount(sendValue) {
         advancedOther=wheelRailScene(canvas,invalidate,scene.environment,spec.track,spec.geometry,wheelRailParts);
         advancedOther.controls.enabled=false;
       }
-      modelStatus.textContent=wheelRailParts.length?"轮轨计算 · GLB 构架":"轮轨计算 · 兼容构架";
+      modelStatus.textContent=wheelRailParts.length?"轮轨计算 · GLB 构架与四组轮对":"轮轨计算 · 兼容构架";
       workbench.dataset.wheelrailGlb=String(Boolean(wheelRailParts.length));
       setTrackFocus(spec.initial_focus??"vehicle");
     } else if (wasAdvanced) {
@@ -199,7 +201,9 @@ export async function mount(sendValue) {
       return [label,`里程 ${data.station[i][0].toFixed(2)} m`,
         `横移 / 垂移 ${(y*1000).toFixed(2)} / ${(z*1000).toFixed(2)} mm`,
         `侧滚 / 点头 / 摇头 ${[roll,pitch,yaw].map(x=>(1000*x).toFixed(2)).join(" / ")} mrad`,
-        `前轴左 / 右轮重 ${(left/1000).toFixed(2)} / ${(right/1000).toFixed(2)} kN`];
+        `前轴左 / 右轮重 ${(left/1000).toFixed(2)} / ${(right/1000).toFixed(2)} kN`,
+        `前轴左 / 右横向力 ${data.tread_lateral_n[i][0].map(v=>(v/1000).toFixed(2)).join(" / ")} kN`,
+        `前架左 / 右二系行程 ${data.mount_travel[i].slice(0,2).map(v=>(v*1000).toFixed(2)).join(" / ")} mm`];
     };
     const text=[...lines(pose.advanced,"基准计算"),...(pose.alternate?["",...lines(pose.alternate,"候选计算")]:[])].join("\n");
     if(valuesText.textContent!==text) valuesText.textContent=text;
@@ -579,6 +583,7 @@ export async function mount(sendValue) {
     invalidate();
   };
 
+  let lastResourceFrame=-1;
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
@@ -606,6 +611,10 @@ export async function mount(sendValue) {
     }
     (advanced?.controls ?? (overviewActive ? overview.controls : rig.controls)).update();
     if (!(dirty || pose.running || pose.settling)) return;
+    if (frames !== lastResourceFrame && (frames === 1 || frames % 60 === 0)) {
+      lastResourceFrame=frames;
+      workbench.dataset.resources=JSON.stringify(renderer.info.memory);
+    }
     angle = pose.angle;
     if (advanced && pose.advanced){
       const clipping=renderer.clippingPlanes;
@@ -720,7 +729,7 @@ export async function mount(sendValue) {
     if (!alive) return;
     alive = false;
     cancelAnimationFrame(raf);
-    window.removeEventListener("pagehide", handlePageHide);
+    lifetime.removeEventListener("abort", dispose);
     observer.disconnect();
     viewControl.removeEventListener("change", chooseView);
     hideControl.removeEventListener("click", hideSelected);
@@ -751,18 +760,22 @@ export async function mount(sendValue) {
     for (const mesh of assembly.objects) for (const item of [mesh.userData.original].flat()) disposable.add(item);
     for (const resource of disposable) resource.dispose();
     illumination.dispose();
+    canvas.removeEventListener("webglcontextlost", contextLost);
     renderer.dispose();
     renderer.forceContextLoss();
+    scene.clear();
+    canvas.remove();
+    delete workbench.dataset.resources;
   }
-  const handlePageHide = (event) => { if (!event.persisted) dispose(); };
-  window.addEventListener("pagehide", handlePageHide);
-  canvas.addEventListener("webglcontextlost", () => {
+  function contextLost() {
     if (!alive) return;
     dispose();
     workbench.dataset.status = "unavailable";
     message.hidden = false;
     message.textContent = "三维绘图已中断。请重新打开本页，或在「视角与部件」中选择 Plotly 兼容模式。";
-  });
+  }
+  lifetime.addEventListener("abort", dispose, {once:true});
+  canvas.addEventListener("webglcontextlost", contextLost);
   message.hidden = true;
   workbench.dataset.status = "ready";
   workbench.dataset.loadMs = String(Math.round(performance.now()-loadStarted));

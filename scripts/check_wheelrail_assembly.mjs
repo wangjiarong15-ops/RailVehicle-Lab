@@ -1,0 +1,65 @@
+// CPU geometry check using the shipped GLB, the actual loader and Three.js transforms.
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {registerHooks} from "node:module";
+
+const viewer=new URL("../rail_vehicle/assets/bogie_viewer/",import.meta.url);
+const three=new URL("vendor/three.module.min.js",viewer);
+registerHooks({resolve(id,context,next){
+  return id==="three"?{url:three.href,shortCircuit:true}:next(id,context);
+}});
+const THREE=await import(three);
+const {loadDetailedModel}=await import(new URL("model-loader.js",viewer));
+const {wheelRailFrameParts,wheelRailScene}=await import(new URL("wheelrail-scene.js",viewer));
+globalThis.self=globalThis;
+globalThis.fetch=async id=>{
+  assert(["./bogie.glb","./model_contract.json"].includes(id));
+  return new Response(await readFile(new URL(id,viewer)));
+};
+const glb=await loadDetailedModel();
+assert.equal(glb.parts.size,54);
+const parts=wheelRailFrameParts(glb);
+const matrixFor=id=>parts.find(part=>part.id===id).matrix;
+assert(matrixFor("wheel_a_l").elements[13]>0);
+assert(matrixFor("wheel_a_r").elements[13]<0);
+assert(Math.abs(matrixFor("axle_a").determinant()-1)<1e-5);
+assert.equal(parts.find(part=>part.id==="disc_a_l").carrier,"spin");
+assert.equal(parts.find(part=>part.id==="caliper_a_l").carrier,"bearing");
+
+const dom=new EventTarget();
+dom.getRootNode=()=>dom;
+dom.style={};
+const route={rails:[[[0,.75,0],[0,-.75,0]],[[1,.75,0],[1,-.75,0]]]};
+const dims={radius:.46,half_gauge:.75,bogie_half_spacing:7.5,half_wheelbase:1.3};
+const display=wheelRailScene(dom,()=>{},null,route,dims,parts);
+const poses=[[0,0,2.45],[7.5,0,.95],[-7.5,0,.95],[8.8,0,.46],[6.2,0,.46],
+  [-6.2,0,.46],[-8.8,0,.46]].map(x=>[...x,0,0,0]);
+const forces=Array.from({length:4},()=>[1000,1000]);
+const data={pose:[poses],contact_heading:[[0,0,0,0]],contact_bank:[[0,0,0,0]],
+  contact:[poses.slice(3).map(([x])=>[[x,.75,0],[x,-.75,0]])],
+  tread_normal_n:[forces],tread_longitudinal_n:[forces],tread_lateral_n:[forces]};
+let scene;
+const renderer={render(value){scene=value;}};
+const instance=(id,i)=>{
+  const part=parts.find(item=>item.id===id);
+  const mesh=scene.children.find(item=>item.isInstancedMesh && item.geometry===part.geometry);
+  const matrix=new THREE.Matrix4();
+  mesh.getMatrixAt(i,matrix);
+  return matrix;
+};
+display.draw(renderer,data,0,0,true);
+const left=instance("wheel_a_l",0), caliper=instance("caliper_a_l",0);
+assert(Math.abs(left.elements[13]-dims.half_gauge)<1e-5);
+assert(Math.abs(left.elements[12]-8.8)<1e-5);
+assert(Math.abs(instance("wheel_a_r",3).elements[12]+8.8)<1e-5);
+display.draw(renderer,data,0,Math.PI/2,true);
+assert(!instance("wheel_a_l",0).equals(left));
+assert(instance("caliper_a_l",0).equals(caliper));
+const actuator=display.controls.target.clone();
+display.focus("front_primary");
+display.draw(renderer,data,0,Math.PI/2,true);
+assert(display.controls.target.distanceTo(actuator)>1);
+display.dispose();
+assert.equal(scene.children.length,0);
+console.log(JSON.stringify({parts:glb.parts.size,primitives:parts.length,axles:4,
+  left_m:left.elements[13],caliper_stationary:true,disposed:true}));
