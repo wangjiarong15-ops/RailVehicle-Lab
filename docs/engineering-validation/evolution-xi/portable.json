@@ -1,0 +1,64 @@
+{
+  "os_scope": "local Windows x64 machine, isolated writable home, Chinese/space path, offline tools",
+  "source": "40e73ba6b1ce3dded5a843df1589cd33c626ca64",
+  "channel": "V1.0 RC2 Windows x64",
+  "source_tracked_clean": true,
+  "sha256": "7e711320af2ef77f07a2bc6a2f5d0cf71515ffd44f41f4a3b22061355d544d72",
+  "bytes": 172386790,
+  "bytes_change_from_rc1": 31247,
+  "files_in_inventory": 8184,
+  "top_compressed_file_groups_bytes": {
+    "RailVehicle-Lab.exe": 39881996,
+    "pyarrow": 26884821,
+    "scipy": 24946456,
+    "streamlit": 11033990,
+    "plotly": 8075976,
+    "numpy.libs": 6757159,
+    "PIL": 6738204,
+    "sklearn": 6710320,
+    "scipy.libs": 6637413,
+    "pydeck": 5719232
+  },
+  "cloud_calls": 0,
+  "verified_metrics": {
+    "body_y_rms_m_s2": 1.9803095682724425e-07,
+    "body_z_rms_m_s2": 2.8462301036868976e-08,
+    "passed": true,
+    "secondary_travel_peak_mm": 9.799548512390288e-05,
+    "tolerances": {
+      "rms_tolerance_m_s2": 0.0001,
+      "travel_tolerance_mm": 0.02,
+      "unloading_tolerance": 0.001
+    },
+    "wheel_unloading": 7.84068312664754e-06
+  },
+  "task_context": "default 31-DOF active simulation case",
+  "execution": [
+    {
+      "id": "r0_context",
+      "proof": "ff219d8e650e7ac2002141d5194def78c24d42fe948a537a57d3b767d686d5c1",
+      "status": "done"
+    },
+    {
+      "id": "r0_independent",
+      "proof": "c5534efae1fad97b56c31ead3816ae0a342483d26b0614b32feb96e7fd7dfeff",
+      "status": "done"
+    },
+    {
+      "id": "r0_report",
+      "proof": "81b941ae007f6f6e09de94b835163a049e03ad93323d12ae1b8e351aa6abaedc",
+      "status": "done"
+    },
+    {
+      "id": "r0_solve",
+      "proof": "9d33ee93bbc4b8fc10c69022f42001de7599e6fccbeb5cd3f5f16394cf33f1e0",
+      "status": "done"
+    },
+    {
+      "id": "r0_verify",
+      "proof": "16cbe67e9fd253feea4c107c7075d6c7dc4f658b38ba765afde074980f740631",
+      "status": "done"
+    }
+  ],
+  "pdf_bytes": 45329
+}

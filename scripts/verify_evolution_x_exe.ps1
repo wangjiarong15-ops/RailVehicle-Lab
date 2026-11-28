@@ -4,15 +4,6 @@ $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $exe=(Resolve-Path -LiteralPath (Join-Path $Bundle 'RailVehicle-Lab.exe')).Path
 $node=(Get-Command node -CommandType Application).Source
 $qa=(New-Item -ItemType Directory -Path $Output).FullName
-$env:LOCALAPPDATA=Join-Path $qa 'isolated'
-$env:AI_ENABLED='false'
-$env:NODE_PATH=(Resolve-Path -LiteralPath (Join-Path $root 'tmp/browser-tools/node_modules')).Path
-$env:RAIL_BROWSER_PATH='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
-$env:PYTHONHOME=$null
-$env:PYTHONPATH=$null
-$env:Path=Join-Path $env:SystemRoot 'System32'
-& $exe --check
-if($LASTEXITCODE){throw 'Portable diagnostic failed.'}
 
 function Test-PackagedSession([string]$Stage,[string[]]$Extra) {
     $port=8519
@@ -35,9 +26,28 @@ function Test-PackagedSession([string]$Stage,[string[]]$Extra) {
     }
 }
 
-if($VerifySolver) {
-    Test-PackagedSession 'solver' @('--verify-solver')
-} else {
-    Test-PackagedSession 'fresh' @()
-    Test-PackagedSession 'restart' @('--verify-restart')
+$savedEnvironment = @{}
+foreach ($name in @('LOCALAPPDATA','AI_ENABLED','NODE_PATH','RAIL_BROWSER_PATH','PYTHONHOME','PYTHONPATH','Path')) {
+    $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+try {
+    $env:LOCALAPPDATA=Join-Path $qa 'isolated'
+    $env:AI_ENABLED='false'
+    $env:NODE_PATH=(Resolve-Path -LiteralPath (Join-Path $root 'tmp/browser-tools/node_modules')).Path
+    $env:RAIL_BROWSER_PATH='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+    $env:PYTHONHOME=$null
+    $env:PYTHONPATH=$null
+    $env:Path=Join-Path $env:SystemRoot 'System32'
+    & $exe --check
+    if($LASTEXITCODE){throw 'Portable diagnostic failed.'}
+    if($VerifySolver) {
+        Test-PackagedSession 'solver' @('--verify-solver')
+    } else {
+        Test-PackagedSession 'fresh' @()
+        Test-PackagedSession 'restart' @('--verify-restart')
+    }
+} finally {
+    foreach ($entry in $savedEnvironment.GetEnumerator()) {
+        [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
+    }
 }

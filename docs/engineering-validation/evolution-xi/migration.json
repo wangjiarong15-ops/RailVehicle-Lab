@@ -1,0 +1,21 @@
+{
+  "source": "RC1 database, isolated synthetic input",
+  "rc1_source_commit": "5a536bfb",
+  "clean_integrity_check": true,
+  "foreign_key_violations": 0,
+  "rc2_idempotent_initializations": 2,
+  "all_rows_preserved": {
+    "vehicles": {
+      "count": 1,
+      "sha256": "2f9c77d8eed5f5562795c01ff4a844102afa7020ab3941b1275f6c9ca2be09d2"
+    },
+    "import_batches": {
+      "count": 2,
+      "sha256": "446a0ff27f7121cfe12576aecca70cd95142f18e2af791c3330bb07c686d4a7b"
+    },
+    "run_samples": {
+      "count": 240,
+      "sha256": "1520edecea7679e3e6f71380b1885f6a9429db3848433811da62e81f1dee7c69"
+    }
+  }
+}

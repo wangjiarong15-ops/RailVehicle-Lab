@@ -60,6 +60,19 @@ async function approve(page) {
       await nav(page, "动力学仿真").click();
       await page.getByRole("combobox", {name:"计算工况"}).click();
       await page.getByText("高级轮轨动力学（31 自由度）", {exact:true}).click();
+      const frame = page.frameLocator('iframe[title*="bogie_viewer"]').first();
+      const vehicle = frame.locator('#workbench[data-wheelrail="true"][data-wheelrail-glb="true"]');
+      await vehicle.waitFor({timeout:60000});
+      const index = 225;
+      await frame.locator("#sim-time").evaluate((slider, i) => {
+        slider.value = String(i);
+        slider.dispatchEvent(new Event("input", {bubbles:true}));
+      }, index);
+      await frame.locator('#workbench[data-wheelrail-station="35.2"]').waitFor();
+      assert.equal(await frame.locator("#twin-panes:visible").count(), 0);
+      const frameForces = (await vehicle.getAttribute("data-wheelrail-normal")).split(",").map(Number);
+      await frame.locator("#surface").scrollIntoViewIfNeeded();
+      await vehicle.screenshot({path:resolve(output, "exe-vehicle-225.png")});
       await button(page, "在工程研究中复算当前工况").click({timeout:60000});
       await heading(page, "工程研究工作台").waitFor();
       await page.getByRole("textbox", {name:"研究目标",exact:true}).fill("当前工况独立复算");
@@ -69,6 +82,10 @@ async function approve(page) {
       const evidence = await approve(page);
       assert(evidence.task.engineering_context.simulation.case);
       assert.equal(evidence.tools.r0_solve.output.response.solver.method, "DOP853");
+      const solved = evidence.tools.r0_solve.output.response;
+      assert.equal(solved.time_s[index], 2.25);
+      assert.equal(solved.station_m[index][0], 35.2);
+      assert.deepEqual(frameForces, solved.contact.normal[index][0]);
       assert.equal(evidence.tools.r0_independent.output.response.solver.method, "RK45");
       assert.equal(evidence.tools.r0_verify.output.metrics.passed, true);
       const pdf = await download(page, "导出工程任务 PDF");
@@ -120,7 +137,8 @@ async function approve(page) {
     await button(light, "工程项目").click();
     await light.getByRole("combobox", {name:"当前工程项目"}).click();
     await light.getByRole("option", {name:"Evolution X 合成验收"}).click();
-    await light.getByText("Evolution X 合成验收",{exact:true}).first().waitFor();
+    await light.locator(".st-key-x_project_bar").getByTestId("stCaptionContainer")
+      .getByText("Evolution X 合成验收", {exact:true}).waitFor();
     await light.screenshot({path:resolve(output, "1920-project-light-115.png")});
     await light.keyboard.press("Escape");
     await cdp.send("Emulation.setPageScaleFactor",{pageScaleFactor:1});
@@ -146,6 +164,17 @@ async function approve(page) {
     await writeFile(resolve(output, "restored-synthetic.jsonl"), recording);
     await light.screenshot({path:resolve(output, "1920-acquisition-restore.png")});
     assert.equal(await light.getByTestId("stException").count(), 0);
+    // Pinch zoom above changes the visual viewport only. Also check the desktop
+    // layout at the effective CSS width of a 1920x1080 screen scaled to 115%.
+    const scaled = await browser.newPage({viewport:{width:1670,height:939},deviceScaleFactor:1.15});
+    await scaled.goto(url.href);
+    await heading(scaled, "工程工作台").waitFor();
+    const action = button(scaled, "工程研究");
+    await action.waitFor();
+    const right = await scaled.getByText("研究与仿真", {exact:true}).boundingBox();
+    assert(right && right.x >= 0 && right.x + right.width <= 1671, "research panel exceeds the desktop viewport");
+    await scaled.screenshot({path:resolve(output,"desktop-light-reflow.png")});
+    await scaled.close();
     console.log("Edge verified local library, scoped task replay and synthetic acquisition after refresh.");
   } finally {
     await browser.close();

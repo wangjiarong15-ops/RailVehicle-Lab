@@ -54,7 +54,34 @@ Blender 4.5.3 由 `scripts/build_bogie_blender.py` 生成闭端变节距螺簧�
 
 ## 软件回归与便携运行
 
-最终源码通过 804 项 pytest 测试和 325 个子测试，耗时 199.52 s。Python 编译、JavaScript 语法、五组跨语言 CSV 对照及两套 GLB 的装配清单均通过。Node 加载实际 GLB 核查四轴装配、左轮位置、夹钳和资源释放。独立 Edge 单转向架流程验证播放、暂停、拖动、选中、异常定位及模型缺失和损坏时的回退。参见 [Windows 测试操作及独立设备验收清单](windows-rc2.md)。
+构建冻结前通过 804 项 pytest 测试、325 个子测试，耗时 199.52 s。加入垂向能量基准后的全量回归为 805 项和 325 个子测试，耗时 225.52 s，失败 0。Python 编译、JavaScript 语法、五组跨语言 CSV 对照及两套 GLB 的装配清单均通过。Node 加载实际 GLB 核查四轴装配、左轮位置、夹钳和资源释放。独立 Edge 单转向架流程验证播放、暂停、拖动、选中、异常定位及模型缺失和损坏时的回退。双视窗通过数据协议检查，本轮双视窗实机专项未取得验收记录。
+
+冻结提交 `40e73ba6` 构建出的 Windows x64 ZIP 为 172,386,790 字节（164.40 MiB），比 RC1 增加 31,247 字节。压缩文件的 SHA-256 为 `7e711320af2ef77f07a2bc6a2f5d0cf71515ffd44f41f4a3b22061355d544d72`，构建清单中的 8,184 个文件逐项校验通过。按压缩字节统计，主要来源为 EXE、PyArrow 和 SciPy。项目产物位于 `dist/Evolution-XI/verified/`。本轮未发布公网版本。
+
+从带空格和中文的目录解压 ZIP 后，在隔离用户目录下实际启动 EXE。Edge 完成资料归档、重启恢复、模拟采集断线与刷新恢复，以及从动力学页面携带当前工况执行 DOP853 和 RK45。两次计算的横向 RMS 差为 1.98×10⁻⁷ m/s²，过程中云端请求为零。导出的 1 页中文 PDF 经文本提取与渲染核查，包含模型来源、两组求解器、工程单位、容差核对及证据编号。验收脚本现在会恢复进程级 PATH 和隔离参数，支持在同一 PowerShell 会话中连续运行。[构建及本机证据摘要](engineering-validation/evolution-xi/portable.json) · [EXE 工程研究页面](images/evolution-xi/exe-solver.png) · [报告样本](engineering-validation/evolution-xi/example-simulation.pdf) · [独立设备清单](windows-rc2.md)
+
+在解压后的 EXE 中随同工况复算还验证了单视窗整车。将默认缓和曲线工况拖至输出帧 225，读取圆整前的三维状态，与独立排队执行的同配置 DOP853 结果逐值比对。两侧首轮法向力均一致，分别为 48,159.7243 N 和 60,005.2314 N。截图标注求解时刻 2.25 s、车体里程 35.20 m，曲线游标和视窗使用同一采样点。[整车曲线通过实拍](images/evolution-xi/vehicle-curve.png)
+
+浅色工作台分别检查了视觉放大及桌面缩放后的有效布局宽度。在 1670×939 CSS 像素、1.15 像素比下实际重排，核对右侧研究栏完整落在可视范围内；项目选择的截图等待顶部上下文标题完成更新。[浅色桌面实拍](images/evolution-xi/exe-light.png)
+
+用 RC1 冻结版数据层生成虚构车辆和两份 CSV 批次，再用 SQLite 一致性备份恢复到新文件。RC2 初始化两次后，1 辆车、2 个批次、240 行采样的逐行内容摘要全部一致，外键及完整性检查通过。原数据库摘要保持一致。[迁移与恢复实测](engineering-validation/evolution-xi/migration.json)
+
+### 整车垂向能量核查
+
+在双轨水平、平顺、左右对称的条件下，单独施加 8 mm 车体垂向初位移。第二个工况同时将首轮对提高到初始静压入量的两倍，使轮轨出现脱离和恢复。使用实际 31 自由度右端函数，分别用 DOP853、RK45 积分 1 s。单独计算动能、重力势能、含预载与限位的悬挂弹性能及单侧 Hertz 储能，并对全部垂向阻尼器的耗散功率积分。该核查针对没有横向运动或外部激励功的对称子空间。
+
+|工况|DOP853 释放能量|耗散功与能量下降的绝对差|两积分器最大车体垂移差|
+|---|---:|---:|---:|
+|持续接触|37.30658 J|2.50×10⁻¹⁰ J|4.42×10⁻¹⁵ m|
+|前轮初始脱离后恢复|50.49588 J|1.24×10⁻⁵ J|8.72×10⁻¹² m|
+
+接触恢复工况中，2,001 点耗散积分的偏差为 2.01×10⁻⁴ J，达不到设定的相对容差。使用相同的微分方程与积分容差，以 8,001 点积分耗散功后达到目标。两种求解器都检出 130 个首轮对脱离采样并恢复接触。四次运行均未发现正向能量跳变。完整曲线工况的能量核算仍需加入线路激励、重力投影和规定前进速度所做的功。[可执行基准](../scripts/check_vertical_energy.py) · [两工况与四次求解记录](engineering-validation/evolution-xi/energy-release.json)
+
+### 剩余验收
+
+- 台架及实车采集、独立无 Python 的 Windows 设备和真实云端协议仍需外部条件。完整车体净空、制造尺寸及悬挂受载形变缺少测量依据。
+- 安全回归覆盖 32 MiB 结果解压上限、原文引用内容、跨项目隔离、异常云协议、工作进程终止后预算恢复、ZIP 隐私文件拒绝和便携密钥配置隔离。便携服务绑定回环地址。源码环境的 `pip check` 通过，ZIP 包含 50 个名称含 license 或 copying 的文件。第三方依赖供应链、许可证逐条合规及面向公网的访问控制尚需专项评审。
+- 下一轮优先复测硬件双视窗连续回放与显存，采集同一接触位置的多载荷参考，最后用独立 Windows 机器验证未签名 EXE 的启动、退出及历史项目恢复。
 
 ## 复跑
 
@@ -67,6 +94,7 @@ python -m scripts.build_phase8_contract
 node scripts/check_phase8_contract.mjs
 node scripts/check_wheelrail_assembly.mjs
 python -m scripts.check_evolution_xi_research research-output.json
+python -m scripts.check_vertical_energy energy-output.json
 python -m scripts.run_browser_checks --suite model --output tmp/xi-check
 python -m scripts.benchmark_viewer tmp/xi-check/render.json --cycles 30
 ```
