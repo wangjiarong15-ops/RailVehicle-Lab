@@ -1,8 +1,27 @@
-# 轨道车辆运行与动力学智能分析平台
+# RailVehicle-Lab
 
-**当前交付渠道为 V1.0 RC3。** 从 [Windows 快速入门](docs/windows-rc3.md) 开始，也可按 [五分钟虚构案例](docs/five-minute-demo.md) 在源码版中体验。正式 V1.0 仍待独立无 Python Windows 设备验收、授权复核和台架或实车资料。[功能矩阵与架构](docs/evolution-xii-finalization.md) · [变更记录](CHANGELOG.md) · [第三方声明](docs/THIRD_PARTY_NOTICES.md)
+RailVehicle-Lab 是面向轨道车辆数据分析与动力学研究的工程工作台。可以导入车辆运行数据，按原始采样记录回查异常，在三维转向架中回放，并用可复算的动力学模型比较工况。
 
-[最终冻结报告](docs/project-final-release.md) · [Qoder Sites 竞赛提交包](docs/competition-submission/README.md)
+## 运行 V1.0 RC3
+
+| 使用方式 | 启动步骤 |
+| --- | --- |
+| Windows x64 便携版 | 从 [GitHub Releases](https://github.com/wangjiarong15-ops/RailVehicle-Lab/releases) 获取 RC3 ZIP 和 SHA-256 校验文件。核对哈希后完整解压，双击 `RailVehicle-Lab.exe`。用户数据保存在 `%LOCALAPPDATA%\RailVehicle-Lab`。 |
+| Python 源码完整版 | Python 3.10 或以上。在 Windows 运行 `setup_windows.bat`，然后运行 `start_windows.bat`。也可按[本地启动](#本地启动)在虚拟环境中安装依赖并启动 `app.py`。默认仅监听 `127.0.0.1:8501`。 |
+| Qoder Sites 在线竞赛版 | [打开在线作品](https://railvehicle-bogie-d1j7uxpvtu6.qoder.zone/)。这是独立的浏览器演示，使用虚构数据，提供曲线、三维和采样行号回查。进入三维检查前先等待模型加载完成。 |
+
+[Windows 快速入门](docs/windows-rc3.md) · [五分钟虚构案例](docs/five-minute-demo.md) · [最终验收](docs/project-final-release.md) · [变更记录](CHANGELOG.md)
+
+### 完整版可执行的主要工作
+
+- 管理车辆、导入 CSV、核查采样质量与传感器标定，从异常区段追溯至原始采样行。
+- 查看运行统计、振动频谱及批次对比，联动三维转向架和整车回放。
+- 运行 19 或 31 自由度动力学试验，做参数扫描、模型校准、辨识和约束优化，并复算归档工况。
+- 使用 Copilot 的本地工程工具、审批与证据归档，导出 PDF。核心流程无需 AI 密钥，在线模型由用户单独配置和授权。
+
+当前便携包为未签名的 RC3，已通过开发机隔离验收，独立无 Python Windows 设备验收仍待完成。工程模型采用研究与教学假设，台架及实车验证仍待开展。第三方组件与项目内容的授权范围见相应声明。[功能矩阵与架构](docs/evolution-xii-finalization.md) · [第三方声明](docs/THIRD_PARTY_NOTICES.md) · [Qoder Sites 竞赛材料](docs/competition-submission/README.md)
+
+## 工程功能与阶段记录
 
 在「数据导入」选择历史批次，可以登记传感器、安装点与测量轴。在同一车辆的「运行分析」下载通道证据，或进入「三维转向架」按原 CSV 样本回放。操作示例、坐标约定和适用范围见[传感器标定与数据溯源](docs/sensor-calibration.md)。
 
@@ -59,7 +78,7 @@ CSV 导入预览按车辆分别检查重复 UTC 时刻、原 CSV 行序中的时
 
 日常双击 `start_windows.bat` 启动完整版，或双击 `start_demo_windows.bat` 启动仅使用虚构数据的演示版。服务默认仅监听本机，访问 http://127.0.0.1:8501；在启动窗口按 Ctrl+C 停止，如 Windows 询问是否终止批处理任务，输入 Y。端口占用时先关闭占用程序，或在命令行执行 `start_windows.bat --port 8502`。命令行可使用 `setup_windows.bat --check`、`start_windows.bat --check` 或 `start_demo_windows.bat --check` 仅检查环境。无需手动激活虚拟环境；启动不会自动安装依赖。脚本启动的是浏览器界面，并非免安装 EXE。
 
-### Windows V0.5 x64 目录式便携公测
+### 历史交付记录 · Windows V0.5 x64 目录式便携公测
 
 便携版仍需在没有预装 Python 的干净 Windows 系统上完成独立验收，暂不作为正式发布包。构建需要 Git、已安装完整项目依赖的项目虚拟环境，以及单独安装的 PyInstaller：
 
