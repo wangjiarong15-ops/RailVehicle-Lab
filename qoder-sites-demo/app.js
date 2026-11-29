@@ -197,12 +197,12 @@ function setMode(next) {
   mode = next;
   document.querySelectorAll("#modes [data-mode]").forEach((b) =>
     b.setAttribute("aria-selected", String(b.dataset.mode === next)));
-  sensors.setVisible(next === "sensors");
+  sensors?.setVisible(next === "sensors");
   motionControls.hidden = next !== "motion";
   hint.textContent = next === "parts" ? "左键拖拽旋转 · 滚轮缩放 · 右键平移 · 点击零件查看详情"
     : next === "sensors" ? "点击测点标签查看说明 · 箭头为测量正方向（示意）"
     : "选择场景后播放，观察构架与轮对的简化运动";
-  if (next !== "parts") inspector.select(null);
+  if (next !== "parts") inspector?.select(null);
   if (next !== "motion") { playing = false; updatePlay(); }
   applyScenarioAlerts();
   showPanel(defaultPanel());

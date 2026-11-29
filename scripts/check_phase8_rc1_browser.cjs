@@ -31,6 +31,27 @@ async function run() {
   const browser = await chromium.launch({executablePath: process.env.RAIL_BROWSER_PATH, headless: true,
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]});
   try {
+    const coldPage = await browser.newPage({viewport: {width: 1366, height: 768}});
+    const coldErrors = [];
+    coldPage.on("pageerror", error => coldErrors.push(error.message));
+    let releaseModel;
+    const modelGate = new Promise(resolve => { releaseModel = resolve; });
+    await coldPage.route("**/bogie.glb", async route => { await modelGate; await route.continue(); });
+    try {
+      await coldPage.goto(base, {waitUntil: "domcontentloaded"});
+      await coldPage.locator('[data-ws="inspect"]').click();
+      await coldPage.locator('#modes [data-mode="sensors"]').click();
+      await coldPage.locator('[data-ws="motion"]').click();
+      assert.equal(await coldPage.locator("#loading").isVisible(), true);
+      releaseModel();
+      await coldPage.locator("#loading").waitFor({state: "hidden"});
+      assert.equal(await coldPage.locator("#error").isVisible(), false);
+      assert.deepEqual(coldErrors, []);
+      console.log("Slow GLB: inspect, sensors and motion entered before initialization without errors.");
+    } finally {
+      releaseModel();
+      await coldPage.close();
+    }
     for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
       const page = await browser.newPage({viewport: {width, height}});
       const errors = [];
