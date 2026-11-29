@@ -15,6 +15,7 @@ from typing import Any
 from rail_vehicle.data_quality import review_sampling_timestamps, summarize_timestamps
 from rail_vehicle.db import DB_PATH, get_connection
 from rail_vehicle.engineering_intake import assess_intake
+from rail_vehicle.timestamp_utils import parse_iso_timestamp
 
 
 REQUIRED_COLUMNS = (
@@ -138,11 +139,7 @@ def _normalize_csv_row(
         try:
             if "T" not in timestamp_text and " " not in timestamp_text:
                 raise ValueError("时间戳必须同时包含日期和时间")
-            parsed = datetime.fromisoformat(
-                timestamp_text[:-1] + "+00:00"
-                if timestamp_text.endswith(("Z", "z"))
-                else timestamp_text
-            )
+            parsed = parse_iso_timestamp(timestamp_text)
             if parsed.tzinfo is not None:
                 # Reject syntactically valid edge timestamps that cannot be
                 # represented as UTC within datetime's supported year range.
