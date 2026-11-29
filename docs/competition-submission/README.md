@@ -1,6 +1,6 @@
 # Qoder 高校创造力大赛提交包
 
-参赛对象为 Qoder Sites 的静态网页，源码目录为 `qoder-sites-demo/`。公网部署为 RC1 基线 `95ccd2a0` 加 P1 冷启动守卫，发布代码基线 `8989d8d0`。完整 Python 版与 Windows RC3 用于独立工程交付。
+参赛对象为 Qoder Sites 的静态网页，源码目录为 `qoder-sites-demo/`。公网部署为 RC1 基线 `95ccd2a0` 加 P1 冷启动守卫与工程成果展示版（首屏交互工作台、一键 60 秒工程演示、31 自由度离线求解成果页），发布代码基线 `9410f6fe`。完整 Python 版与 Windows RC3 用于独立工程交付。
 
 - [可直接编辑的作品帖](entry-post.md)
 - [三分钟解说词与录屏安排](three-minute-script.md)

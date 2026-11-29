@@ -6,7 +6,7 @@
 |---|---|---|
 | Python 完整版 | `1.0.0rc3`，发布代码基线 `ec7e9d8e32df6a3fe5845d41513dd2e4d143eb5d` | 车辆、导入、运行与频谱分析、证据、三维、31 自由度动力学和工程研究 |
 | Windows x64 候选包 | Windows RC1 冻结源码 `5a536bfb`，RC3 冻结源码 `ec7e9d8e` | RC1 保留历史用途，RC3 是本次验收与交付包 |
-| Qoder Sites 竞赛作品 | RC1 基线 `95ccd2a02693550e8a9ad75b4ebe0f730410d675` 加 P1 冷启动守卫，发布代码基线 `8989d8d0` | 浏览器端规则分析、CSV、证据回查及教学三维。独立于 Python、私有服务器和个人 API Key |
+| Qoder Sites 竞赛作品 | RC1 基线 `95ccd2a02693550e8a9ad75b4ebe0f730410d675` 加 P1 冷启动守卫与工程成果展示版，发布代码基线 `9410f6fe` | 浏览器端规则分析、CSV、证据回查、教学三维、31 自由度离线成果展示与一键 60 秒演示。独立于 Python、私有服务器和个人 API Key |
 
 开发开始于本地与 GitHub 同步的 `8e4b5edab7af47666bfdd8d87f96f1e6e242c2cf`。该点相对 `main` `2baa10a62fba7ec9c3c8d6baddde1d6dd2bea921` 为 `0 / 170`（`main` 独有 / 收尾分支独有）。本次更新继续在 `codex/evolution-xii-finalization`。进入主分支时应通过比较页审查完整增量、候选包证据和竞赛目录差异，并由维护者批准。参赛部署继续由其独立版本管理。
 
