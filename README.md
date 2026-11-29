@@ -2,6 +2,8 @@
 
 **当前交付渠道为 V1.0 RC3。** 从 [Windows 快速入门](docs/windows-rc3.md) 开始，也可按 [五分钟虚构案例](docs/five-minute-demo.md) 在源码版中体验。正式 V1.0 仍待独立无 Python Windows 设备验收、授权复核和台架或实车资料。[功能矩阵与架构](docs/evolution-xii-finalization.md) · [变更记录](CHANGELOG.md) · [第三方声明](docs/THIRD_PARTY_NOTICES.md)
 
+[最终冻结报告](docs/project-final-release.md) · [Qoder Sites 竞赛提交包](docs/competition-submission/README.md)
+
 在「数据导入」选择历史批次，可以登记传感器、安装点与测量轴。在同一车辆的「运行分析」下载通道证据，或进入「三维转向架」按原 CSV 样本回放。操作示例、坐标约定和适用范围见[传感器标定与数据溯源](docs/sensor-calibration.md)。
 
 V0.5 工程验证准备包含单车 CSV 接入声明、数据质量筛查、标定复核和现场验收清单。[工程验证工具包](docs/engineering-validation/README.md)

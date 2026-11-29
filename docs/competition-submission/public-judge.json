@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "anonymous": true,
+  "replay": true,
+  "csvRow": true,
+  "inspect": true,
+  "errors": []
+}
