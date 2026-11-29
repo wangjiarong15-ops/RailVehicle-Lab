@@ -16,7 +16,7 @@
   </script>
 </head>
 <body>
-  <div id="app" data-workspace="home">
+  <div id="app" data-workspace="analysis">
     <nav id="rail" aria-label="一级导航">
       <div class="brand">
         <span class="mark" aria-hidden="true">
@@ -54,6 +54,12 @@
             <path d="M3 12h3l2.5-6 4 12L15 12h6"/><circle cx="12" cy="12" r="9" opacity=".35"/>
           </svg>
           <span>教学仿真</span><em>工况示意 · 动画控制</em>
+        </button>
+        <button type="button" role="tab" data-ws="lab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M9 3v6l-5 8.5A2 2 0 005.7 21h12.6a2 2 0 001.7-3.5L15 9V3"/><path d="M8 3h8"/><path d="M7 14h10"/>
+          </svg>
+          <span>工程成果</span><em>31 自由度轮轨 · 完整版证据</em>
         </button>
         <button type="button" role="tab" data-ws="about" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -100,6 +106,7 @@
           <button type="button" id="analysis-reset">重置</button>
           <span id="data-badge"></span>
         </div>
+        <button type="button" id="top-quick" class="quick-launch">▶ 一键工程演示 · 60 秒</button>
         <button type="button" id="panel-toggle" aria-controls="panel" aria-expanded="false">信息面板</button>
       </header>
 
@@ -117,17 +124,34 @@
         </div>
       </div>
 
+      <div id="quick-demo" hidden role="region" aria-label="一键工程演示">
+        <div class="qd-head">
+          <span class="guide-index mono" id="qd-index">1 / 7</span>
+          <strong id="qd-title">一键工程演示</strong>
+          <span class="qd-timer mono" id="qd-timer">60s</span>
+        </div>
+        <div class="qd-track" aria-hidden="true"><i id="qd-progress"></i></div>
+        <p id="qd-text"></p>
+        <div class="qd-actions">
+          <button type="button" id="qd-pause">暂停</button>
+          <button type="button" id="qd-next" class="primary">跳过此步</button>
+          <button type="button" id="qd-restart">重新播放</button>
+          <button type="button" id="qd-exit">退出，自由操作</button>
+        </div>
+      </div>
+
       <main id="workspace">
         <section id="center">
-          <section id="home" class="content-page" aria-label="工作台首页">
+          <section id="home" class="content-page" hidden aria-label="工作台首页">
             <div class="home-hero">
               <div class="hero-copy">
                 <span class="eyebrow">轨道车辆智能分析 · 浏览器在线参赛版</span>
                 <h1>把转向架的<span class="hl-a">三维结构</span>与<span class="hl-b">运行数据证据</span>放在同一块屏幕上。</h1>
                 <p class="lead">RailVehicle-Lab 面向轨道车辆转向架的工程教学与运行数据分析。在线版在浏览器本地解析运行 CSV，把超阈值异常定位到原始数据行号，并用三维教学回放解释相关结构——全程无需 Python、账号或 API 密钥。</p>
                 <div class="hero-cta">
-                  <button type="button" id="home-demo" class="cta-primary">体验示例数据</button>
-                  <button type="button" id="home-guide" class="cta-guide">开始三分钟演示</button>
+                  <button type="button" id="home-quick" class="cta-primary">一键工程演示 · 60 秒</button>
+                  <button type="button" id="home-demo" class="cta-guide">直接进入分析工作台</button>
+                  <button type="button" id="home-guide" class="cta-ghost">三分钟深度导览</button>
                   <button type="button" id="home-import" class="cta-ghost">导入我的 CSV</button>
                 </div>
                 <div class="hero-chips">
@@ -185,6 +209,8 @@
                     <tr><td>三维零件检视 / 传感器示意 / 教学动画</td><td class="yes">支持</td><td class="yes">支持</td></tr>
                     <tr><td>CSV 本地解析 · 统计与阈值异常事件</td><td class="yes">支持</td><td class="yes">支持</td></tr>
                     <tr><td>原始行号证据 · 统一时间轴三维同步回放</td><td class="yes">支持</td><td class="yes">支持</td></tr>
+                    <tr><td>31 自由度轮轨动力学求解</td><td class="partial">展示离线预计算真实结果</td><td class="yes">支持（在线求解）</td></tr>
+                    <tr><td>AI Copilot 工程工具链</td><td class="partial">展示真实离线规划输出</td><td class="yes">支持（含大模型，需密钥）</td></tr>
                     <tr><td>传感器登记台账 · 增益/偏置/坐标转换（B 类）</td><td class="no">未应用</td><td class="yes">支持</td></tr>
                     <tr><td>数据库持久化 · 校准检查 · 工程 intake</td><td class="no">无</td><td class="yes">支持</td></tr>
                     <tr><td>批量 / 车队对比 · 工程报告导出 · ML/AI 辅助</td><td class="no">无</td><td class="yes">支持</td></tr>
@@ -256,10 +282,52 @@
                 <h2>资源与复现</h2>
                 <ul class="plain-list">
                   <li>公网参赛版：<span class="mono">https://railvehicle-bogie-d1j7uxpvtu6.qoder.zone/</span></li>
-                  <li>源码仓库：<span class="mono">github.com/wangjiarong15-ops/RailVehicle-Lab</span>（分支 codex/project-evolution）</li>
+                  <li>源码仓库：<span class="mono">github.com/wangjiarong15-ops/RailVehicle-Lab</span>（默认分支 main，含全部演进历史）</li>
                   <li>本地完整版：<code>streamlit run app.py</code>（需 Python 环境，见仓库 README）。</li>
                   <li>规则基线：<code>qoder-sites-demo/tests/expected.json</code> 由原 Python 规则生成，浏览器测试逐一对齐。</li>
                 </ul>
+              </section>
+            </div>
+          </section>
+
+          <section id="lab" class="content-page" hidden aria-label="工程成果">
+            <header class="about-head">
+              <span class="eyebrow">完整工程版 · 真实计算与验收证据</span>
+              <h1>31 自由度轮轨动力学 · 由本地 Python 引擎实际求解</h1>
+              <p class="lead">本页数字不是预设动画：由完整工程版 <code>rail_vehicle.nonlinear_vehicle</code>（3 车体 × 5 自由度 + 4 轮对 × 4 自由度 = 31）在导出时刻真实积分得到，附求解器证据 ID、配置哈希与独立复算偏差。在线版浏览器内没有 Python 求解器，此页明确标记为「离线预计算结果」，与在线实时计算严格区分。</p>
+            </header>
+            <div id="lab-meta" class="lab-chips"></div>
+            <div class="lab-grid">
+              <section class="home-card wide">
+                <h2>线路工况时程对比 <span class="lab-tag pre">离线预计算</span></h2>
+                <div class="lab-case-tabs" id="lab-case-tabs" role="tablist" aria-label="求解工况"></div>
+                <div class="lab-plot-wrap"><canvas id="lab-curve" aria-label="31 自由度求解时程曲线"></canvas></div>
+                <div class="lab-series-legend" id="lab-legend"></div>
+                <div id="lab-metrics" class="lab-metrics"></div>
+              </section>
+              <section class="home-card">
+                <h2>二系悬挂衰减敏感性 <span class="lab-tag pre">离线预计算</span></h2>
+                <div id="lab-degraded"></div>
+              </section>
+              <section class="home-card">
+                <h2>数值可信度交叉复算 <span class="lab-tag pre">离线预计算</span></h2>
+                <div id="lab-solver-check"></div>
+              </section>
+              <section class="home-card">
+                <h2>AI Copilot 工程工具链 <span class="lab-tag local">完整版真实输出</span></h2>
+                <div id="lab-copilot"></div>
+              </section>
+              <section class="home-card wide">
+                <h2>完整工程版真实运行截图 <span class="lab-tag rec">本地实际运行采集</span></h2>
+                <div class="lab-gallery" id="lab-gallery"></div>
+              </section>
+              <section class="home-card wide">
+                <h2>工程验证与质量记录</h2>
+                <div id="lab-quality"></div>
+              </section>
+              <section class="home-card wide">
+                <h2>复现路径与下载</h2>
+                <div id="lab-links"></div>
               </section>
             </div>
           </section>

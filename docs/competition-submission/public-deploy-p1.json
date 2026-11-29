@@ -1,0 +1,87 @@
+{
+  "记录时间": "2026-11-29 14:04 +0800",
+  "结论": "含 P1 冷启动守卫的在线参赛版已发布到原 Qoder Sites 站点，公网地址与站点 ID 未变；RC1 公网文件已完整备份，可逐字节回滚。",
+  "deployment": {
+    "actionId": "ab42717f-926f-4a07-85d8-f8272656b69d",
+    "verificationOperationId": "01a225df-4739-7791-9444-7cdc97de96c0",
+    "publishOperationId": "01a225e0-3517-792b-be12-906080648910",
+    "publish_state": "succeeded",
+    "committed": true
+  },
+  "site": {
+    "url": "https://railvehicle-bogie-d1j7uxpvtu6.qoder.zone",
+    "site_id": "01a200f8-1c38-7d74-917b-eebce2a9099f",
+    "project_id": "01a200f8-1c34-7bea-a442-47493a29430e",
+    "access_mode": "public",
+    "lifecycle": "active",
+    "url_changed": false,
+    "artifact_sha256": "cf4ccafe42049fee0601efcd620e1b96e0ed8e4b5a34afc7205ed3b24972d2ea",
+    "index_sha256": "d80a4e3cfe5f79f1bafe9708a7ca17eca01343a3ab2de4a477d8839f8d5a6f27"
+  },
+  "published_source": {
+    "repo_head": "8989d8d083ea1d51cc6f862341894aa62d61000f",
+    "directory": "qoder-sites-demo（27 个文件）",
+    "line_endings": "与 git blob 一致的 LF；发布树 27/27 逐字节等于 git blob",
+    "app_js_sha256": "6c38f5004947a76d70167df0da32773cd1a13007d26727777dbabb1209569e33",
+    "diff_vs_public_rc1": "qoder-sites-demo/app.js 3 行（sensors/inspector 空值守卫 + 文件末尾换行），无新增功能、无算法与界面改动",
+    "python_streamlit_core_touched": false
+  },
+  "previous_public_version_backed_up": {
+    "app_js_sha256": "b301cf10e80fbc97073a891f971c27b381dd9c6804539c51888c7b1590e0397c",
+    "backup": "01-公网RC1备份/live-public-assets/（18 项公网资源）",
+    "git_rc1_baseline": "RC1 git 95ccd2a02693550e8a9ad75b4ebe0f730410d675"
+  },
+  "live_asset_check": {
+    "total": 27,
+    "byte-identical": 24,
+    "identical-except-hosting-watermark": 3,
+    "html_note": "index.html、tests/index.html、tests/layout.html 仅差托管方注入的 data-qoder-watermark 脚本，剥离后与本地逐字节一致",
+    "manifest": "03-公网验证/live-assets-manifest.json（同内容副本见本目录）"
+  },
+  "public_browser_verification": {
+    "harness": "tmp/cdp_phase4.py（真实输入事件、真实像素、Python expected.json 基线）",
+    "acceptance_steps": "55/58 通过，页面 JS 异常 0",
+    "failures": [
+      {
+        "step": "no app console errors",
+        "cause": "tests/index.html 未声明图标，浏览器请求 /favicon.ico 得到 404；不影响任何功能页",
+        "action": "仅记录，交付冻结期不改动"
+      },
+      {
+        "step": "no failed network requests",
+        "cause": "同上，同一请求",
+        "action": "仅记录"
+      },
+      {
+        "step": "guide reset reloads demo",
+        "cause": "验收脚本在公网时延下仅等待 0.3–0.6 s；专项复测加长等待后 step=2 / pos=0 / kind=demo-1 全部正确，判定为脚本时序问题而非应用缺陷",
+        "action": "仅记录"
+      }
+    ],
+    "unit_suite": "56/56 通过（公网 LF 资源；工作区 CRLF 副本会因 expected.json 记录的 LF 哈希而失败 2 项）",
+    "p1_cold_start_special": {
+      "method": "限速 110 KB/s 后加载，在 rig/sensors/inspector 仍为 null 时依次切换 inspect/motion/analysis/home/about/inspect",
+      "result": "6 次切换全部生效，页面异常 0；此前公网可复现的 TypeError: Cannot read properties of null (reading 'setVisible') 不再出现",
+      "evidence": "03-公网验证/p1-coldstart/report-p1.json",
+      "readpixels_note": "脚本内一次 readPixels 采样返回 0 亮点，属采样时机导致的假阴性；同帧截图统计为 122,129 个亮点与 13,877 种颜色，WebGL 实际出图"
+    },
+    "desktop_mobile": "1366×768、1920×1080、390×844 三视口无溢出，移动端抽屉/导览/视口内工具面板通过"
+  },
+  "engineering_line_integrity": {
+    "head_equals_origin_main": true,
+    "commits": 241,
+    "shallow": false,
+    "tracked_changes": "无",
+    "rc3_release_baseline_ancestor": "ec7e9d8e32df6a3fe5845d41513dd2e4d143eb5d 是当前 main 的祖先",
+    "windows_rc3_package": {
+      "bytes": 172505965,
+      "sha256": "27a14e3de2952046d51df4ae1c0b907ed8f9804bc4fc1ccd1dacad9a2c9811de",
+      "matches_sidecar_sha256": true
+    },
+    "tags": [
+      "v1.0.0-rc3",
+      "rc1"
+    ],
+    "force_push_or_history_rewrite": "无"
+  }
+}

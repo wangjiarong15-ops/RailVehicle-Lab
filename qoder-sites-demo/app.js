@@ -6,6 +6,8 @@ import {createInspector, createSensors} from "./interactions.js";
 import {createAnalysisWorkspace} from "./workspace.js";
 import {createDemoGuide} from "./demo-guide.js";
 import {createViewerDock} from "./viewer-dock.js";
+import {createLab} from "./lab.js";
+import {createQuickDemo} from "./quick-demo.js";
 
 const canvas = document.querySelector("#scene");
 const stage = document.querySelector("#stage");
@@ -24,6 +26,7 @@ const contentTitle = document.querySelector("#content-title");
 const contentSub = document.querySelector("#content-sub");
 const homeSection = document.querySelector("#home");
 const aboutSection = document.querySelector("#about");
+const labSection = document.querySelector("#lab");
 const panel = document.querySelector("#panel");
 const panelToggle = document.querySelector("#panel-toggle");
 const toolbar = document.querySelector("#toolbar");
@@ -104,8 +107,8 @@ function focusOn(box) {
   controls.target.copy(center);
 }
 
-let rig = null, inspector = null, sensors = null, data = null, analysis = null, guide = null, dock = null;
-let mode = "parts", playing = false, scenario = "normal", workspaceName = "home";
+let rig = null, inspector = null, sensors = null, data = null, analysis = null, guide = null, dock = null, lab = null, quick = null;
+let mode = "parts", playing = false, scenario = "normal", workspaceName = "analysis";
 
 function setAutoRotate(on) {
   controls.autoRotate = on;
@@ -227,14 +230,14 @@ function setWorkspace(name) {
   document.querySelectorAll("#rail [data-ws]").forEach((b) =>
     b.setAttribute("aria-selected", String(b.dataset.ws === name)));
   const isAnalysis = name === "analysis";
-  const isContent = name === "home" || name === "about";
+  const isContent = name === "home" || name === "about" || name === "lab";
   const is3D = !isContent;
   barContent.hidden = !(isContent || name === "motion");
   if (isContent) {
-    contentTitle.textContent = name === "home" ? "工作台" : "项目说明";
+    contentTitle.textContent = name === "home" ? "工作台" : name === "about" ? "项目说明" : "工程成果";
     contentSub.textContent = name === "home"
       ? "无需 Python · 无需账号 · 无需 API 密钥"
-      : "架构 · 双版本区别 · 证据口径";
+      : name === "about" ? "架构 · 双版本区别 · 证据口径" : "完整 Python 版真实求解 · 明确标记数据来源";
   } else if (name === "motion") {
     contentTitle.textContent = "教学仿真";
     contentSub.textContent = "工况示意 · 动画控制 · 非实车测量与诊断";
@@ -243,6 +246,7 @@ function setWorkspace(name) {
   barAnalysis.hidden = !isAnalysis;
   homeSection.hidden = name !== "home";
   aboutSection.hidden = name !== "about";
+  labSection.hidden = name !== "lab";
   stage.hidden = !is3D;
   toolbar.hidden = isContent;
   panel.hidden = isContent;
@@ -376,9 +380,11 @@ function start() {
       showPanel(defaultPanel());
       loading.hidden = true;
       setWorkspace(workspaceName);
+      analysis.loadDemo(0).catch(() => {});
     }).catch((cause) => {
       console.error(cause);
       loading.hidden = true;
+      setWorkspace("analysis");
       errorBox.hidden = false;
       errorText.textContent = `三维视图不可用：${cause?.message ?? "加载失败"}`;
     });
@@ -388,6 +394,10 @@ start();
 
 /* ---- guided demo + home quick starts ---- */
 guide = createDemoGuide({go: setWorkspace, getAnalysis: () => analysis, openDrawer});
+lab = createLab();
+quick = createQuickDemo({go: setWorkspace, getAnalysis: () => analysis, getLab: () => lab});
+document.querySelector("#home-quick").addEventListener("click", () => quick.start());
+document.querySelector("#top-quick").addEventListener("click", () => quick.start());
 async function enterWithDemo() {
   if (analysis) await analysis.loadDemo(0);
   setWorkspace("analysis");
@@ -509,6 +519,8 @@ window.__railLab = {
   get sensors() { return sensors; },
   get guide() { return guide; },
   get dock() { return dock; },
+  get lab() { return lab; },
+  get quick() { return quick; },
   get workspace() { return workspaceName; },
   get mode() { return mode; },
   setWorkspace, setMode, renderer, scene, camera, controls, grid,
