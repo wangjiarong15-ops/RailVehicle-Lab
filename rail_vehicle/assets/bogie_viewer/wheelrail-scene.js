@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {OrbitControls} from "./vendor/OrbitControls.js";
 import {addBogieMounts, addCarbodyDetails, carbodyShell, installCarbody, vehicleAssembly} from "./vehicle-details.js";
+import {displayedPoses, helixVertex, sampleAt, trueScale} from "./wheelrail-motion.js";
 
 const Y=new THREE.Vector3(0,1,0);
 const UP=new THREE.Vector3(0,0,1);
@@ -56,13 +57,29 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   const tread=own(new THREE.CylinderGeometry(dims.radius,dims.radius,.135,36));
   const flange=own(new THREE.CylinderGeometry(dims.radius+.027,dims.radius+.027,.028,36));
   const ring=own(new THREE.CylinderGeometry(dims.radius*.58,dims.radius*.58,.035,24));
-  class CoilPath extends THREE.Curve {
-    getPoint(t,target=new THREE.Vector3()) {
-      const angle=t*14*Math.PI;
-      return target.set(.86*Math.cos(angle),t-.50,.86*Math.sin(angle));
+  const rings=48, sides=6;
+  function springWire() {
+    const geometry=own(new THREE.BufferGeometry());
+    const indexes=[];
+    for(let i=0;i<rings;i++) for(let j=0;j<sides;j++){
+      const a=i*sides+j,b=i*sides+(j+1)%sides;
+      indexes.push(a,a+sides,b,b,a+sides,b+sides);
     }
+    for(const name of ["position","normal"])
+      geometry.setAttribute(name,new THREE.BufferAttribute(new Float32Array((rings+1)*sides*3),3)
+        .setUsage(THREE.DynamicDrawUsage));
+    geometry.setIndex(indexes);
+    return geometry;
   }
-  const coil=own(new THREE.TubeGeometry(new CoilPath(),70,.10,5));
+  function deformSpring(geometry,length) {
+    const {position,normal}=geometry.attributes;
+    for(let i=0;i<=rings;i++) for(let j=0;j<sides;j++){
+      const v=helixVertex(i/rings,2*Math.PI*j/sides,length,.070,.0081,7);
+      position.setXYZ(i*sides+j,...v.point);
+      normal.setXYZ(i*sides+j,...v.normal);
+    }
+    position.needsUpdate=normal.needsUpdate=true;
+  }
   const bellows=own(new THREE.LatheGeometry([
     [.72,-.5],[1.,-.43],[1.05,-.25],[.88,-.10],[1.05,.08],[1.,.31],[.80,.5]
   ].map(([radius,height])=>new THREE.Vector2(radius,height)),20));
@@ -159,7 +176,7 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       [1,3,dims.half_wheelbase,false],[1,4,-dims.half_wheelbase,false],[2,5,dims.half_wheelbase,false],[2,6,-dims.half_wheelbase,false]]){
     for(const sign of [1,-1]){
       links.push({high,low,station,sign,secondary,
-        spring:put(scene,secondary?bellows:coil,secondary?"bellows":"coil"),damper:put(scene,tube,"frame"),
+        spring:put(scene,secondary?bellows:springWire(),secondary?"bellows":"coil"),damper:put(scene,tube,"frame"),
         rod:put(scene,tube,"steel")});
     }
   }
@@ -168,17 +185,39 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     return sides.map(sign=>({spec,bogie,station:(1-2*i)*dims.bogie_half_spacing,sign,
       link:put(scene,tube,"steel")}));
   }));
+  const contactRing=own(new THREE.RingGeometry(.03,.047,16));
   const marks=Array.from({length:8},()=>{
     const normal=new THREE.ArrowHelper(UP,from,1,0x6be2a6,.15,.07);
     const tangent=new THREE.ArrowHelper(UP,from,1,0xffba70,.10,.055);
+    const spot=put(scene,contactRing,"focus");
     scene.add(normal,tangent);
-    return {normal,tangent};
+    return {normal,tangent,spot};
   });
+  const outlineMat=own(new THREE.LineBasicMaterial({color:0x96bcd2,transparent:true,opacity:.6}));
+  const references=new THREE.Group();
+  const outline=own(new THREE.EdgesGeometry(cube));
+  const guides=[[2*span,2.9,2.18],[3.55,2.4,.67],[3.55,2.4,.67]].map(size=>{
+    const guide=new THREE.LineSegments(outline,outlineMat);
+    guide.scale.fromArray(size);
+    references.add(guide);
+    return guide;
+  });
+  const axes=own(new THREE.AxesHelper(.65));
+  references.add(axes);
+  const path=own(new THREE.BufferGeometry());
+  const trajectory=new THREE.Line(path,outlineMat);
+  references.add(trajectory);
+  scene.add(references);
+  let pathData=null;
+  const responseTag=put(roots[0],cube,"focus",[0,0,1.27],[.8,.28,.035]);
+  responseTag.material=own(materials.focus.clone());
+  const cold=new THREE.Color(0x55b8e7), hot=new THREE.Color(0xf18e54);
   function link(obj,lengthScale) {
     const length=direction.subVectors(to,from).length();
     obj.position.copy(from).lerp(to,.5);
     obj.quaternion.setFromUnitVectors(Y,direction.multiplyScalar(1/Math.max(.001,length)));
     obj.scale.set(lengthScale,length,lengthScale);
+    return length;
   }
   const presets={
     vehicle:{root:0,height:4.5,vertical:0}, front_frame:{root:1,height:1.85,vertical:.12},
@@ -217,8 +256,27 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   const pistonEnd=new THREE.Vector3(),pistonBegin=new THREE.Vector3();
   let pendingFocus=false;
   let shellHidden=false;
-  function project(data,index,angle,forces,source=null){
-    const p=data.pose[index];
+  function project(data,index,angle,forces,source=null,{gains=trueScale,engineering=false}={}){
+    const p=displayedPoses(data,index,gains);
+    const rest=engineering&&data.reference_pose?sampleAt(data.reference_pose,index):null;
+    references.visible=Boolean(rest);
+    if(rest){
+      guides.forEach((guide,i)=>{
+        const [x,y,z,roll,pitch,yaw]=rest[i];
+        guide.position.set(x,y,z);
+        guide.rotation.set(roll,-pitch,yaw,"ZYX");
+      });
+      axes.position.copy(guides[1].position);
+      axes.rotation.copy(guides[1].rotation);
+      if(pathData!==data){
+        pathData=data;
+        path.setFromPoints(data.pose.map(row=>new THREE.Vector3(...row[3].slice(0,3))));
+        path.computeBoundingSphere();
+      }
+    }
+    responseTag.visible=engineering&&!shellHidden&&Boolean(data.body_y_accel_m_s2);
+    if(responseTag.visible) responseTag.material.color.copy(cold).lerp(hot,
+      Math.min(1,Math.abs(sampleAt(data.body_y_accel_m_s2,index))));
     for(const [i,root] of roots.entries()){
       const [x,y,z,roll,pitch,yaw]=p[i];
       root.position.set(x,y,z);
@@ -231,16 +289,38 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       for(const [i,carrier] of carriers.entries())mesh.setMatrixAt(i,instancePose.multiplyMatrices(carrier.matrixWorld,rest));
       mesh.instanceMatrix.needsUpdate=true;
     }
-    for(const {high,low,station,sign,secondary,spring,damper,rod} of links){
+    for(const item of links){
+      const {high,low,station,sign,secondary,spring,damper,rod}=item;
       roots[high].localToWorld(to.set(station,sign*1.16,secondary?-.90:-.10));
       roots[low].localToWorld(from.set(0,sign*(secondary ? 1.16 : 1.20),secondary ? .17 : .14));
-      link(spring,secondary ? .19 : .081);
+      const length=link(spring,secondary ? .19 : .081);
+      if(!secondary){
+        spring.frustumCulled=false;
+        spring.scale.setScalar(1);
+        if(item.span===undefined||Math.abs(item.span-length)>1e-5){
+          deformSpring(spring.geometry,length);
+          item.span=length;
+        }
+      }
       roots[high].localToWorld(to.set(station+.17,sign*1.16,secondary?-.88:-.08));
       roots[low].localToWorld(from.set(.20,sign*(secondary?1.16:1.20),secondary?.17:.14));
       pistonEnd.copy(to);pistonBegin.copy(from);
-      to.lerp(from,.40);
+      const lengthNow=pistonEnd.distanceTo(pistonBegin);
+      if(item.damperSpan===undefined){
+        const neutral=data.reference_pose?.[0]??data.pose[0];
+        function mount(root,point) {
+          const [x,y,z,roll,pitch,yaw]=neutral[root];
+          return point.applyEuler(new THREE.Euler(roll,-pitch,yaw,"ZYX")).add(new THREE.Vector3(x,y,z));
+        }
+        item.damperSpan=mount(high,to.set(station+.17,sign*1.16,secondary?-.88:-.08))
+          .distanceTo(mount(low,from.set(.20,sign*(secondary?1.16:1.20),secondary?.17:.14)));
+      }
+      direction.subVectors(pistonEnd,pistonBegin).divideScalar(Math.max(lengthNow,.001));
+      from.copy(pistonBegin);
+      to.copy(from).addScaledVector(direction,.60*item.damperSpan);
       link(damper,secondary ? .041 : .037);
-      from.lerpVectors(pistonBegin,pistonEnd,.56);
+      direction.subVectors(pistonEnd,pistonBegin).divideScalar(Math.max(lengthNow,.001));
+      from.copy(pistonEnd).addScaledVector(direction,-.44*item.damperSpan);
       to.copy(pistonEnd);
       link(rod,secondary ? .022 : .019);
     }
@@ -252,11 +332,17 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       roots[bogie].localToWorld(from.set(lx,sign*ly,lz));
       link(part,spec.radius);
     }
-    const normals=data.tread_normal_n[index], fx=data.tread_longitudinal_n[index],fy=data.tread_lateral_n[index];
-    const contact=data.contact[index], heading=data.contact_heading[index],bank=data.contact_bank[index];
+    const normals=sampleAt(data.tread_normal_n,index), fx=sampleAt(data.tread_longitudinal_n,index);
+    const fy=sampleAt(data.tread_lateral_n,index),contact=sampleAt(data.contact,index);
+    const heading=sampleAt(data.contact_heading,index),bank=sampleAt(data.contact_bank,index);
     for(let i=0;i<marks.length;i++){
-      const {normal,tangent}=marks[i], wheel=i>>1,side=i&1,h=heading[wheel],theta=bank[wheel];
+      const {normal,tangent,spot}=marks[i], wheel=i>>1,side=i&1,h=heading[wheel],theta=bank[wheel];
       const q=normals[wheel][side];
+      spot.visible=engineering&&q>0;
+      if(spot.visible){
+        spot.position.fromArray(contact[wheel][side]).addScaledVector(UP,.005);
+        spot.rotation.set(theta,0,h,"ZYX");
+      }
       normal.visible=tangent.visible=forces&&q>0;
       if(!normal.visible)continue;
       normal.position.fromArray(contact[wheel][side]);tangent.position.copy(normal.position);
@@ -287,6 +373,7 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       }
     }
     controls.update();
+    return p;
   }
   return {controls,camera,resize,reset,
     setShell(hidden){shellHidden=hidden;roots[0].visible=!hidden;},
@@ -300,7 +387,11 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       }
       pendingFocus=true;resize(aspect,1);invalidate();
     },
-    draw(renderer,data,index,angle,forces,source){project(data,index,angle,forces,source);renderer.render(scene,camera);},
+    draw(renderer,data,index,angle,forces,source,options){
+      const pose=project(data,index,angle,forces,source,options);
+      renderer.render(scene,camera);
+      return pose;
+    },
     dispose(){
       controls.dispose();
       for(const {normal,tangent} of marks){normal.dispose();tangent.dispose();}

@@ -17,6 +17,7 @@ import {sensorMarker} from "./sensor-marker.js";
 import {vehicleOverview} from "./vehicle-overview.js";
 import {updateAssemblyPanel} from "./vehicle-assembly-debug.js";
 import {wheelRailFrameParts, wheelRailScene} from "./wheelrail-scene.js";
+import {sampleAt} from "./wheelrail-motion.js";
 import {inspectionToolbar} from "./toolbar.js";
 
 async function readAssembly(path, signal) {
@@ -216,7 +217,6 @@ export async function mount(sendValue, lifetime) {
   }
   forcesButton.onclick=()=>{
     showForces=!showForces;
-    vectorsNote.hidden=!showForces;
     forcesButton.setAttribute("aria-pressed",String(showForces));
     invalidate();
   };
@@ -225,17 +225,24 @@ export async function mount(sendValue, lifetime) {
     valuesToggle.setAttribute("aria-pressed",String(!valuesPanel.hidden));
     invalidate();
   };
+  document.getElementById("wheelrail-scale").addEventListener("change",event=>{
+    if(event.target.value==="engineering"&&valuesPanel.hidden) valuesToggle.click();
+  },{signal:lifetime});
   function showSolverValues(pose){
     if(valuesPanel.hidden) return;
     const lines=(data,label)=>{
-      const i=pose.index, [y,z,roll,pitch,yaw]=data.body_state_si[i];
-      const [left,right]=data.tread_normal_n[i][0];
-      return [label,`里程 ${data.station[i][0].toFixed(2)} m`,
+      const i=pose.position, [y,z,roll,pitch,yaw]=sampleAt(data.body_state_si,i);
+      const [left,right]=sampleAt(data.tread_normal_n,i)[0];
+      const unloading=data.static_normal_n?.[0].map((stat,j)=>Math.max(0,100*(1-[left,right][j]/stat)));
+      const frame=data.front_frame_state_si&&sampleAt(data.front_frame_state_si,i);
+      return [label,`里程 ${sampleAt(data.station,i)[0].toFixed(2)} m`,
         `横移 / 垂移 ${(y*1000).toFixed(2)} / ${(z*1000).toFixed(2)} mm`,
         `侧滚 / 点头 / 摇头 ${[roll,pitch,yaw].map(x=>(1000*x).toFixed(2)).join(" / ")} mrad`,
         `前轴左 / 右轮重 ${(left/1000).toFixed(2)} / ${(right/1000).toFixed(2)} kN`,
-        `前轴左 / 右横向力 ${data.tread_lateral_n[i][0].map(v=>(v/1000).toFixed(2)).join(" / ")} kN`,
-        `前架左 / 右二系行程 ${data.mount_travel[i].slice(0,2).map(v=>(v*1000).toFixed(2)).join(" / ")} mm`];
+        ...(unloading?[`前轴左 / 右减载 ${unloading.map(v=>v.toFixed(2)).join(" / ")} %`]:[]),
+        ...(frame?[`前架摇头 ${(frame[4]*1000).toFixed(2)} mrad`]:[]),
+        `前轴左 / 右横向力 ${sampleAt(data.tread_lateral_n,i)[0].map(v=>(v/1000).toFixed(2)).join(" / ")} kN`,
+        `前架左 / 右二系行程 ${sampleAt(data.mount_travel,i).slice(0,2).map(v=>(v*1000).toFixed(2)).join(" / ")} mm`];
     };
     const text=[...lines(pose.advanced,"基准计算"),...(pose.alternate?["",...lines(pose.alternate,"候选计算")]:[])].join("\n");
     if(valuesText.textContent!==text) valuesText.textContent=text;
@@ -661,17 +668,20 @@ export async function mount(sendValue, lifetime) {
     if (advanced && pose.advanced){
       const clipping=renderer.clippingPlanes;
       renderer.clippingPlanes=[];
-      let triangles=0,calls=0;
+      let triangles=0,calls=0,displayed;
+      const {position,presentation}=pose;
+      const vectors=showForces||presentation.engineering;
+      vectorsNote.hidden=!vectors;
       try{
         if(advancedOther&&pose.alternate){
           const half=Math.floor(width/2);
           renderer.setScissorTest(true);
           renderer.setViewport(0,0,half,height);renderer.setScissor(0,0,half,height);
-          advanced.draw(renderer,pose.advanced,pose.index,angle,showForces);
+          displayed=advanced.draw(renderer,pose.advanced,position,angle,vectors,null,presentation);
           triangles=renderer.info.render.triangles;calls=renderer.info.render.calls;
           renderer.setViewport(half,0,width-half,height);renderer.setScissor(half,0,width-half,height);
-          advancedOther.draw(renderer,pose.alternate,pose.index,angle,showForces,advanced);
-        }else advanced.draw(renderer,pose.advanced,pose.index,angle,showForces);
+          advancedOther.draw(renderer,pose.alternate,position,angle,vectors,advanced,presentation);
+        }else displayed=advanced.draw(renderer,pose.advanced,position,angle,vectors,null,presentation);
       }finally{
         renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);
         renderer.clippingPlanes=clipping;
@@ -681,10 +691,13 @@ export async function mount(sendValue, lifetime) {
       Object.assign(workbench.dataset,{
         frames:++frames,playing:String(simulationPlaying),triangles:triangles+renderer.info.render.triangles,
         calls:calls+renderer.info.render.calls,
-        wheelrailStation:pose.advanced.station[pose.index][0],
-        wheelrailHeading:pose.advanced.pose[pose.index][0][5],
-        wheelrailNormal:pose.advanced.tread_normal_n[pose.index][0].join(","),
-        wheelrailOther:pose.alternate?.pose[pose.index][0][2]??"",
+        wheelrailStation:sampleAt(pose.advanced.station,position)[0],
+        wheelrailHeading:sampleAt(pose.advanced.pose,position)[0][5],
+        wheelrailNormal:sampleAt(pose.advanced.tread_normal_n,position)[0].join(","),
+        wheelrailOther:pose.alternate?sampleAt(pose.alternate.pose,position)[0][2]:"",
+        wheelrailDisplay:displayed[0].join(","),
+        wheelrailSample:position,
+        wheelrailMode:presentation.engineering?"engineering":presentation.gains.join(","),
       });
       return;
     }

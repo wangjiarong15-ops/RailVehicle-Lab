@@ -1,4 +1,6 @@
-/** One sample index drives both the model pose and the response cursor. */
+import {sampleAt, trueScale} from "./wheelrail-motion.js";
+
+/** A shared sample coordinate drives the model pose, readout and curve cursor. */
 function formatTwinReading(value) {
   if (!Number.isFinite(value)) return "—";
   const magnitude = Math.abs(value);
@@ -19,6 +21,32 @@ export function responsePlayer(invalidate) {
   const svg = get("response-plot"), cursor = get("response-cursor");
   const axleSignal = get("axle-signal");
   const lateralSignal = get("lateral-signal");
+  const mode = get("wheelrail-scale"), gainControls = get("wheelrail-gains");
+  const displayNote = get("wheelrail-display-note");
+  const gains = ["横向", "垂向", "角位移"].map(label => {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", label + "动画倍率");
+    for (const factor of [1, 2, 5, 10, 20, 50]) select.add(new Option(label + " " + factor + "×", factor));
+    select.value = "5";
+    select.onchange = changePresentation;
+    gainControls.append(select);
+    return select;
+  });
+  function presentation() {
+    return {gains: mode.value === "amplified" ? gains.map(select => +select.value) : trueScale,
+      engineering: mode.value === "engineering"};
+  }
+  function changePresentation() {
+    const settings = presentation();
+    gainControls.hidden = mode.value !== "amplified";
+    displayNote.textContent = mode.value === "amplified"
+      ? "仅姿态显示 · 横/垂/角 " + settings.gains.join("× / ") + "×；放大接触间隙仅供观察"
+      : settings.engineering
+        ? "1× · 浅线为静平衡参考及轮对轨迹；色标为车体 |横向加速度| 0–1 m/s²"
+        : "姿态按 1× 显示；力箭头按标尺";
+    invalidate();
+  }
+  mode.onchange = changePresentation;
   const limitTravel = value => Math.max(-.04, Math.min(.04, value));
   let result, index = 0, position = 0, last = null, running = false;
   const signalKey = () => result?.coupled && lateralSignal.value === "travel_m" ? "secondary_y_m" : lateralSignal.value;
@@ -27,11 +55,11 @@ export function responsePlayer(invalidate) {
     last = null;
     play.textContent = "播放";
   }
-  function seek(sample) {
+  function seek(sample, interpolate = false) {
     index = Math.max(0, Math.min(Number(slider.max), Math.round(sample)));
-    position = index;
+    position = interpolate ? Math.max(0, Math.min(+slider.max,sample)) : index;
     slider.value = index;
-    const x = 1000*index/Number(slider.max);
+    const x = 1000*position/Math.max(1,Number(slider.max));
     cursor.setAttribute("x1", x);
     cursor.setAttribute("x2", x);
     updateReadout();
@@ -43,13 +71,13 @@ export function responsePlayer(invalidate) {
     const format = (value, digits) => result.twin ? formatTwinReading(value) : value.toFixed(digits);
     const mm = v => format(v*1000, 2);
     if (result.advanced) {
-      const n=result.advanced.tread_normal_n[index];
+      const a=result.advanced,n=sampleAt(a.tread_normal_n,position);
       const focus=get("wheelrail-target").value;
-      const mounts=result.advanced.mount_travel[index];
+      const mounts=sampleAt(a.mount_travel,position);
       const observed=focus==="front_primary"?"前一系左/右 "+mounts.slice(4,6).map(mm).join("/")+" mm":
-        "前架二系左/右 "+[c.support_side_l_m[index],c.support_side_r_m[index]].map(mm).join("/")+" mm";
-      get("sim-values").textContent = (index/result.sample_hz).toFixed(2) + " s　车体里程 " +
-        result.advanced.station[index][0].toFixed(2) + " m　前轴左/右法向 " +
+        "前架二系左/右 "+mounts.slice(0,2).map(mm).join("/")+" mm";
+      get("sim-values").textContent = (position/result.sample_hz).toFixed(3) + " s　车体里程 " +
+        sampleAt(a.station,position)[0].toFixed(2) + " m　前轴左/右法向 " +
         n[0].map(v=>(v/1000).toFixed(2)).join("/") + " kN　" + observed;
       return;
     }
@@ -129,12 +157,13 @@ export function responsePlayer(invalidate) {
     }).join(""));
     const label = lateral ? lateralSignal.selectedOptions[0].textContent :
       dual && key === "support_m" ? "轨面输入" : "悬挂行程";
-    const unit = lateralSignal.value === "contact_q_min_kn" ? "kN" : lateral && lateralSignal.value === "roll_rad" ? "mrad" :
+    const unit = lateralSignal.value === "contact_q_min_kn" ? "kN" :
+      lateralSignal.value.endsWith("_percent") ? "%" : lateral && lateralSignal.value.endsWith("_rad") ? "mrad" :
       lateral && lateralSignal.value.includes("accel") ? "m/s²" :
       lateral && lateralSignal.value.includes("velocity") ? "m/s" : "mm";
     svg.setAttribute("aria-label", label + "曲线，点击定位");
     get("response-scale").textContent = label +
-      " ±" + (scale*(unit.startsWith("m/") || unit === "kN" ? 1 : 1000)).toFixed(2) + " " + unit + (dual ? "　实线 B 前轴 · 虚线 A 后轴" :
+      " ±" + (scale*(unit.startsWith("m/") || unit === "kN" || unit === "%" ? 1 : 1000)).toFixed(2) + " " + unit + (dual ? "　实线 B 前轴 · 虚线 A 后轴" :
         result.alternative ? "　实线基准 · 虚线方案" : nominal.length ? "　虚线：名义刚度" : "") +
         (observations.length ? "　蓝点为对齐观测" : "");
   }
@@ -209,6 +238,8 @@ export function responsePlayer(invalidate) {
       result = next;
       panel.hidden = false;
       pause();
+      get("wheelrail-display").hidden=!result.advanced;
+      changePresentation();
       slider.max = result.channels.travel_m.length-1;
       get("axle-controls").hidden = !result.channels.front_travel_m || Boolean(result.coupled);
       get("sim-step").hidden = !result.vehicle_model && !result.lateral_model;
@@ -216,7 +247,10 @@ export function responsePlayer(invalidate) {
       lateralSignal.querySelectorAll("[data-coupled]").forEach(option => {
         option.hidden = !result.coupled && !(result.advanced && Object.hasOwn(result.channels,option.value));
       });
-      lateralSignal.querySelectorAll("[data-wheelrail]").forEach(option => {option.hidden = !result.advanced;});
+      lateralSignal.querySelector('[value="travel_m"]').textContent = result.advanced ? "二系垂向行程" : "二系横向相对行程";
+      lateralSignal.querySelectorAll("[data-wheelrail]").forEach(option => {
+        option.hidden = !result.advanced || !Object.hasOwn(result.channels, option.value);
+      });
       if (result.coupled || result.advanced) lateralSignal.value = "accel_m_s2";
       else if (lateralSignal.selectedOptions[0]?.hidden) lateralSignal.value = "body_y_m";
       get("front-crest").hidden = get("rear-crest").hidden = Boolean(result.vehicle_model);
@@ -228,14 +262,17 @@ export function responsePlayer(invalidate) {
     tick(now) {
       if (!result) return null;
       if (running) {
-        const next = Math.min(+slider.max, position + Math.max(0, now-last)/1000*result.sample_hz*Number(get("sim-rate").value));
+        const elapsed = Math.max(0, now-last)/1000*result.sample_hz*Number(get("sim-rate").value);
+        const end=+slider.max, loop=Boolean(result.advanced&&end>0&&get("wheelrail-loop").checked);
+        const next = loop ? (position+elapsed)%end : Math.min(end,position+elapsed);
         last = now;
-        if (Math.round(next) !== index) seek(next);
+        if (result.advanced) seek(next,true);
+        else if (Math.round(next) !== index) seek(next);
         position = next;
         if (next === +slider.max) pause();
       }
       const c = result.channels;
-      if (result.advanced) return {running,settling:false,index,angle:c.wheel_rad[index],
+      if (result.advanced) return {running,settling:false,index,position,angle:sampleAt(c.wheel_rad,position),presentation:presentation(),
                                    advanced:result.advanced,alternate:result.alternative?.advanced};
       if (result.coupled) {
         const data = result.coupled, q = data.q[index], y = data.rail_y[index], gain = data.display_gain;

@@ -35,6 +35,10 @@
 #wheelrail-vector-note:not([hidden]) {position:absolute;right:8px;bottom:8px;font-size:11px;color:#d8ebfc;background:#142336;padding:3px 7px;}
 #response {padding:6px 10px;background:#152538;border-top:1px solid #34485e;}
 .response-bar {display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+#wheelrail-display {margin-top:6px;}
+#wheelrail-display[hidden],#wheelrail-gains[hidden] {display:none;}
+#wheelrail-display-note {font-size:11px;color:#bad1db;}
+#workbench[data-theme="light"] #wheelrail-display-note {color:#42596a;}
 #sim-time {flex:1;min-width:75px;accent-color:#50d3c3;}
 #sim-values {font-variant-numeric:tabular-nums;}
 .response-axis {display:flex;justify-content:space-between;color:#bad1db;font-size:11px;}

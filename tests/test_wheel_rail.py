@@ -164,8 +164,17 @@ def test_curve_has_track_delays_and_linearization_changes_with_speed():
     assert all(mode["natural_hz"]>=mode["damped_hz"] for mode in analysis["rows"][0]["modes"])
     frf=frequency_response(case,[.05,1.,10.])
     assert .9<frf[0]["vertical_gain"]<1.1
-    scene=playback(result)["advanced"]
+    payload=playback(result)
+    scene=payload["advanced"]
     np.testing.assert_allclose(scene["station"],position)
     np.testing.assert_allclose(scene["tread_normal_n"],result["contact"]["normal"])
+    np.testing.assert_allclose(scene["static_normal_n"],result["static_wheel_n"])
+    np.testing.assert_allclose(payload["channels"]["front_wheel_y_m"],np.asarray(result["q"])[:,15])
+    np.testing.assert_allclose(payload["channels"]["front_frame_yaw_rad"],np.asarray(result["q"])[:,9])
+    np.testing.assert_allclose(payload["channels"]["body_y_velocity_m_s"],np.asarray(result["dq"])[:,0])
+    for i in (0,225):
+        expected=100*max(0,float(np.max(1-np.asarray(result["contact"]["normal"])[i]/result["static_wheel_n"])))
+        assert payload["channels"]["wheel_unloading_percent"][i]==pytest.approx(expected)
+    np.testing.assert_allclose(scene["reference_pose"][0][0][3:],np.asarray(result["static_q"])[2:5],atol=1e-9)
     frame=225
     assert scene["pose"][frame][0][5]>0 and scene["contact"][frame][0][1][2]>scene["contact"][frame][0][0][2]

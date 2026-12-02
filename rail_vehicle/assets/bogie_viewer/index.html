@@ -134,7 +134,7 @@
       </aside>
       <aside id="solver-values-panel" aria-label="当前计算量" hidden>
         <strong>当前计算量</strong>
-        <p>相对轨道坐标 · 数值比例 1:1</p>
+        <p>相对轨道坐标 · 原始 SI 计算量</p>
         <pre id="solver-values"></pre>
       </aside>
     </div>
@@ -145,6 +145,15 @@
         <select id="sim-rate" aria-label="计算播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
         <input id="sim-time" type="range" min="0" step="1" aria-label="计算样本">
         <output id="sim-values"></output></div>
+      <div id="wheelrail-display" class="response-bar" hidden>
+        <select id="wheelrail-scale" aria-label="轮轨响应展示方式">
+          <option value="true">真实比例</option><option value="amplified">响应放大</option>
+          <option value="engineering">工程分析</option>
+        </select>
+        <span id="wheelrail-gains" class="response-bar" hidden></span>
+        <label><input id="wheelrail-loop" type="checkbox">循环播放</label>
+        <output id="wheelrail-display-note">姿态按 1× 显示</output>
+      </div>
       <svg id="response-plot" viewBox="0 0 1000 64" preserveAspectRatio="none" aria-label="计算悬挂行程曲线，点击定位">
         <path d="M0 32H1000" stroke="#51657a"/><path id="response-path" fill="none" stroke="#50d3c3" vector-effect="non-scaling-stroke"/>
         <path id="nominal-path" fill="none" stroke="#a7b4c4" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
@@ -168,6 +177,11 @@
           <option value="support_side_l_m" data-wheelrail hidden>前架左二系垂向行程</option>
           <option value="support_side_r_m" data-wheelrail hidden>前架右二系垂向行程</option>
           <option value="contact_q_min_kn" data-wheelrail hidden>最小法向轮重</option>
+          <option value="wheel_unloading_percent" data-wheelrail hidden>最大相对减载率</option>
+          <option value="front_wheel_y_m" data-wheelrail hidden>第一轮对横移</option>
+          <option value="front_frame_yaw_rad" data-wheelrail hidden>前架摇头</option>
+          <option value="body_y_velocity_m_s" data-wheelrail hidden>车体横向速度</option>
+          <option value="body_z_velocity_m_s" data-wheelrail hidden>车体垂向速度</option>
         </select>
         <button type="button" id="lateral-peak">定位本通道绝对峰值</button>
       </div>

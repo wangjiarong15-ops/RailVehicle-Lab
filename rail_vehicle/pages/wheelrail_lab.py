@@ -16,11 +16,20 @@ from rail_vehicle.replay import ReplayState
 from rail_vehicle.ui import COPILOT,SIMULATION,navigate,plot_chart
 from rail_vehicle.virtual_trials import json_text
 from rail_vehicle.wheel_rail import isolated_wheelset
-from rail_vehicle.wheel_track import template
+from rail_vehicle.wheel_track import Section, Track, template
 from rail_vehicle.wheelrail_playback import playback
 from rail_vehicle.wheelrail_study import PHASES,StudyPlan,WheelRailStudy,restore_study,study_pdf
 
 ROUTES={"curve":"缓和曲线 → 圆曲线","straight":"直线","reverse":"反向曲线"}
+PRESETS={
+    "平直基准": "无轨面激励和初始扰动，用于核对静平衡及恒速运行。",
+    "圆曲线 · 短过渡进线": "5 m 线性引入曲率和 80 mm 超高，随后为 450 m 圆曲线。",
+    "缓和曲线通过": "24 m 缓和区接 450 m 圆曲线，观察横向响应和轮重转移。",
+    "左右轨不平顺": "左右垂向幅值 4 / 1 mm，波长 8 m，观察左右悬挂与轮重差。",
+    "垂向短波": "双侧垂向激励 2 mm，波长 2 m，对应 20 m/s 下约 10 Hz 通过频率。",
+    "横向不平顺": "横向空间激励幅值 3 mm，观察轮对横移和摇头。",
+    "右二系偏软": "右二系刚度和阻尼降低 20%，与同线路对称设定比较。",
+}
 METRICS={"body_y_rms_m_s2":"车体相对横向 RMS（m/s²）","body_z_rms_m_s2":"车体相对垂向 RMS（m/s²）",
          "roll_peak_mrad":"车体相对侧滚峰值（mrad）","secondary_travel_peak_mm":"二系垂向行程（mm）",
          "primary_travel_peak_mm":"一系垂向行程（mm）","wheel_normal_min_kn":"最低法向轮重（kN）",
@@ -65,8 +74,30 @@ def _viewer(result,key,alternative=None,*,initial_focus="vehicle"):
         return
     render_webgl(mode="正常运行",phase=0,state=ReplayState(),visible=PARTS,highlight=(),
                  view="整体视图",focus=None,labels=False,rails=True,exploded=False,spread=0,
-                 camera_revision=0,continuous=False,height=610,key=key,
+                 camera_revision=0,continuous=False,height=660,key=key,
                  simulation=playback(result,alternative,initial_focus=initial_focus))
+
+
+def _preset(name):
+    base=WheelRailCase()
+    flat=Track((Section(300.,0.,0.),),align_m=0.,left_m=0.,right_m=0.)
+    if name=="平直基准":
+        return replace(base,route=flat,disturbance_m=0.)
+    if name=="圆曲线 · 短过渡进线":
+        return replace(base,route=replace(flat,sections=(Section(5.,1/450,.08),Section(250.,1/450,.08))))
+    if name=="左右轨不平顺":
+        return replace(base,route=replace(flat,left_m=.004,right_m=.001))
+    if name=="垂向短波":
+        return replace(base,route=replace(flat,wavelength_m=2.,left_m=.002,right_m=.002))
+    if name=="横向不平顺":
+        return replace(base,route=replace(flat,align_m=.003))
+    if name=="右二系偏软":
+        return replace(base,secondary_right=_scaled_mount(base.secondary_right,.8))
+    return base
+
+
+def _scaled_mount(mount,factor):
+    return replace(mount,stiffness_n_m=mount.stiffness_n_m*factor,damping_ns_m=mount.damping_ns_m*factor)
 
 
 def _parameters(case):
@@ -297,6 +328,14 @@ def render_wheelrail(main):
     s.setdefault("wr_options","入门模板")
     mode=st.radio("轮轨工作区",("整车与线路","多工况审批","单轮对与稳定性","参数矩阵","多目标优化"),key="wr_mode")
     if mode=="整车与线路":
+        choices=tuple(PRESETS)
+        exercise=st.selectbox("观察工况预设",choices,index=choices.index("缓和曲线通过"))
+        st.caption(PRESETS[exercise])
+        if st.button("载入并计算预设"):
+            s["wr_case"]=_preset(exercise)
+            s["wr_rev"]=s.get("wr_rev",0)+1
+            s["wr_pair"]=None
+            st.rerun()
         st.radio("参数模式",("入门模板","专业参数"),key="wr_options")
         _parameters(case)
     with main:
@@ -315,15 +354,30 @@ def render_wheelrail(main):
         elif mode=="单轮对与稳定性":
             _single(case)
         else:
+            factor=st.selectbox("同线路悬挂双工况", (None,.9,.8,1.1), key="wr_pair",
+                                format_func=lambda value:"单工况" if value is None else f"对照 · 右二系刚度及阻尼 {value:.0%}")
             try:
                 with st.spinner("正在积分车辆、轨道与轮对响应…"):
                     result=_run(case,s.get("wr_accuracy","standard"))
             except ValueError as exc:
                 st.error(str(exc))
                 return
+            alternative=None
+            if factor is not None:
+                try:
+                    with st.spinner("正在计算右二系悬挂对照工况…"):
+                        alternative=_run(replace(case,secondary_right=_scaled_mount(case.secondary_right,factor)),
+                                         s.get("wr_accuracy","standard"))
+                except ValueError as exc:
+                    st.warning(f"对照工况未能求解。基准结果可继续查看。{exc}")
             s["wr_latest"]=(case,result)
-            _viewer(result,"wr_vehicle_view")
-            st.caption("三维轨道使用参与求解的线路和左右不平顺。姿态及矢量来自同一输出帧。")
+            _viewer(result,"wr_vehicle_view",alternative)
+            st.caption("线路和激励沿用求解工况。播放中按相邻输出样本插值，逐帧和拖动定位原样本。视觉倍率仅作用于姿态。")
+            if alternative is not None:
+                base,candidate=performance(result),performance(alternative)
+                st.dataframe([{"指标":METRICS[key],"基准":base[key],"右二系对照":candidate[key]} for key in
+                              ("body_y_rms_m_s2","body_z_rms_m_s2","secondary_travel_peak_mm","wheel_unloading")],
+                             hide_index=True)
             _performance(result)
             with st.expander("积分与静平衡诊断"):
                 solver = result["solver"]

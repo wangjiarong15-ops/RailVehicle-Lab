@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {mkdir,readFile} = require("node:fs/promises");
+const {mkdir,readFile,writeFile} = require("node:fs/promises");
 const {resolve} = require("node:path");
 const {chromium} = require(process.env.RAIL_PLAYWRIGHT_MODULE || "playwright");
 
@@ -63,6 +63,105 @@ async function verifyTrack(frame) {
   return viewport;
 }
 
+async function verifyPresentation(frame, viewport, capture, record) {
+  const scale=frame.locator("#wheelrail-scale");
+  const raw=await frame.locator("#sim-values").innerText();
+  const current=()=>viewport.evaluate(node=>({...node.dataset}));
+  const trueState=await current();
+  await scale.selectOption("amplified");
+  await frame.getByLabel("横向动画倍率").selectOption("20");
+  await frame.getByLabel("垂向动画倍率").selectOption("10");
+  await frame.getByLabel("角位移动画倍率").selectOption("5");
+  await frame.locator('#workbench[data-wheelrail-mode="20,10,5"]').waitFor();
+  const amplified=await current();
+  for (const key of ["wheelrailNormal","wheelrailStation","wheelrailSample"]) assert.equal(amplified[key],trueState[key]);
+  assert.notEqual(amplified.wheelrailDisplay,trueState.wheelrailDisplay);
+  assert.equal(await frame.locator("#sim-values").innerText(),raw);
+  await capture("amplified-20-10-5");
+  await scale.selectOption("engineering");
+  await frame.locator('#workbench[data-wheelrail-mode="engineering"]').waitFor();
+  assert.equal((await current()).wheelrailDisplay,trueState.wheelrailDisplay);
+  await frame.getByText(/前轴左 \/ 右减载/).first().waitFor();
+  await capture("engineering");
+  if (record) {
+    const canvas=frame.locator("#surface canvas").first();
+    await canvas.evaluate(node=>{
+      const stream=node.captureStream(20);
+      const recorder=new MediaRecorder(stream,{mimeType:"video/webm;codecs=vp8"});
+      const chunks=[];
+      const data=new Promise(resolve=>{
+        recorder.ondataavailable=event=>chunks.push(event.data);
+        recorder.onstop=()=>{
+          stream.getTracks().forEach(track=>track.stop());
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.readAsDataURL(new Blob(chunks,{type:"video/webm"}));
+        };
+      });
+      node.wheelRailRecording={recorder,data};
+      recorder.start();
+    });
+    await frame.locator("#sim-reset").click();
+    await frame.locator("#sim-play").click();
+    const trace=await viewport.evaluate(node=>new Promise(resolve=>{
+      const frames=[];
+      const start=performance.now();
+      function tick(now) {
+        frames.push([now-start,+node.dataset.wheelrailSample,node.dataset.resources]);
+        if (now-start>=2300) resolve(frames);
+        else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }));
+    assert(trace.some(([,sample])=>sample>0 && !Number.isInteger(sample)));
+    assert(trace.at(-1)[1]>trace[0][1]);
+    await frame.locator("#sim-play").click();
+    const encoded=await canvas.evaluate(node=>{
+      const {recorder,data}=node.wheelRailRecording;
+      delete node.wheelRailRecording;
+      recorder.stop();
+      return data;
+    });
+    const video=Buffer.from(encoded.split(",")[1],"base64");
+    assert.equal(video.subarray(0,4).toString("hex"),"1a45dfa3");
+    assert(video.length>4096);
+    await writeFile(resolve(output,"wheelrail-live-edge.webm"),video);
+    await writeFile(resolve(output,"wheelrail-live-telemetry.json"), JSON.stringify({edge:await current(),trace},null,2));
+  }
+  await scale.selectOption("true");
+}
+
+async function verifyLoop(frame,viewport) {
+  const slider=frame.locator("#sim-time");
+  const play=frame.locator("#sim-play");
+  const rate=frame.locator("#sim-rate");
+  const loop=frame.locator("#wheelrail-loop");
+  const plot=frame.locator("#response-plot");
+  await plot.scrollIntoViewIfNeeded();
+  const {width,height}=await plot.boundingBox();
+  await plot.click({position:{x:Math.round(width/2),y:Math.round(height/2)}});
+  assert(Math.abs(+await slider.inputValue()-150)<=1);
+  await slider.evaluate(node=>{
+    node.value=String(+node.max-2);
+    node.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  await rate.selectOption(".25");
+  await loop.check();
+  await play.click();
+  await viewport.evaluate(node=>new Promise((resolve,reject)=>{
+    const limit=performance.now()+6000;
+    function check() {
+      if (node.dataset.playing==="true" && +node.dataset.wheelrailSample<80) return resolve();
+      if (performance.now()>limit) return reject(Error("慢速循环未回到首段"));
+      requestAnimationFrame(check);
+    }
+    check();
+  }));
+  await play.click();
+  await loop.uncheck();
+  await rate.selectOption("1");
+}
+
 async function audit(browser,width,height,theme) {
   const page=await browser.newPage({viewport:{width,height},acceptDownloads:true});
   const errors=[];
@@ -79,9 +178,11 @@ async function audit(browser,width,height,theme) {
     await page.getByText("高级轮轨动力学（31 自由度）",{exact:true}).click();
     await page.getByRole("heading",{name:"高级轮轨动力学",exact:true}).waitFor();
     const frame=iframe(page);
-    await verifyTrack(frame);
+    const viewport=await verifyTrack(frame);
     await frame.locator("#surface").scrollIntoViewIfNeeded();
     await capture("curve-3d");
+    await verifyPresentation(frame,viewport,capture,width===1920);
+    await verifyLoop(frame,viewport);
     await frame.locator("#wheelrail-forces").click();
     await frame.locator("#wheelrail-focus").click();
     assert.equal(await frame.locator("#wheelrail-focus").getAttribute("aria-pressed"),"true");
@@ -110,6 +211,13 @@ async function audit(browser,width,height,theme) {
       assert.notEqual(await comparison.getAttribute("data-wheelrail-other"),"");
       await frame.locator("#surface").scrollIntoViewIfNeeded();
       await capture("verified-comparison");
+    } else {
+      await page.getByRole("combobox",{name:"同线路悬挂双工况"}).click();
+      await page.getByText("对照 · 右二系刚度及阻尼 80%",{exact:true}).click();
+      await frame.locator("#twin-panes:not([hidden])").waitFor({timeout:55000});
+      await verifyTrack(frame);
+      await frame.locator("#surface").scrollIntoViewIfNeeded();
+      await capture("live-case-comparison");
     }
     assert.equal(await page.getByTestId("stException").count(),0);
     assert.deepEqual(errors,[]);

@@ -11,6 +11,7 @@ registerHooks({resolve(id,context,next){
 const THREE=await import(three);
 const {loadDetailedModel}=await import(new URL("model-loader.js",viewer));
 const {wheelRailFrameParts,wheelRailScene}=await import(new URL("wheelrail-scene.js",viewer));
+const {sampleAt,displayedPoses,helixVertex}=await import(new URL("wheelrail-motion.js",viewer));
 globalThis.self=globalThis;
 globalThis.fetch=async id=>{
   assert(["./bogie.glb","./model_contract.json"].includes(id));
@@ -61,5 +62,30 @@ display.draw(renderer,data,0,Math.PI/2,true);
 assert(display.controls.target.distanceTo(actuator)>1);
 display.dispose();
 assert.equal(scene.children.length,0);
+
+const heading=.4, cant=.13;
+const side=[-Math.sin(heading)*Math.cos(cant), Math.cos(heading)*Math.cos(cant), Math.sin(cant)];
+const up=[Math.sin(heading)*Math.sin(cant),-Math.cos(heading)*Math.sin(cant),Math.cos(cant)];
+const reference=[8,3,2,.13,0,.4];
+const displaced=reference.map((value,i)=>value+(i<3 ? .004*side[i]+.002*up[i] : .001));
+const motion={pose:[[reference],[displaced]],reference_pose:[[reference],[reference]],
+  reference_heading:[[heading],[heading]],reference_bank:[[cant],[cant]]};
+const snapshot=JSON.stringify(motion);
+assert.equal(sampleAt(motion.pose,0),motion.pose[0]);
+assert.equal(displayedPoses(motion,1)[0],displaced);
+const midpoint=displayedPoses(motion,.5,[20,10,5])[0];
+for (let i=0;i<6;i++) {
+  const expected=reference[i]+(i<3 ? .04*side[i]+.01*up[i] : .0025);
+  assert(Math.abs(midpoint[i]-expected)<1e-12);
+}
+assert.deepEqual(displayedPoses(motion,0,[50,50,50])[0],reference);
+assert.equal(JSON.stringify(motion),snapshot);
+for (const length of [.12,.22,.52]) {
+  const t=.39, phase=1.7, radius=.064, wire=.0081, turns=5;
+  const {point,normal}=helixVertex(t,phase,length,radius,wire,turns);
+  const neutral=helixVertex(t,phase,length,radius,0,turns).point;
+  assert(Math.abs(Math.hypot(...point.map((value,i)=>value-neutral[i]))-wire)<1e-12);
+  assert(Math.abs(Math.hypot(...normal)-1)<1e-12);
+}
 console.log(JSON.stringify({parts:glb.parts.size,primitives:parts.length,axles:4,
-  left_m:left.elements[13],caliper_stationary:true,disposed:true}));
+  left_m:left.elements[13],caliper_stationary:true,disposed:true, fractional_pose:true, fixed_wire_diameter:true}));
