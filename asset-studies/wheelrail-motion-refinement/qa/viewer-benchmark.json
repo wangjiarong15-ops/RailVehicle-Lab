@@ -1,0 +1,260 @@
+{
+  "scope": "headless Edge, 1366x768 teaching playback; captured canvas frames and post-GC page metrics",
+  "cycles": 4,
+  "tests": [
+    {
+      "mode": "native",
+      "before": {
+        "heap_used_bytes": 27351136,
+        "cpu_task_seconds": 1.537801,
+        "documents": 3,
+        "nodes": 2198,
+        "jsEventListeners": 562
+      },
+      "samples": {
+        "renderer": "default",
+        "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "seconds": 12.003199999988079,
+        "submitted": 2004,
+        "captured": 1666,
+        "p50_ms": 5.600000000000364,
+        "p95_ms": 16.600000000000364,
+        "p99_ms": 22.299999999999955,
+        "triangles": 44644,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 171,
+          "textures": 3
+        },
+        "draw_calls": 171,
+        "load_ms": 204
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31594984,
+          "cpu_task_seconds": 10.499019,
+          "documents": 3,
+          "nodes": 2113,
+          "jsEventListeners": 527
+        },
+        {
+          "heap_used_bytes": 31949276,
+          "cpu_task_seconds": 10.987913,
+          "documents": 3,
+          "nodes": 1676,
+          "jsEventListeners": 476
+        },
+        {
+          "heap_used_bytes": 32178460,
+          "cpu_task_seconds": 11.792335,
+          "documents": 3,
+          "nodes": 2113,
+          "jsEventListeners": 527
+        },
+        {
+          "heap_used_bytes": 32734324,
+          "cpu_task_seconds": 12.285726,
+          "documents": 3,
+          "nodes": 1604,
+          "jsEventListeners": 476
+        }
+      ],
+      "detached_roots": [
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 522
+        },
+        {
+          "tag": "BUTTON",
+          "attributes": [
+            "kind",
+            "tertiary",
+            "data-testid",
+            "stBaseButton-tertiary",
+            "class",
+            "st-emotion-cache-1fdw1pm e1aouyeq3"
+          ],
+          "nodes": 16
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "width",
+            "8192",
+            "height",
+            "1024"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "I",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "style",
+            "display: none; opacity: 0; position: fixed;"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "style",
+            "display: none; opacity: 0; position: fixed;"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "mode": "software",
+      "before": {
+        "heap_used_bytes": 14188900,
+        "cpu_task_seconds": 0.496271,
+        "documents": 4,
+        "nodes": 1237,
+        "jsEventListeners": 345
+      },
+      "samples": {
+        "renderer": "software",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "seconds": 12.002400000005961,
+        "submitted": 351,
+        "captured": 351,
+        "p50_ms": 33.30000000000018,
+        "p95_ms": 50.19999999999891,
+        "p99_ms": 55.69999999999982,
+        "triangles": 44644,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 200,
+          "textures": 3
+        },
+        "draw_calls": 32,
+        "load_ms": 187
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31331652,
+          "cpu_task_seconds": 7.352129,
+          "documents": 3,
+          "nodes": 2258,
+          "jsEventListeners": 534
+        },
+        {
+          "heap_used_bytes": 35807312,
+          "cpu_task_seconds": 8.364593,
+          "documents": 3,
+          "nodes": 3599,
+          "jsEventListeners": 947
+        },
+        {
+          "heap_used_bytes": 32366172,
+          "cpu_task_seconds": 9.413161,
+          "documents": 3,
+          "nodes": 2258,
+          "jsEventListeners": 534
+        },
+        {
+          "heap_used_bytes": 32284656,
+          "cpu_task_seconds": 10.447093,
+          "documents": 3,
+          "nodes": 2258,
+          "jsEventListeners": 534
+        }
+      ],
+      "detached_roots": [
+        {
+          "tag": "DIV",
+          "attributes": [
+            "data-testid",
+            "stLayoutWrapper",
+            "class",
+            "st-emotion-cache-1vfi2s9 e399r295",
+            "width",
+            "100%"
+          ],
+          "nodes": 194
+        },
+        {
+          "tag": "BUTTON",
+          "attributes": [
+            "kind",
+            "tertiary",
+            "data-testid",
+            "stBaseButton-tertiary",
+            "class",
+            "st-emotion-cache-1fdw1pm e1aouyeq3"
+          ],
+          "nodes": 16
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "I",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [
+            "width",
+            "8192",
+            "height",
+            "1024"
+          ],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        },
+        {
+          "tag": "CANVAS",
+          "attributes": [],
+          "nodes": 1
+        }
+      ]
+    }
+  ]
+}

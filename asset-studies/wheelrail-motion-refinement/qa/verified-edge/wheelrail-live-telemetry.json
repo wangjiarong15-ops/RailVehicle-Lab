@@ -1,0 +1,126 @@
+{
+  "edge": {
+    "carbody": "blender",
+    "renderDpr": "0.5",
+    "renderQuality": "auto",
+    "sectionAxis": "",
+    "status": "ready",
+    "loadMs": "115",
+    "model": "glb",
+    "components": "54",
+    "renderer": "software",
+    "wheelrailGlb": "true",
+    "wheelrailFocus": "vehicle",
+    "wheelrail": "true",
+    "measuring": "false",
+    "measurePoints": "0",
+    "measureDistance": "",
+    "measureAngle": "",
+    "selected": "",
+    "selectedTransparent": "false",
+    "hidden": "0",
+    "isolated": "",
+    "view": "整体视图",
+    "relatedReview": "false",
+    "cameraLink": "off",
+    "resources": "{\"geometries\":81,\"textures\":1}",
+    "frames": "39",
+    "playing": "true",
+    "triangles": "116164",
+    "calls": "201",
+    "wheelrailStation": "46.196000000119206",
+    "wheelrailHeading": "0.05980421454902186",
+    "wheelrailNormal": "51294.17489109992,56338.87856173153",
+    "wheelrailOther": "",
+    "wheelrailDisplay": "46.17231690574844,0.9632581998816608,2.4446269595467895,-0.04654626134721747,-0.000010473893698107912,0.05980421454902186",
+    "wheelrailSample": "279.980000000596",
+    "wheelrailMode": "engineering"
+  },
+  "trace": [
+    [
+      130.99999998211842,
+      16.71000000059603,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      286.7999999821186,
+      32.29000000059605,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      436.9999999821184,
+      47.310000000596034,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      576.1999999821182,
+      61.230000000596014,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      715.399999982119,
+      75.1500000005961,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      854.5999999821188,
+      89.07000000059608,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      982.4999999821184,
+      101.86000000059605,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      1110.5999999821188,
+      114.67000000059608,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      1244.1999999821182,
+      128.03000000059603,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      1372.0999999821188,
+      140.82000000059608,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      1511.399999982119,
+      154.7500000005961,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      1650.4999999821184,
+      168.66000000059603,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      1784.0999999821188,
+      182.02000000059607,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      1917.5999999821188,
+      195.37000000059606,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      2067.899999982119,
+      210.4000000005961,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      2212.6999999821182,
+      224.88000000059603,
+      "{\"geometries\":81,\"textures\":1}"
+    ],
+    [
+      2340.599999982119,
+      237.67000000059608,
+      "{\"geometries\":81,\"textures\":1}"
+    ]
+  ]
+}

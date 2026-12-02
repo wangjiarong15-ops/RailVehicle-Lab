@@ -19,6 +19,7 @@ import pytest
     ({"assembly-layout.json", "bogie.glb"}, True),
     ({"assembly.json", "model_contract.json"}, False),
     ({"vendor/utils/BufferGeometryUtils.js"}, False),
+    ({"wheelrail-motion.js"}, False),
 ])
 def test_viewer_availability_accepts_each_complete_offline_model(monkeypatch, missing, available):
     from pathlib import Path

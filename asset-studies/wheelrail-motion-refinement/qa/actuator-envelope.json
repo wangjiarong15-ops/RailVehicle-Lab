@@ -1,0 +1,65 @@
+[
+  {
+    "preset": "平直基准",
+    "case_id": "wheelrail.7f8bb5dee954280601a4",
+    "mounts": 12,
+    "sample_count": 301,
+    "min_span_per_nominal": 0.9999999889542022,
+    "max_span_per_nominal": 1.0000000110538578,
+    "rod_engaged_and_contained": true
+  },
+  {
+    "preset": "圆曲线 · 短过渡进线",
+    "case_id": "wheelrail.27fa865485cb8e685f19",
+    "mounts": 12,
+    "sample_count": 301,
+    "min_span_per_nominal": 0.8856191189561624,
+    "max_span_per_nominal": 1.137801000560327,
+    "rod_engaged_and_contained": true
+  },
+  {
+    "preset": "缓和曲线通过",
+    "case_id": "wheelrail.c234b12d6dc5e0ea14ee",
+    "mounts": 12,
+    "sample_count": 301,
+    "min_span_per_nominal": 0.9569099935186919,
+    "max_span_per_nominal": 1.0487754283229602,
+    "rod_engaged_and_contained": true
+  },
+  {
+    "preset": "左右轨不平顺",
+    "case_id": "wheelrail.d1eea4a011f1db37caae",
+    "mounts": 12,
+    "sample_count": 301,
+    "min_span_per_nominal": 0.99118042164656,
+    "max_span_per_nominal": 1.0089089875691672,
+    "rod_engaged_and_contained": true
+  },
+  {
+    "preset": "垂向短波",
+    "case_id": "wheelrail.f067793b53304d7aa0c6",
+    "mounts": 12,
+    "sample_count": 301,
+    "min_span_per_nominal": 0.9918059403504281,
+    "max_span_per_nominal": 1.0083351937320715,
+    "rod_engaged_and_contained": true
+  },
+  {
+    "preset": "横向不平顺",
+    "case_id": "wheelrail.17bb4f0bdaebd5f1e839",
+    "mounts": 12,
+    "sample_count": 301,
+    "min_span_per_nominal": 0.9987737872878967,
+    "max_span_per_nominal": 1.001267662125957,
+    "rod_engaged_and_contained": true
+  },
+  {
+    "preset": "右二系偏软",
+    "case_id": "wheelrail.d8e4c038154ec1a62a3c",
+    "mounts": 12,
+    "sample_count": 301,
+    "min_span_per_nominal": 0.9554269753690876,
+    "max_span_per_nominal": 1.0540259050973038,
+    "rod_engaged_and_contained": true
+  }
+]

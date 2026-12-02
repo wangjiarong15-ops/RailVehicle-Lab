@@ -1,0 +1,17 @@
+[
+  {
+    "speed_m_s": 5.0,
+    "status": "solved",
+    "result": "wheelrail.8dac44dc4a1d73533fad",
+    "configuration_sha256": "8dac44dc4a1d73533fadbae652a055a7da0914d3176a8b0ebe4531c5e309fedb",
+    "min_wheel_normal_kn": 48.38150029029804,
+    "separated_samples": 0,
+    "primary_travel_peak_mm": 5.703062697378646,
+    "secondary_travel_peak_mm": 6.113532884346238
+  },
+  {
+    "speed_m_s": 55.0,
+    "status": "model_rejected",
+    "detail": "响应超出实验模型小位移范围，或非线性积分未收敛。"
+  }
+]
