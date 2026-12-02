@@ -77,4 +77,5 @@ def export_one(asset, stem):
         bpy.data.scenes.remove(export_scene)
         for o,name in names:
             o.name=name
-export_one(front,"bogie")
+if __name__ == "__main__":
+    export_one(front,"bogie")
