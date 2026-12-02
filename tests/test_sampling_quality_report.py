@@ -65,8 +65,8 @@ class SamplingQualityReportTests(unittest.TestCase):
                                           sampling_expected_interval_seconds=.01)
         text = story_text(report)
         for expected in ("数据质量检查", "手动指定", "0.01", "0.03", "长采样间隔总数",
-                         "重复时刻额外记录", "2026-11-01T09:30:00.010000+00:00",
-                         "2026-11-01T09:30:00.500000+00:00", "不证明期间连续观测",
+                         "重复时刻额外记录", "2026-11-01 09:30:00.010000 UTC（本地 17:30:00.010000 UTC+8）",
+                         "2026-11-01 09:30:00.500000 UTC（本地 17:30:00.500000 UTC+8）", "不证明期间连续观测",
                          "不能代表原 CSV 行序"):
             self.assertIn(expected, text)
 
@@ -75,8 +75,8 @@ class SamplingQualityReportTests(unittest.TestCase):
         text = story_text(report)
         self.assertIn("展示 20 / 209 处长间隔", text)
         self.assertIn("总数覆盖全部筛选样本", text)
-        self.assertIn(report["sampling_quality"]["long_gaps"][19]["end_timestamp"], text)
-        self.assertNotIn(report["sampling_quality"]["long_gaps"][20]["end_timestamp"], text)
+        self.assertIn("2026-11-01 09:33:20 UTC（本地 17:33:20 UTC+8）", text)
+        self.assertNotIn("2026-11-01 09:33:30 UTC（本地 17:33:30 UTC+8）", text)
 
     def test_normal_and_single_instant_messages_avoid_quality_certification(self):
         self.assertIn("不代表数据完整或质量合格", story_text(fictional_quality_report([0, 1, 2])))

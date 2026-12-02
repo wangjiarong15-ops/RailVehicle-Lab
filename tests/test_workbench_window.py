@@ -97,7 +97,7 @@ def test_workbench_uses_projection_for_time_window_but_preserves_exact_replay_ro
         assert not app.exception
         full.assert_not_called()
         projected.assert_called_once_with(vehicle, batch, START, END)
-        assert any("4 条" in item.value for item in app.markdown if "分析样本数" in item.value)
+        assert any("4 行" in item.value for item in app.markdown if "分析样本数" in item.value)
         assert app.session_state[BATCH_HANDOFF]["target"]["scope"] == ReplayEvidenceScope(1, 4, 7, START, END)
 
         app.session_state[REPORT_COMPARISON] = comparison
@@ -106,7 +106,7 @@ def test_workbench_uses_projection_for_time_window_but_preserves_exact_replay_ro
         assert not app.exception
         full.assert_not_called()
         projected.assert_called_once_with(vehicle, batch, START, END)
-        assert any("异常第 3 条，参照第 2 条" in item.value for item in app.success)
+        assert any("超阈第 3 行，参照第 2 行" in item.value for item in app.success)
 
         app.time_input(key=f"analysis_start_time_{vehicle}_{batch}").set_value(time(9, 30, 2))
         app.time_input(key=f"analysis_end_time_{vehicle}_{batch}").set_value(time(9, 30, 2)).run()
@@ -121,7 +121,7 @@ def test_workbench_uses_projection_for_time_window_but_preserves_exact_replay_ro
         assert not app.exception
         projected.assert_not_called()
         full.assert_called_once_with(vehicle, batch)
-        assert any("1 条" in item.value for item in app.markdown if "分析样本数" in item.value)
+        assert any("1 行" in item.value for item in app.markdown if "分析样本数" in item.value)
         assert {metric.label: metric.value for metric in app.metric}["平均速度（km/h）"] == "73.000"
 
 
@@ -161,7 +161,7 @@ def test_same_time_window_round_trip_preserves_chart_evidence_and_report(history
     app.button(key="bogie_start_loop").click().run()
     app.button(key="bogie_window_analysis").click().run()
     assert not app.exception
-    assert any("第 2–3 条" in info.value for info in app.info)
+    assert any("第 2–3 行" in info.value for info in app.info)
     charts = {item.proto.id.rsplit("-", 1)[-1]: json.loads(item.proto.spec) for item in app.get("plotly_chart")}
     lateral = charts["chart_lateral_accel"]
     assert lateral["layout"]["xaxis"]["title"]["text"] == "批次样本序号"
@@ -170,9 +170,9 @@ def test_same_time_window_round_trip_preserves_chart_evidence_and_report(history
 
     with patch.object(run_analysis, "generate_analysis_report_pdf", wraps=run_analysis.generate_analysis_report_pdf) as report:
         app.sidebar.button(key="nav_分析报告").click().run()
-        assert any("报告范围：批次第 2–3 条观测（按样本行）" in item.value for item in app.markdown)
-        assert any("2 条观测 · 1 个规则异常区段" in item.value for item in app.markdown)
-        assert any("异常规则：加速度绝对值大于 1 m/s²。" in item.value for item in app.caption)
+        assert any("报告范围：批次第 2–3 行观测（按样本行）" in item.value for item in app.markdown)
+        assert any("2 行观测 · 1 段超阈区段" in item.value for item in app.markdown)
+        assert any("超阈规则：加速度绝对值大于 1 m/s²。" in item.value for item in app.caption)
         app.button(key="generate_analysis_report").click().run()
         payload = report.call_args.args[0]
         assert payload["replay_rows"] == (2, 3) and payload["sample_count"] == 2

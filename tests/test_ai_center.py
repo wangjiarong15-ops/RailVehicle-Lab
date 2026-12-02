@@ -1,6 +1,7 @@
 """AI center navigation, session isolation and opt-in dispatch."""
 
 from unittest.mock import patch
+import json
 import pytest
 
 from streamlit.testing.v1 import AppTest
@@ -8,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 from rail_vehicle.ai.center_state import current_context, register_context
 from rail_vehicle.ai.config import AIConfig
 from rail_vehicle.ai.context import build_single_batch_payload
-from rail_vehicle.ai.provider import AIProviderUnavailable, FakeProvider
+from rail_vehicle.ai.provider import AIProviderUnavailable, FakeProvider, input_fingerprint
 from rail_vehicle.ai.schemas import collect_evidence_metadata
 from rail_vehicle.anomaly import detect_anomalies
 from rail_vehicle.dynamics import analyze_run_data
@@ -429,7 +430,8 @@ def test_axis_mismatch_explains_failure_and_keeps_evidence_available_offline(mon
 
         app.selectbox(key="ai_center_evidence_single").set_value(event_id).run()
         assert not app.exception
-        assert "开始时间 UTC" in app.dataframe[0].value["指标"].tolist()
+        frame = app.dataframe[0].value.set_index("指标")
+        assert frame.loc["开始时间", "值 / 单位"] == "2026-10-08 12:00:01 UTC（本地 20:00:01 UTC+8）"
         assert "ai_single_batch_result" not in app.session_state
         assert provider.calls == 1
 
@@ -485,3 +487,78 @@ def test_timeout_change_clears_previous_failure_without_retrying():
         assert not any("请求超时" in item.value for item in app.warning)
         assert "ai_single_batch_result" not in app.session_state
         factory.assert_called_once()
+
+
+def test_request_preview_and_mismatched_sentence_are_visible_without_saving():
+    from tests.test_ai_ui import valid_response
+    payload = payload_fixture()
+    output = valid_response(payload)
+    output["summary"]["text"] = "平均速度为 25 km/h。平均速度为 250 km/h。"
+    config = AIConfig(enabled=True, provider="deepseek", model="mock", api_key="private-test-key")
+    provider = FakeProvider(output)
+    with patch.object(ai_center.AIConfig, "from_sources", return_value=config), \
+         patch.object(ai_center, "create_configured_provider", return_value=provider):
+        app = AppTest.from_function(center_app).run()
+        body = app.code[0].value
+        request = json.loads(body)
+        aggregate = request["input"][1]["content"][0]["text"].split("已计算分析上下文：\n", 1)[1]
+        assert json.loads(aggregate) == payload
+        assert request["model"] == "mock" and "private-test-key" not in body
+        assert any(f"{len(body.encode('utf-8')):,} 字节" in item.value for item in app.caption)
+        assert provider.calls == 0
+        app.button(key="ai_center_generate").click().run()
+        assert not app.exception
+        assert any(item.value == "平均速度为 25 km/h。" for item in app.text)
+        assert any("平均速度为 250 km/h。" in item.value and "未核符" in item.value for item in app.warning)
+        assert not any(item.key == "ai_center_save_history" for item in app.button)
+        assert app.session_state["ai_single_batch_result"]["numerical_validation"] == "unverified"
+
+
+def test_expired_context_disables_request_and_demo_keeps_warning(monkeypatch):
+    from rail_vehicle.ai import center_state
+    config = AIConfig(enabled=True, model="mock", api_key="placeholder")
+    with patch.object(ai_center.AIConfig, "from_sources", return_value=config), \
+         patch.object(ai_center, "create_configured_provider") as factory:
+        app = AppTest.from_function(center_app).run()
+        assert not app.button(key="ai_center_generate").disabled
+        monkeypatch.setattr(center_state, "RULE_VERSION", "test-changed-rule")
+        app.run()
+        assert not app.exception
+        assert app.button(key="ai_center_generate").disabled
+        assert any(item.value == "证据已过期" for item in app.warning)
+        app.toggle(key="ai_center_demo").set_value(True).run()
+        assert not app.exception
+        assert any("虚构演示数据 · 非实际测量" in item.value for item in app.warning)
+        assert not app.code
+        app.selectbox(key="ai_demo_evidence_group").set_value("metric").run()
+        assert any("虚构演示数据 · 非实际测量" in item.value for item in app.warning)
+        factory.assert_not_called()
+
+
+def test_archived_fingerprint_round_trip_and_tamper_detection(tmp_path):
+    from rail_vehicle import db
+    from rail_vehicle.ai.center_state import evidence_settings_fingerprint
+    from rail_vehicle.ai.history import load_history, save_history
+    from rail_vehicle.ai.ui import selection_fingerprint
+    from tests.test_ai_ui import valid_response
+    target = tmp_path / "history.db"
+    db.init_db(target)
+    payload = payload_fixture()
+    period = payload["selection"]["selected_range_utc"]
+    selection = dict(vehicle_id=1, batch_id=2, selected_start=period["start"], selected_end=period["end"], threshold=1.)
+    fingerprint = evidence_settings_fingerprint(payload, selection)
+    result = dict(status="available", scope_validation="verified", analysis=valid_response(payload),
+                  input_fingerprint=input_fingerprint(payload), selection_fingerprint=selection_fingerprint(selection),
+                  evidence_settings_fingerprint=fingerprint,
+                  ai_metadata=dict(provider="deepseek", generated_at="2026-10-08T12:00:02Z"))
+    assert save_history(payload, selection, result, db_path=target)
+    _, saved_selection, saved_result = load_history(1, db_path=target)
+    assert saved_selection == selection
+    assert saved_result["evidence_settings_fingerprint"] == fingerprint
+    with db.get_connection(target) as connection:
+        row = connection.execute("SELECT selection_json FROM ai_analysis_history WHERE id=1").fetchone()
+        envelope = json.loads(row[0])
+        envelope["rule_version"] = "unexpected-version"
+        connection.execute("UPDATE ai_analysis_history SET selection_json=? WHERE id=1", (json.dumps(envelope),))
+    with pytest.raises(ValueError, match="证据设置指纹不一致"):
+        load_history(1, db_path=target)

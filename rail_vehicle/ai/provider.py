@@ -50,6 +50,11 @@ def safe_provider_error(exc: Exception) -> AIProviderUnavailable:
     return AIProviderUnavailable("service_error", "AI 服务暂时不可用，现有本地分析结果不受影响。")
 
 
+def serialize_request_json(payload: dict[str, Any]) -> str:
+    """Compact UTF-8 JSON, matching the transport's request body encoding."""
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
 def input_fingerprint(payload: dict[str, Any]) -> str:
     validate_input_payload(payload)
     canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)

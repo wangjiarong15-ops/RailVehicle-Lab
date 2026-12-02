@@ -68,8 +68,8 @@ class StatisticsDemoTests(unittest.TestCase):
             self.assertEqual(len(app.get("plotly_chart")), 1)
             text = " ".join(item.value for item in [*app.markdown, *app.caption])
             self.assertIn("基础结果说明（无需 AI）", [item.label for item in app.expander])
-            self.assertIn("5 条（4.17%）", text)
-            self.assertIn("2 个按方向合并", text)
+            self.assertIn("5 行（4.17%）", text)
+            self.assertIn("2 段按方向合并", text)
             self.assertFalse(any("生成 AI" in button.label for button in app.button))
             self.ai.assert_not_called()
 
@@ -80,11 +80,11 @@ class StatisticsDemoTests(unittest.TestCase):
         metrics = {metric.label: metric.value for metric in app.metric}
         self.assertEqual(metrics["通道超阈次数"], "5")
         self.assertEqual(metrics["超阈值观测（按行去重）"], "5")
-        self.assertEqual(metrics["统计异常区段"], "2")
+        self.assertEqual(metrics["超阈区段"], "2")
         app.number_input(key="demo_analysis_threshold").set_value(10.).run()
         self.assertFalse(app.exception)
         self.assertEqual({metric.label: metric.value for metric in app.metric}["通道超阈次数"], "0")
-        self.assertTrue(any("0 条（0.00%）" in item.value for item in app.markdown))
+        self.assertTrue(any("0 行（0.00%）" in item.value for item in app.markdown))
         self.assertEqual(len(app.get("plotly_chart")), 0)
 
     def test_workspace_event_evidence_and_pdf_share_current_fictional_scope(self):
@@ -158,7 +158,7 @@ class StatisticsDemoTests(unittest.TestCase):
         self.assertEqual(app.selectbox(key="demo_dynamics_batch_id").value, -2)
         self.assertEqual(app.time_input(key="analysis_end_time_-1_-2").value, time(9, 31, 15))
         self.assertEqual(app.number_input(key="demo_analysis_threshold").value, 1.1)
-        self.assertTrue(any("76 条观测 · 2 个规则异常区段" in item.value for item in app.markdown))
+        self.assertTrue(any("76 行观测 · 2 段超阈区段" in item.value for item in app.markdown))
         self.assertNotIn("demo_analysis_report_pdf", app.session_state)
 
     def test_timerange_recalculates_and_empty_range_preserves_private_cache(self):

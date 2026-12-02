@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any, Callable
 
 from rail_vehicle.ai.config import AIConfig
-from rail_vehicle.ai.provider import AIProviderUnavailable, Provider, safe_provider_error
+from rail_vehicle.ai.provider import AIProviderUnavailable, Provider, safe_provider_error, serialize_request_json
 from rail_vehicle.ai.prompts import build_evidence_reference_instructions
 from rail_vehicle.ai.schemas import CLAIM_SCOPE_SCHEMA, validate_input_payload
 
@@ -153,6 +152,41 @@ def _analysis_output_schema(*, strict_compatible: bool = False) -> dict[str, Any
     return schema
 
 
+def build_openai_request(payload: dict[str, Any], model: str) -> dict[str, Any]:
+    """Build the JSON body shared by preview and dispatch."""
+    prompt = (
+        "请基于给定的已计算指标生成简洁的轨道车辆运行统计分析。"
+        "只描述输入支持的观测；所有结论至少引用一个 evidence_id。"
+        "可能原因只能作为假设，不得判断车辆故障、安全事故或法规合规。"
+        "不得重新计算指标；对于批次对比，不得自行计算差值或变化百分比，只解释输入已提供的批次结果。"
+        "严格输出指定 JSON 结构。\n\n"
+        + build_evidence_reference_instructions(payload)
+        + "\n"
+        + "已计算分析上下文：\n"
+        + serialize_request_json(payload)
+    )
+    return dict(
+        model=model,
+        input=[
+            {
+                "role": "system",
+                "content": [{"type": "input_text", "text": "你是严谨的车辆运行数据分析助手。不得重算指标或引入未提供事实。"}],
+            },
+            {"role": "user", "content": [{"type": "input_text", "text": prompt}]},
+        ],
+        text={
+            "format": {
+                "type": "json_schema",
+                "name": "rail_vehicle_analysis",
+                "strict": True,
+                "schema": _analysis_output_schema(strict_compatible=True),
+            }
+        },
+        max_output_tokens=MAX_OUTPUT_TOKENS,
+        store=False,
+    )
+
+
 class OpenAIResponsesProvider:
     """Calls OpenAI Responses with only a validated, preassembled context."""
 
@@ -187,39 +221,9 @@ class OpenAIResponsesProvider:
         if not self._config.model:
             raise AIProviderUnavailable("missing_model", "未配置 AI_MODEL，AI 分析不可用。")
 
-        prompt = (
-            "请基于给定的已计算指标生成简洁的轨道车辆运行统计分析。"
-            "只描述输入支持的观测；所有结论至少引用一个 evidence_id。"
-            "可能原因只能作为假设，不得判断车辆故障、安全事故或法规合规。"
-            "不得重新计算指标；对于批次对比，不得自行计算差值或变化百分比，只解释输入已提供的批次结果。"
-            "严格输出指定 JSON 结构。\n\n"
-            + build_evidence_reference_instructions(payload)
-            + "\n"
-            + "已计算分析上下文：\n"
-            + json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-        )
         try:
             client = self._client if self._client is not None else self._client_factory(self._config)
-            response = client.responses.create(
-                model=self._config.model,
-                input=[
-                    {
-                        "role": "system",
-                        "content": [{"type": "input_text", "text": "你是严谨的车辆运行数据分析助手。不得重算指标或引入未提供事实。"}],
-                    },
-                    {"role": "user", "content": [{"type": "input_text", "text": prompt}]},
-                ],
-                text={
-                    "format": {
-                        "type": "json_schema",
-                        "name": "rail_vehicle_analysis",
-                        "strict": True,
-                        "schema": _analysis_output_schema(strict_compatible=True),
-                    }
-                },
-                max_output_tokens=MAX_OUTPUT_TOKENS,
-                store=False,
-            )
+            response = client.responses.create(**build_openai_request(payload, self._config.model))
         except Exception as exc:
             raise safe_provider_error(exc) from None
 
@@ -256,6 +260,16 @@ class OpenAIResponsesProvider:
                 diagnostics=diagnostics,
             )
         return output_text
+
+
+def build_evidence_request(payload: dict[str, Any], config: AIConfig) -> dict[str, Any]:
+    if config.provider == "openai":
+        return build_openai_request(payload, config.model)
+    if config.provider == "deepseek":
+        from rail_vehicle.ai.deepseek_provider import build_deepseek_request
+
+        return build_deepseek_request(payload, config.model)
+    raise AIProviderUnavailable("provider", "当前 AI_PROVIDER 不受支持。")
 
 
 def create_configured_provider(config: AIConfig | None = None) -> Provider:

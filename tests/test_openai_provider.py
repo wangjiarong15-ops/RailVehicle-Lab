@@ -13,6 +13,7 @@ from rail_vehicle.ai.openai_provider import (
     MAX_RETRIES,
     OpenAIResponsesProvider,
     _analysis_output_schema,
+    build_evidence_request,
 )
 from rail_vehicle.ai.provider import AIAnalysisService, FakeProvider
 from rail_vehicle.ai.prompts import (
@@ -139,13 +140,13 @@ class OpenAIProviderTests(unittest.TestCase):
         context = payload()
         response_text = json.dumps(valid_output(context), ensure_ascii=False)
         responses = MockResponses(output_text=response_text)
-        provider = OpenAIResponsesProvider(
-            AIConfig(provider="openai", enabled=True, model="configured-model-x", timeout=9, api_key="never-log-this"),
-            client=types.SimpleNamespace(responses=responses),
-        )
+        config = AIConfig(provider="openai", enabled=True, model="configured-model-x", timeout=9,
+                          api_key="never-log-this")
+        provider = OpenAIResponsesProvider(config, client=types.SimpleNamespace(responses=responses))
         result = AIAnalysisService(provider).analyze(context)
 
         self.assertEqual(result["status"], "available")
+        self.assertEqual(responses.calls[0], build_evidence_request(context, config))
         self.assertEqual(responses.calls[0]["model"], "configured-model-x")
         self.assertEqual(responses.calls[0]["max_output_tokens"], MAX_OUTPUT_TOKENS)
         self.assertEqual(responses.calls[0]["max_output_tokens"], 3000)

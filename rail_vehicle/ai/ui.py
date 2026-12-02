@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any, Callable
 
 from rail_vehicle.ai.config import AIConfig
-from rail_vehicle.ai.evidence_view import evidence_detail_catalog
+from rail_vehicle.ai.evidence_view import (AXIS_NAMES, CATEGORY_NAMES, batch_ref_name, display_evidence_rows,
+                                           evidence_detail_catalog, review_claim_sentences)
 from rail_vehicle.deployment import public_demo_enabled
 from rail_vehicle.ai.provider import (
     AIAnalysisService,
@@ -99,10 +101,6 @@ def request_ai_analysis(
         return {"status": "unavailable", "code": "service_error", "message": "AI 服务暂时不可用，请稍后重试。"}
 
 
-_AXIS_NAMES = {
-    "lateral": "横向", "vertical": "垂向", "longitudinal": "纵向",
-    "not_applicable": "不适用", "mixed": "多轴向",
-}
 _STRUCTURE_SECTIONS = {
     "root": "整体", "summary": "摘要", "observations": "观察",
     "possible_causes": "可能原因", "further_checks": "检查建议", "limitations": "局限说明",
@@ -136,10 +134,10 @@ def status_message(result: dict[str, Any]) -> str:
             declared = diagnostics.get("declared_axis")
             expected = diagnostics.get("expected_axis")
             if (
-                isinstance(declared, str) and declared in _AXIS_NAMES
-                and isinstance(expected, str) and expected in _AXIS_NAMES
+                isinstance(declared, str) and declared in AXIS_NAMES
+                and isinstance(expected, str) and expected in AXIS_NAMES
             ):
-                message += f" AI 填写：{_AXIS_NAMES[declared]}；引用证据：{_AXIS_NAMES[expected]}。"
+                message += f" AI 填写：{AXIS_NAMES[declared]}；引用证据：{AXIS_NAMES[expected]}。"
         return message + " 可在「核查证据」中查看本地计算结果，无需再次请求 AI。"
     if result.get("status") == "validation_failed":
         code_messages = {
@@ -222,7 +220,8 @@ def status_message(result: dict[str, Any]) -> str:
     return message
 
 
-def render_validated_result(result: dict[str, Any], payload: dict[str, Any], st_module: Any) -> bool:
+def render_validated_result(result: dict[str, Any], payload: dict[str, Any], st_module: Any, *,
+                            review_numbers: bool = False, batch_labels=None) -> bool:
     """Render only after rechecking the output against this exact input context."""
     try:
         if result.get("input_fingerprint") != input_fingerprint(payload):
@@ -240,55 +239,72 @@ def render_validated_result(result: dict[str, Any], payload: dict[str, Any], st_
     if has_unverified_claim_scopes(analysis):
         st_module.warning("旧格式兼容：证据范围未验证（类别、轴向和批次范围未核对）。")
 
+    def render_text(claim, field="text", prefix="", suffix=""):
+        value = claim[field]
+        reviewed = list(review_claim_sentences(value, claim, details)) if review_numbers else []
+        if not any(issues for _, issues in reviewed):
+            st_module.text(f"{prefix}{value}{suffix}")
+            return
+        for index, (sentence, issues) in enumerate(reviewed):
+            line = (prefix if index == 0 else "") + sentence + (suffix if index == len(reviewed) - 1 else "")
+            if issues:
+                escaped = re.sub(r"([\\`*_{}\[\]()<>!|])", r"\\\1", line)
+                st_module.warning(f"{escaped}\n\n" + " · ".join(issues))
+            else:
+                st_module.text(line)
+
+    def render_evidence(claim, label):
+        _render_evidence(st_module, claim, details, label, batch_labels)
+
     st_module.markdown("**核心结论**")
-    st_module.text(analysis["summary"]["text"])
-    _render_evidence(st_module, analysis["summary"], details, "核心结论")
+    render_text(analysis["summary"])
+    render_evidence(analysis["summary"], "核心结论")
 
     st_module.markdown("**主要观察**")
     if analysis["observations"]:
         for index, observation in enumerate(analysis["observations"], start=1):
-            st_module.text(f"{index}. {observation['text']}")
-            _render_evidence(st_module, observation, details, f"主要观察 {index}")
+            render_text(observation, prefix=f"{index}. ")
+            render_evidence(observation, f"主要观察 {index}")
     else:
         st_module.caption("暂无主要观察。")
 
     st_module.markdown("**可能原因**")
     if analysis["possible_causes"]:
         for index, cause in enumerate(analysis["possible_causes"], start=1):
-            st_module.text(f"{cause['text']}（待核实的假设：{cause['qualification']}）")
-            _render_evidence(st_module, cause, details, f"可能原因 {index}")
+            render_text(cause, suffix=f"（待核实的假设：{cause['qualification']}）")
+            render_evidence(cause, f"可能原因 {index}")
     else:
         st_module.caption("暂无可能原因假设。")
 
     st_module.markdown("**建议进一步检查**")
     if analysis["further_checks"]:
         for index, check in enumerate(analysis["further_checks"], start=1):
-            st_module.text(f"建议：{check['action']}")
-            st_module.text(f"依据：{check['reason']}")
-            _render_evidence(st_module, check, details, f"建议检查 {index}")
+            render_text(check, "action", prefix="建议：")
+            render_text(check, "reason", prefix="依据：")
+            render_evidence(check, f"建议检查 {index}")
     else:
         st_module.caption("暂无进一步检查建议。")
 
     st_module.markdown("**局限性**")
     if analysis["limitations"]:
         for index, limitation in enumerate(analysis["limitations"], start=1):
-            st_module.text(limitation["text"])
-            _render_evidence(st_module, limitation, details, f"局限性 {index}")
+            render_text(limitation)
+            render_evidence(limitation, f"局限性 {index}")
     else:
         st_module.caption("暂无补充局限性说明。")
     return True
 
 
-def _render_evidence(st_module: Any, claim: dict, details: dict, label: str) -> None:
+def _render_evidence(st_module: Any, claim: dict, details: dict, label: str, batch_labels=None) -> None:
     evidence_ids = claim["evidence_ids"]
     st_module.caption("证据：" + " · ".join(evidence_ids))
     with st_module.expander(f"核查证据 · {label}", expanded=False):
         scope = claim.get("claim_scope")
         if scope:
-            st_module.caption(f"声明范围已核对：{scope['category']} / {scope['axis']} / "
-                              + ("、".join(scope["batch_refs"]) or "不归属单一批次"))
+            st_module.caption(f"声明范围已核对：{CATEGORY_NAMES[scope['category']]} / {AXIS_NAMES[scope['axis']]} / "
+                              + ("、".join(batch_ref_name(ref, batch_labels) for ref in scope["batch_refs"]) or "不归属单一批次"))
         else:
             st_module.warning("旧格式：本条结论的类别、轴向和批次范围未验证。")
-        st_module.dataframe([row for eid in evidence_ids for row in details[eid]],
+        st_module.dataframe(display_evidence_rows([row for eid in evidence_ids for row in details[eid]], batch_labels),
                             hide_index=True, width="stretch")
         st_module.caption("以上为当前输入的 Python 聚合事实；范围匹配不证明结论的语义或因果关系正确。")

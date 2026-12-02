@@ -10,12 +10,14 @@ def render_sampling_quality(samples: list[dict], *, key: str) -> dict:
     with st.expander("采样检查规则 · 可调整", expanded=False):
         columns = st.columns(2)
         expected = columns[0].number_input(
-            "预期采样间隔（秒，0 表示自动）", min_value=0., value=0., step=0.01,
+            "预期采样间隔（秒，0 表示自动）", min_value=0.,
+            value=None if f"{key}_expected_interval" in st.session_state else 0., step=0.01,
             format="%.6f", key=f"{key}_expected_interval",
             help="已知采集频率时建议手动填写。例如 100 Hz 对应 0.01 秒。",
         )
         multiplier = columns[1].number_input(
-            "长间隔判定倍数", min_value=1.1, value=3., step=0.5,
+            "长间隔判定倍数", min_value=1.1,
+            value=None if f"{key}_gap_multiplier" in st.session_state else 3., step=0.5,
             key=f"{key}_gap_multiplier",
         )
     review = review_sampling_timestamps(

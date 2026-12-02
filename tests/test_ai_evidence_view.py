@@ -6,13 +6,37 @@ import unittest
 
 from streamlit.testing.v1 import AppTest
 
-from rail_vehicle.ai.evidence_view import evidence_detail_catalog
+from rail_vehicle.ai.evidence_view import display_evidence_rows, evidence_detail_catalog, review_claim_sentences
 from rail_vehicle.ai.provider import input_fingerprint
 from rail_vehicle.ai.ui import render_validated_result
+from rail_vehicle.timestamp_utils import format_evidence_timestamp
 from test_ai_ui import single_payload, comparison_payload, valid_response, RenderRecorder
 
 
 class EvidenceViewTests(unittest.TestCase):
+    def test_display_labels_and_utc_normalization_preserve_raw_evidence(self):
+        details = evidence_detail_catalog(single_payload())
+        rows = details["event.lateral.001"]
+        display = display_evidence_rows(rows)
+        self.assertEqual(display[-1]["单位"], "m/s²")
+        self.assertEqual(display[0]["类别"], "异常区段")
+        self.assertEqual(display[0]["轴向"], "横向")
+        self.assertEqual(display[0]["批次范围"], "批次 1")
+        self.assertEqual(rows[-1]["单位"], "m/s^2")
+        self.assertEqual(format_evidence_timestamp("2026-10-09T02:05:06.1234+08:00"),
+                         "2026-10-08 18:05:06 UTC（本地 02:05:06 UTC+8）")
+
+    def test_numeric_check_binds_name_unit_and_inline_citation(self):
+        details = evidence_detail_catalog(single_payload())
+        claim = {"evidence_ids": ["metric.speed.mean", "metric.speed.maximum"]}
+        value = details["metric.speed.maximum"][0]["值"]
+        sentences = list(review_claim_sentences(f"平均速度为 {value} km/h。最大速度为 {value} km/h。"
+                                                f"最大速度为 {value} mph。引用metric.speed.unknown。", claim, details))
+        self.assertTrue(sentences[0][1])
+        self.assertFalse(sentences[1][1])
+        self.assertTrue(sentences[2][1])
+        self.assertIn("metric.speed.unknown", sentences[3][1][0])
+
     def test_metric_uses_current_value_and_validator_metadata_without_mutation(self):
         payload = single_payload()
         payload["metrics"][0]["value"] = 123.456

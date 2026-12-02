@@ -25,7 +25,7 @@ from reportlab.platypus import (
 )
 
 from rail_vehicle.presentation import SYNTHETIC_BADGE, is_synthetic
-from rail_vehicle.timestamp_utils import parse_iso_timestamp
+from rail_vehicle.timestamp_utils import format_evidence_timestamp, parse_iso_timestamp
 from reportlab.graphics.shapes import Drawing, String
 from reportlab.graphics.charts.lineplots import LinePlot
 from reportlab.lib.colors import HexColor
@@ -36,6 +36,7 @@ from rail_vehicle.anomaly import EVENT_DURATION_NOTE, EVENT_MERGE_NOTE
 from rail_vehicle.calibration_check import REFERENCE_STATUS, UNCERTAINTY_STATUS
 from rail_vehicle.data_quality import analyze_sampling_times, review_sampling_timestamps
 from rail_vehicle.engineering_intake import CONFIG_LABELS
+from rail_vehicle.review_labels import threshold_event_label
 
 
 REPORT_TITLE = "轨道车辆运行与动力学分析报告"
@@ -56,7 +57,7 @@ def _validated_ai_section(
         return None
     if ai_context.get("analysis_type") != expected_type:
         return None
-    if ai_result.get("status") != "available":
+    if ai_result.get("status") != "available" or ai_result.get("numerical_validation") == "unverified":
         return None
     scope_validation = ai_result.get("scope_validation")
     if scope_validation not in (None, "verified", "legacy_unverified"):
@@ -105,7 +106,7 @@ def _append_ai_section(
 ) -> None:
     story.append(_paragraph(f"{section_number}、AI 辅助解读", heading_style))
     if ai_section is None:
-        story.append(_paragraph("AI 辅助解读未生成，本报告仍包含完整的统计分析与异常检测结果。", body_style))
+        story.append(_paragraph("AI 辅助解读未生成，本报告仍包含完整的统计分析与阈值超限复核结果。", body_style))
         return
 
     story.append(_paragraph(AI_SAFETY_NOTE, small_style))
@@ -118,7 +119,7 @@ def _append_ai_section(
         _table(
             [
                 ["AI Provider", "AI Model", "AI 生成时间", "AI 分析状态"],
-                [ai_section["provider"], ai_section["model"], ai_section["generated_at"], ai_section["status"]],
+                [ai_section["provider"], ai_section["model"], format_evidence_timestamp(ai_section["generated_at"]), ai_section["status"]],
             ],
             [content_width * 0.18, content_width * 0.22, content_width * 0.40, content_width * 0.20],
             small_style,
@@ -223,7 +224,8 @@ def _timestamp_text(value: Any) -> str:
     if isinstance(value, datetime):
         if value.tzinfo is None:
             value = value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        pattern = "%Y-%m-%d %H:%M:%S.%f UTC" if value.microsecond else "%Y-%m-%d %H:%M:%S UTC"
+        return value.astimezone(timezone.utc).strftime(pattern)
     return str(value)
 
 
@@ -535,7 +537,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         content_width = page_width - document.leftMargin - document.rightMargin
         story: list[Any] = [
             _paragraph(report.get("title", REPORT_TITLE), title_style),
-            _paragraph(f"报告生成时间：{report['generated_at']}", body_style),
+            _paragraph(f"报告生成时间：{format_evidence_timestamp(report['generated_at'])}", body_style),
             Spacer(1, 4 * mm),
         ]
 
@@ -553,9 +555,11 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
                     ["车辆长度（m）", vehicle.get("vehicle_length_m", "未记录"), "车辆质量（kg）", vehicle.get("mass_kg", "未记录")],
                     ["轴数", vehicle.get("axle_count", "未记录"), "转向架数量", vehicle.get("bogie_count", "未记录")],
                     ["最高运行速度（km/h）", vehicle.get("max_speed_kmh", "未记录"), "分析批次", f"{batch['file_name']}（#{batch['id']}）"],
-                    ["筛选开始时间", report["filter_range"]["start"], "筛选结束时间", report["filter_range"]["end"]],
-                    ["实际数据开始时间", report["data_range"]["start"], "实际数据结束时间", report["data_range"]["end"]],
-                    ["数据点数量", report["sample_count"], "批次导入时间", batch.get("imported_at", "未记录")],
+                    ["筛选开始时间", format_evidence_timestamp(report["filter_range"]["start"], preserve_fraction=True),
+                     "筛选结束时间", format_evidence_timestamp(report["filter_range"]["end"], preserve_fraction=True)],
+                    ["实际数据开始时间", format_evidence_timestamp(report["data_range"]["start"], preserve_fraction=True),
+                     "实际数据结束时间", format_evidence_timestamp(report["data_range"]["end"], preserve_fraction=True)],
+                    ["数据量（行）", report["sample_count"], "批次导入时间", format_evidence_timestamp(batch.get("imported_at"))],
                 ],
                 [content_width * 0.18, content_width * 0.32, content_width * 0.18, content_width * 0.32],
                 small_style, header_style,
@@ -570,7 +574,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
             if intake := provenance["intake"]:
                 declared, quality = intake["manifest"], intake["quality"]
                 story.append(_paragraph(f"接入声明 {declared['sample_rate_hz']:g} Hz · 时基 {declared['time_basis']}。"
-                                        f"全文件筛查记录 {quality['duplicate_timestamp_rows']} 条重复时刻、"
+                                        f"全文件筛查记录 {quality['duplicate_timestamp_rows']} 行重复时刻、"
                                         f"{quality['short_interval_count']} 处短间隔及 {quality['long_gap_count']} 处长间隔。"
                                         "时钟漂移证据不足。", small_style))
             evidence_labels = {**CONFIG_LABELS, "verified": "轴向已登记核验", "unverified": "待核验", "unknown": "核验未知"}
@@ -583,7 +587,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
 
         if replay_rows := report.get("replay_rows"):
             first, last = replay_rows
-            story.append(_paragraph(f"三维回放窗口：按批次时间排序的第 {first:,}–{last:,} 条观测。", body_style))
+            story.append(_paragraph(f"三维回放窗口：按批次时间排序的第 {first:,}–{last:,} 行观测。", body_style))
 
         story.append(_paragraph("二、运行速度统计", heading_style))
         speed = report["speed"]
@@ -624,7 +628,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         )
 
         threshold = report["threshold"]
-        story.append(_paragraph("四、阈值统计与异常事件", heading_style))
+        story.append(_paragraph("四、阈值超限复核与超阈区段", heading_style))
         story.append(
             _paragraph(
                 f"加速度绝对值阈值：|a| > {threshold['value']:.4f} m/s^2。",
@@ -634,7 +638,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         story.append(
             _table(
                 [
-                    ["统计范围", "超阈值样本数", "样本占比"],
+                    ["统计范围", "超阈值样本数（行）", "样本占比"],
                     ["横向加速度", threshold["lateral"]["count"], f"{threshold['lateral']['percentage']:.2f}%"],
                     ["垂向加速度", threshold["vertical"]["count"], f"{threshold['vertical']['percentage']:.2f}%"],
                     ["任一方向（去重）", threshold["either"]["count"], f"{threshold['either']['percentage']:.2f}%"],
@@ -646,23 +650,24 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         events = report["anomaly_events"]
         story.append(Spacer(1, 2 * mm))
         channel_count = threshold["lateral"]["count"] + threshold["vertical"]["count"]
-        story.append(_paragraph(f"异常区段 {len(events)} 个（按方向） · 通道超阈 {channel_count} 次 · "
-                                f"超阈值观测 {threshold['either']['count']} 条（按行去重）。", body_style))
-        event_rows = [["异常类型", "开始时间", "结束时间", "首末样本间隔（秒）", "最大绝对值（m/s^2）", "样本数"]]
+        story.append(_paragraph(f"超阈区段 {len(events)} 段（按方向） · 通道超阈 {channel_count} 次 · "
+                                f"超阈值观测 {threshold['either']['count']} 行（按行去重）。", body_style))
+        event_rows = [["区段类型", "开始时间", "结束时间", "首末间隔（秒）", "绝对峰值\n（m/s²）", "样本数（行）"]]
         for event in events:
             event_rows.append(
                 [
-                    event["type"], event["start_timestamp"], event["end_timestamp"],
+                    threshold_event_label(event), format_evidence_timestamp(event["start_timestamp"], preserve_fraction=True),
+                    format_evidence_timestamp(event["end_timestamp"], preserve_fraction=True),
                     f"{event['duration_seconds']:.3f}",
                     f"{event['maximum_absolute_value']:.4f}", event["sample_count"],
                 ]
             )
         if not events:
-            event_rows.append(["无统计异常事件", "-", "-", "-", "-", "0"])
+            event_rows.append(["无超阈区段", "-", "-", "-", "-", "0"])
         story.append(
             _table(
                 event_rows,
-                [content_width * ratio for ratio in (0.23, 0.20, 0.20, 0.13, 0.15, 0.09)],
+                [content_width * ratio for ratio in (0.16, 0.245, 0.245, 0.13, 0.135, 0.085)],
                 small_style, header_style,
             )
         )
@@ -673,7 +678,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         )
         story.append(
             _paragraph(
-                "本报告为运行数据的基础动力学统计分析及规则异常检测结果，不构成法规合规、安全结论或车辆故障诊断。",
+                "本报告为运行数据的基础动力学统计分析及阈值超限复核结果，不构成法规合规、安全结论或车辆故障诊断。",
                 small_style,
             )
         )
@@ -687,16 +692,16 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
             source = "内置虚构演示（非实际测量）" if comparison["fictional"] else "历史运行批次"
             story.append(_paragraph(
                 f"{source} · 加速度绝对值阈值 {comparison['threshold']:g} m/s^2 · {speed_filter} · "
-                f"两条记录的速度差 {abs(anomaly['speed_kmh'] - reference['speed_kmh']):.3f} km/h。", body_style,
+                f"两行记录的速度差 {abs(anomaly['speed_kmh'] - reference['speed_kmh']):.3f} km/h。", body_style,
             ))
-            rows = [["角色", "批次行", "UTC 时间", "速度 km/h", "横向 m/s^2", "垂向 m/s^2"]]
-            for label, sample in (("异常观测", anomaly), ("未超阈值参照", reference)):
-                rows.append([label, sample["row"], sample["timestamp"], f"{sample['speed_kmh']:.3f}",
+            rows = [["角色", "批次行", "观测时间", "速度 km/h", "横向 m/s²", "垂向 m/s²"]]
+            for label, sample in (("超阈观测", anomaly), ("未超阈值参照", reference)):
+                rows.append([label, sample["row"], format_evidence_timestamp(sample["timestamp"]), f"{sample['speed_kmh']:.3f}",
                              f"{sample['lateral_accel']:.4f}", f"{sample['vertical_accel']:.4f}"])
             story.append(_table(rows, [content_width * ratio for ratio in (.18, .08, .26, .16, .16, .16)],
                                 small_style, header_style))
             story.append(_paragraph(
-                "只附已核对的两条观测。三维姿态是示意；参照未超阈值或速度相近，不能证明车辆安全或运行工况相同。",
+                "只附已核对的两行观测。三维姿态是示意；参照未超阈值或速度相近，不能证明车辆安全或运行工况相同。",
                 small_style,
             ))
 
@@ -737,7 +742,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
                 _paragraph(f"源 CSV SHA-256　{calibration['source_sha256']}", small_style),
                 _paragraph(f"参考 CSV SHA-256　{calibration['reference_sha256']}", small_style),
                 *uncertainty_lines,
-                _paragraph("运行统计与异常定位沿用源 CSV 读数和原时间。复核使用登记的轴向、增益、偏置与时基，"
+                _paragraph("运行统计与超阈定位沿用源 CSV 读数和原时间。复核使用登记的轴向、增益、偏置与时基，"
                            "结论仅覆盖配对点及设定阈值。逐点原始行号、读数和时差见复核 JSON。", small_style),
             ]))
 
@@ -799,10 +804,11 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
             ))
             if quality["long_gaps"]:
                 gaps = quality["long_gaps"][:20]
-                story.append(_paragraph("长采样间隔明细（UTC）", heading_style))
-                rows = [["开始时刻（UTC）", "结束时刻（UTC）", "间隔（秒）"]]
+                story.append(_paragraph("长采样间隔明细", heading_style))
+                rows = [["开始时刻", "结束时刻", "间隔（秒）"]]
                 rows.extend([
-                    [_timestamp_text(gap["start_timestamp"]), _timestamp_text(gap["end_timestamp"]),
+                    [format_evidence_timestamp(gap["start_timestamp"], preserve_fraction=True),
+                     format_evidence_timestamp(gap["end_timestamp"], preserve_fraction=True),
                      f"{gap['interval_seconds']:.6g}"] for gap in gaps
                 ])
                 story.append(_table(rows, [content_width * .41, content_width * .41, content_width * .18], small_style, header_style))
@@ -816,7 +822,7 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         if len(samples) > MAX_CHART_POINTS:
             chart_intro.append(
                 _paragraph(
-                    f"每张曲线最多等距显示 {MAX_CHART_POINTS} 个点以保持 PDF 清晰度；统计结果仍使用全部 {len(samples)} 条筛选后数据。",
+                    f"每张曲线最多等距显示 {MAX_CHART_POINTS} 个点以保持 PDF 清晰度；统计结果仍使用全部 {len(samples)} 行筛选后数据。",
                     small_style,
                 )
             )
@@ -910,14 +916,14 @@ def generate_batch_comparison_report_pdf(report: dict[str, Any], *, synthetic=Fa
         content_width = page_width - document.leftMargin - document.rightMargin
         story: list[Any] = [
             _paragraph(report["title"], title_style),
-            _paragraph(f"报告生成时间：{report['generated_at']}", body_style),
+            _paragraph(f"报告生成时间：{format_evidence_timestamp(report['generated_at'])}", body_style),
             _paragraph(AI_SAFETY_NOTE, small_style),
             Spacer(1, 3 * mm),
         ]
         if synthetic:
             story.insert(1, _paragraph(SYNTHETIC_BADGE, label_style))
         metric_labels = (
-            ("sample_count", "数据点数量"),
+            ("sample_count", "数据量（行）"),
             ("mean_speed_kmh", "平均速度（km/h）"),
             ("maximum_speed_kmh", "最大速度（km/h）"),
             ("lateral_accel_rms", "横向加速度 RMS（m/s^2）"),

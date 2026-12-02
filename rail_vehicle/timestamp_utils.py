@@ -1,6 +1,6 @@
 """Consistent parsing helpers for ISO 8601 timestamps."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import re
 
 
@@ -24,3 +24,20 @@ def parse_iso_timestamp(value: str) -> datetime:
             raise
         seconds, digits, offset = fraction.groups()
         return datetime.fromisoformat(f"{seconds}.{digits.ljust(6, '0')}{offset or ''}")
+
+
+def format_evidence_timestamp(value: datetime | str | None, *, preserve_fraction: bool = False) -> str:
+    """Display a UTC instant alongside the fixed UTC+8 local clock."""
+    if value is None or value == "":
+        return "—"
+    if isinstance(value, str):
+        try:
+            value = parse_iso_timestamp(value.removesuffix(" UTC"))
+        except ValueError:
+            return value
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    utc = value.astimezone(timezone.utc)
+    local = utc.astimezone(timezone(timedelta(hours=8)))
+    clock = "%H:%M:%S.%f" if preserve_fraction and utc.microsecond else "%H:%M:%S"
+    return f"{utc:%Y-%m-%d} {utc.strftime(clock)} UTC（本地 {local.strftime(clock)} UTC+8）"

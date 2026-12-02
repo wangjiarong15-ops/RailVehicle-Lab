@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from rail_vehicle.ai.config import AIConfig, DEEPSEEK_DEFAULT_BASE_URL
 from rail_vehicle.ai.prompts import build_evidence_reference_instructions
-from rail_vehicle.ai.provider import AIProviderUnavailable, safe_provider_error
+from rail_vehicle.ai.provider import AIProviderUnavailable, safe_provider_error, serialize_request_json
 from rail_vehicle.ai.schemas import structured_analysis_schema, validate_input_payload
 
 
@@ -139,6 +139,48 @@ def _normalize_summary(output_text: str) -> str | dict[str, Any]:
     return output_text if summary is original else {**result, "summary": summary}
 
 
+def build_deepseek_request(payload: dict[str, Any], model: str) -> dict[str, Any]:
+    """Build the JSON body shared by preview and dispatch."""
+    prompt = (
+        "仅依据下方 Python 已计算上下文，生成简洁的轨道车辆运行统计分析。"
+        "在 summary.text 中写一个简短段落；summary 必须是 JSON 对象。"
+        "observations 最多 3 条，possible_causes 最多 1 条，"
+        "further_checks 最多 2 条，limitations 最多 1 条；每条尽量只写一个短句。"
+        "只写有依据的内容，不为填满列表而生成；无可靠内容时列表留空。"
+        "不得重复罗列已计算指标或自行重新计算。"
+        "可能原因只能作为待核实假设；不得判断车辆故障、安全事故或法规合规。"
+        "批次对比只解释已提供的结果，不计算差值或变化百分比。严格遵循 JSON Schema。\n\n"
+        + build_evidence_reference_instructions(payload)
+        + "\n"
+        + "已计算分析上下文：\n"
+        + serialize_request_json(payload)
+    )
+    return dict(
+        model=model or DEFAULT_DEEPSEEK_MODEL,
+        input=[
+            {
+                "role": "system",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": "你是严谨的车辆运行数据分析助手。不得重算指标或引入未提供事实。",
+                    }
+                ],
+            },
+            {"role": "user", "content": [{"type": "input_text", "text": prompt}]},
+        ],
+        reasoning={"effort": "none"},
+        text={
+            "format": {
+                "type": "json_schema",
+                "name": "rail_vehicle_analysis",
+                "schema": structured_analysis_schema(),
+            }
+        },
+        max_output_tokens=MAX_OUTPUT_TOKENS,
+    )
+
+
 class DeepSeekResponsesProvider:
     """Calls DeepSeek's Responses endpoint and hands output to shared validation."""
 
@@ -172,46 +214,9 @@ class DeepSeekResponsesProvider:
         if not self._config.api_key:
             raise AIProviderUnavailable("missing_api_key", "未配置 DeepSeek API Key，AI 分析不可用。")
 
-        prompt = (
-            "仅依据下方 Python 已计算上下文，生成简洁的轨道车辆运行统计分析。"
-            "在 summary.text 中写一个简短段落；summary 必须是 JSON 对象。"
-            "observations 最多 3 条，possible_causes 最多 1 条，"
-            "further_checks 最多 2 条，limitations 最多 1 条；每条尽量只写一个短句。"
-            "只写有依据的内容，不为填满列表而生成；无可靠内容时列表留空。"
-            "不得重复罗列已计算指标或自行重新计算。"
-            "可能原因只能作为待核实假设；不得判断车辆故障、安全事故或法规合规。"
-            "批次对比只解释已提供的结果，不计算差值或变化百分比。严格遵循 JSON Schema。\n\n"
-            + build_evidence_reference_instructions(payload)
-            + "\n"
-            + "已计算分析上下文：\n"
-            + json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-        )
         try:
             client = self._client if self._client is not None else self._client_factory(self._config)
-            response = client.responses.create(
-                model=self._config.model or DEFAULT_DEEPSEEK_MODEL,
-                input=[
-                    {
-                        "role": "system",
-                        "content": [
-                            {
-                                "type": "input_text",
-                                "text": "你是严谨的车辆运行数据分析助手。不得重算指标或引入未提供事实。",
-                            }
-                        ],
-                    },
-                    {"role": "user", "content": [{"type": "input_text", "text": prompt}]},
-                ],
-                reasoning={"effort": "none"},
-                text={
-                    "format": {
-                        "type": "json_schema",
-                        "name": "rail_vehicle_analysis",
-                        "schema": structured_analysis_schema(),
-                    }
-                },
-                max_output_tokens=MAX_OUTPUT_TOKENS,
-            )
+            response = client.responses.create(**build_deepseek_request(payload, self._config.model))
         except Exception as exc:
             raise safe_provider_error(exc) from None
 

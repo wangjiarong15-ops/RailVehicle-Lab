@@ -145,8 +145,8 @@ def build_ml_report(result, fingerprint, selection, *, generated_at=None, ai_con
     report["ranges"] = dict(参考开始=result["reference_start"], 参考结束=result["reference_end"],
                             检测开始=result["target_start"], 检测结束=result["target_end"])
     for field, label, unit in (
-        ("reference_count", "参考样本数", "条"), ("sample_count", "检测样本数", "条"),
-        ("ml_count", "模型标记样本数", "条"), ("rule_count", "规则标记样本数", "条"),
+        ("reference_count", "参考样本数", "行"), ("sample_count", "检测样本数", "行"),
+        ("ml_count", "模型标记样本数", "行"), ("rule_count", "规则标记样本数", "行"),
         ("contamination", "参考离群比例参数", "比例"), ("rule_threshold", "加速度规则阈值", "m/s^2"),
         ("score_threshold", "参考分布学习的分数阈值", "分数"),
         ("seed", "随机种子", ""), ("tree_count", "树数量", "棵"),
@@ -154,7 +154,7 @@ def build_ml_report(result, fingerprint, selection, *, generated_at=None, ai_con
         _fact(report, f"report.ml.{field}", label, result[field], unit)
     for key, label in (("both", "模型与规则均标记"), ("ml_only", "仅模型标记"),
                        ("rule_only", "仅规则标记"), ("neither", "两者均未标记")):
-        _fact(report, f"report.ml.count.{key}", label, result["counts"][key], "条")
+        _fact(report, f"report.ml.count.{key}", label, result["counts"][key], "行")
     records = result["records"]
     start = parse_iso_timestamp(records[0]["timestamp"])
     offsets = [(parse_iso_timestamp(row["timestamp"]) - start).total_seconds() for row in records]
@@ -177,13 +177,13 @@ def build_vibration_report(result, fingerprint, selection, *, generated_at=None,
     report["title"] = "轨道车辆探索性振动分析实验报告"
     report["ranges"] = dict(分析开始=result["timestamps_utc"][0], 分析结束=result["timestamps_utc"][-1])
     for field, label, unit in (
-        ("sample_count", "分析样本数", "条"), ("duration_seconds", "记录跨度", "s"),
+        ("sample_count", "分析样本数", "行"), ("duration_seconds", "记录跨度", "s"),
         ("sampling_rate_hz", "估算采样率", "Hz"), ("interval_deviation", "采样间隔最大相对偏差", "比例"),
         ("band_low", "频带下限", "Hz"), ("band_high", "频带上限", "Hz"),
         ("window_seconds", "滑动 RMS 窗口", "s"),
     ):
         _fact(report, f"report.vibration.{field}", label, result[field], unit)
-    _fact(report, "report.vibration.duplicate_rows", "重复 UTC 时间戳", result["sampling"]["duplicate_timestamp_rows"], "条")
+    _fact(report, "report.vibration.duplicate_rows", "重复 UTC 时间戳", result["sampling"]["duplicate_timestamp_rows"], "行")
     report["spectral_available"] = bool(result["spectral_available"])
     for field, axis in (("lateral_accel", "横向"), ("vertical_accel", "垂向")):
         channel = result["channels"][field]
@@ -208,7 +208,7 @@ def build_vibration_report(result, fingerprint, selection, *, generated_at=None,
     report["notes"] += list(result["issues"])
     report["notes"] += [
         "原始 RMS：加速度平方的均值再开平方；去均值 RMS：减去整段均值后，平方取均值再开平方。峰值因子=去均值绝对峰值/去均值 RMS，零振动时不定义。未做标准频率加权。",
-        "采样率为 UTC 时间戳唯一间隔中位数的倒数。频域要求无重复、间隔最大偏差≤1%、至少64条、频带严格低于奈奎斯特频率、至少最低频率5个周期。未自动重采样。",
+        "采样率为 UTC 时间戳唯一间隔中位数的倒数。频域要求无重复、间隔最大偏差≤1%、至少64行、频带严格低于奈奎斯特频率、至少最低频率5个周期。未自动重采样。",
         "Welch：周期 Hann 窗、50% 重叠、每段去均值。频带 RMS：频带内 PSD 求和、乘以频率间隔后开平方，存在频率分辨率与谱泄漏误差；主峰不用于推断故障部件。",
         "滑动 RMS 使用整段去均值信号。未实施标准舒适性等级、Sperling、重力/姿态校正或传感器测量链路验证。",
     ]

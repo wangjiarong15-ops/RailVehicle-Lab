@@ -214,6 +214,9 @@ def navigate(page, **settings):
             }
         if page == COMPARISON:
             st.session_state.update(st.session_state.get("rail_comparison_inputs", {}))
+        from rail_vehicle.analysis_context import queue_navigation
+        queue_navigation(st.session_state, page, explicit=bool(
+            set(settings) - {ANALYSIS_MODE, "workbench_analysis_source"}))
     st.session_state.update(settings)
     st.session_state["navigation_page"] = page
 
@@ -261,7 +264,7 @@ _WORKSPACE = ((HOME, "工作台首页", "space_dashboard"),
               (DATA_PAGES[0], "车辆管理", "train"), (DATA_PAGES[1], "数据导入", "upload_file"))
 _ENGINEERING = ((BOGIE, "三维转向架", "view_in_ar"), (SIMULATION, SIMULATION, "experiment"),
                 (TWIN, "数字孪生", "hub"), (COPILOT, "AI Copilot", "forum"), (REPORT, REPORT, "description"))
-_REVIEW = ((ANOMALIES, ANOMALIES, "warning"), (LINKED, LINKED, "timeline"),
+_REVIEW = ((ANOMALIES, "阈值超限复核", "warning"), (LINKED, LINKED, "timeline"),
            (COMPARISON, COMPARISON, "compare_arrows"), ("振动与平稳性分析", "振动与频谱", "waves"),
            (AI, "AI 证据解读", "fact_check"))
 _SPECIALTY = ((DEMO_DATA, "虚构数据分析", "science"), *zip(ADVANCED_PAGES, ADVANCED_PAGES,

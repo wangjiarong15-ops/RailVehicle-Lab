@@ -24,7 +24,9 @@ from rail_vehicle.ai.ui import (
 )
 from rail_vehicle.ai.provider import input_fingerprint
 from rail_vehicle.batch_comparison import compare_run_batches
-from rail_vehicle.timestamp_utils import parse_iso_timestamp
+from rail_vehicle.timestamp_utils import format_evidence_timestamp, parse_iso_timestamp
+from rail_vehicle import analysis_context
+from rail_vehicle.review_labels import batch_label, threshold_event_label
 from rail_vehicle.dynamics import analyze_run_data
 from rail_vehicle.anomaly import EVENT_DURATION_NOTE, EVENT_MERGE_NOTE, detect_anomalies_with_anchors
 from rail_vehicle.presentation import is_synthetic_batch
@@ -97,7 +99,7 @@ def _batch_actions(batch_id, vehicles, *, scope):
 
         def vehicle_label(vehicle_id):
             vehicle = by_id[vehicle_id]
-            return f"{vehicle['vehicle_code']} · {vehicle['sample_count']:,} 条"
+            return f"{vehicle['vehicle_code']} · {vehicle['sample_count']:,} 行"
 
         vehicle_id = st.selectbox("选择批次中的车辆", list(by_id), index=None, format_func=vehicle_label,
                                   key=f"import_{scope}_vehicle_{batch_id}")
@@ -111,7 +113,7 @@ def _batch_actions(batch_id, vehicles, *, scope):
         analysis_label, replay_label, suffix = "分析历史批次 →", "回放历史批次 →", "history"
     analysis_button(analysis, label=analysis_label, key=f"import_analyze_{suffix}",
                     vehicle_id=vehicle_id, batch_id=batch_id)
-    analysis_button(anomalies, label="查看该批次异常 →", key=f"import_anomalies_{suffix}",
+    analysis_button(anomalies, label="复核该批次超阈区段 →", key=f"import_anomalies_{suffix}",
                     vehicle_id=vehicle_id, batch_id=batch_id, page=ANOMALIES)
     batch_replay_button(replay, label=replay_label, key=f"import_bogie_{suffix}",
                         vehicle_id=vehicle_id, batch_id=batch_id)
@@ -144,7 +146,7 @@ def _render_import_history():
     if st.session_state.get(key) not in by_id:
         st.session_state.pop(key, None)
     batch_id = st.selectbox("打开历史批次", list(by_id), index=None, key=key,
-                            format_func=lambda value: f"#{value} · {by_id[value]['file_name']}")
+                            format_func=lambda value: batch_label(by_id[value]))
     if batch_id is not None:
         try:
             vehicles = list_batch_vehicles(batch_id)
@@ -160,7 +162,7 @@ def _render_import() -> None:
 
     from rail_vehicle.demo_data import DEMO_VEHICLE_CODE, demo_csv_content
     with st.expander("下载虚构演示 CSV", expanded=False):
-        st.caption(f"仅供练习，包含 120 条虚构记录。导入前请在车辆参数中登记车辆编号 {DEMO_VEHICLE_CODE}；不会自动创建车辆或导入数据库。")
+        st.caption(f"仅供练习，包含 120 行虚构记录。导入前请在车辆参数中登记车辆编号 {DEMO_VEHICLE_CODE}；不会自动创建车辆或导入数据库。")
         st.download_button("下载虚构演示 CSV", demo_csv_content(0).encode("utf-8"),
                            file_name="fictional_run.csv", mime="text/csv", key="download_fictional_csv")
 
@@ -326,13 +328,12 @@ _MIN_WINDOW_BATCH_ROWS = 10_000
 
 
 def _time_widget_keys(vehicle_id, batch_id):
-    return tuple(f"{prefix}_{vehicle_id}_{batch_id}" for prefix in (
-        "analysis_start_date", "analysis_start_time", "analysis_end_date", "analysis_end_time",
-    ))
+    return analysis_context.time_keys(vehicle_id, batch_id)
 
 
 def _clear_replay_scope(vehicle_id, batch_id):
     st.session_state.pop(ANALYSIS_REPLAY_SCOPE, None)
+    st.session_state.pop(analysis_context.EXACT_RANGE_KEY, None)
     for key in _time_widget_keys(vehicle_id, batch_id):
         st.session_state.pop(key, None)
 
@@ -348,9 +349,12 @@ def _analysis_time_range(bounds, vehicle_id, batch_id):
     start_date_key, start_time_key, end_date_key, end_time_key = _time_widget_keys(vehicle_id, batch_id)
     # Send the restored bounds as widget defaults as well as retaining the keyed
     # state. A remount after navigation can otherwise show the wall clock.
+    inherited = st.session_state.get(analysis_context.EXACT_RANGE_KEY)
+    initial = (inherited[1] if inherited and inherited[0] == (vehicle_id, batch_id) else
+               (batch_start.date(), batch_start.time(), batch_end.date(), batch_end.time()))
     defaults = [st.session_state.get(key, value) for key, value in zip(
         (start_date_key, start_time_key, end_date_key, end_time_key),
-        (batch_start.date(), batch_start.time(), batch_end.date(), batch_end.time()),
+        initial,
     )]
     with st.expander("分析时间范围（UTC） · 调整筛选", expanded=False):
         start_col, end_col = st.columns(2)
@@ -360,7 +364,11 @@ def _analysis_time_range(bounds, vehicle_id, batch_id):
         with end_col:
             end_date = st.date_input("结束日期", value=defaults[2], key=end_date_key)
             end_time = st.time_input("结束时间", value=defaults[3], step=timedelta(seconds=1), key=end_time_key)
-    return _utc_window(start_date, start_time, end_date, end_time)
+    values = (start_date, start_time, end_date, end_time)
+    exact = analysis_context.exact_range(st.session_state, (vehicle_id, batch_id), values)
+    if exact:
+        st.caption("沿用共享分析范围（UTC，保留原始时间精度）；修改时间控件后按所选完整结束秒筛选。")
+    return exact or _utc_window(*values)
 
 
 def _projected_window_request(batch_identity, batch_count):
@@ -416,6 +424,17 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
         target = st.session_state.pop(ANALYSIS_TARGET, None)
         if target:
             st.session_state.pop(ANALYSIS_REPLAY_SCOPE, None)
+    shared = analysis_context.consume(st.session_state, view)
+    if shared is None and demo and view == ANALYSIS:
+        shared = analysis_context.consume(st.session_state, "统计与异常演示")
+    # A failed/empty selection must not advertise the preceding batch as current.
+    st.session_state.pop(analysis_context.STATE_KEY, None)
+    if shared and not target and not restored and (shared.source == "running_demo") == demo:
+        analysis_context.restore_run_widgets(st.session_state, shared)
+    else:
+        shared = None
+    if target or restored:
+        st.session_state.pop(analysis_context.EXACT_RANGE_KEY, None)
     ai_state_key = "demo_single_batch_result" if demo else "ai_single_batch_result"
     if not demo:
         clear_context(st.session_state, "single")
@@ -438,6 +457,10 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
         return
 
     vehicle_ids = [vehicle["id"] for vehicle in vehicles]
+    if shared and shared.vehicle_id not in vehicle_ids:
+        st.session_state.pop("demo_dynamics_vehicle_id" if demo else "dynamics_vehicle_id", None)
+        st.session_state.pop(analysis_context.EXACT_RANGE_KEY, None)
+        st.warning("共享分析车辆已不可用，请重新选择车辆与批次。")
     if target:
         if target["vehicle_id"] in vehicle_ids:
             st.session_state["dynamics_vehicle_id"] = target["vehicle_id"]
@@ -491,12 +514,7 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
     batch_id = selectors[1].selectbox(
         "选择虚构批次" if demo else "选择历史导入批次",
         options=batch_ids,
-        format_func=lambda selected_id: next(
-            f"{batch['file_name']} · {batch['imported_at']} · "
-            f"{batch['sample_count']:,} 行"
-            for batch in batches
-            if batch["id"] == selected_id
-        ),
+        format_func=lambda selected_id: batch_label(next(batch for batch in batches if batch["id"] == selected_id)),
         key=batch_key,
     )
     batch_identity = (vehicle_id, batch_id)
@@ -590,13 +608,14 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
         replay_rows = [replay_scope.first_row + 1, replay_scope.last_row + 1]
         filtered_samples = samples[replay_scope.first_row:replay_scope.last_row + 1]
         window_name = "恢复的分析窗口" if saved is not None else "按样本行筛选的窗口"
-        st.info(f"{window_name} · 批次第 {replay_scope.first_row + 1:,}–{replay_scope.last_row + 1:,} 条观测。"
+        st.info(f"{window_name} · 批次第 {replay_scope.first_row + 1:,}–{replay_scope.last_row + 1:,} 行观测。"
                 "按样本行筛选，保留同一时间戳下的具体观测。")
         st.button("返回整批分析", key="analysis_clear_replay_scope", on_click=_clear_replay_scope,
                   args=(vehicle_id, batch_id))
     else:
         selected_start, selected_end = _analysis_time_range(bounds, vehicle_id, batch_id)
         if selected_start > selected_end:
+            st.session_state.pop(analysis_context.STATE_KEY, None)
             clear_result(st.session_state, ai_state_key)
             st.warning("开始时间不能晚于结束时间，请调整筛选范围。")
             st.button("恢复整批时间范围", key="analysis_reset_invalid_time", on_click=_clear_replay_scope,
@@ -614,6 +633,8 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
             filtered_samples = [sample for sample, timestamp in zip(samples, timestamps)
                                 if selected_start <= timestamp <= selected_end]
     if not filtered_samples:
+        analysis_context.publish(st.session_state, source="running_demo" if demo else "history",
+                                 vehicle_id=vehicle_id, batch_id=batch_id, start=selected_start, end=selected_end)
         clear_result(st.session_state, ai_state_key)
         st.info("所选时间范围内没有运行数据，请调整开始或结束时间。")
         st.button("恢复整批时间范围", key="analysis_reset_empty_time", on_click=_clear_replay_scope,
@@ -625,6 +646,9 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
         coordinates = (dict(first_row=projected.first_row - 1, batch_count=projected.batch_count) if projected else
                        dict(first_row=sum(timestamp < selected_start for timestamp in timestamps), batch_count=len(samples)))
         playback_scope = ReplayEvidenceScope.from_analysis_slice(filtered_samples, **coordinates)
+    analysis_context.publish(st.session_state, source="running_demo" if demo else "history",
+                             vehicle_id=vehicle_id, batch_id=batch_id, start=selected_start, end=selected_end,
+                             row_scope=replay_scope)
 
     parameter_columns = st.columns([1, 2], vertical_alignment="bottom")
     threshold_default = st.session_state.get(threshold_key, 1.0)
@@ -636,18 +660,21 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
         else:
             st.session_state[threshold_key] = requested_threshold
             threshold_default = None
+    elif shared is not None and threshold_key in st.session_state:
+        threshold_default = None
     threshold = parameter_columns[0].number_input(
         "加速度绝对值阈值（m/s²）",
         min_value=0.0,
         value=threshold_default,
         step=0.1,
         key=threshold_key,
-        help="同一阈值用于统计占比和异常识别；绝对值严格大于阈值时标为数据异常点。",
+        help="同一阈值用于统计占比和超阈复核；绝对值严格大于阈值时标为超阈值点。",
     )
     threshold = 1.0 if threshold is None else threshold
     parameter_columns[0].caption(f"{threshold_label(threshold)} · 当前批次无已核验标准限值")
     if replay_scope:
-        parameter_columns[1].caption(f"当前范围：{selected_start.isoformat()} — {selected_end.isoformat()}")
+        parameter_columns[1].caption(f"当前范围：{format_evidence_timestamp(selected_start)} — "
+                                     f"{format_evidence_timestamp(selected_end)}")
     else:
         parameter_columns[1].caption(f"当前范围：{selected_start:%Y-%m-%d %H:%M:%S} — {selected_end:%Y-%m-%d %H:%M:%S} UTC")
 
@@ -681,9 +708,9 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
             comparison = None
             st.info("两条观测不再同时匹配当前范围、阈值或批次记录；本报告不会附入原三维对照。")
 
-    st.markdown(f"**分析样本数：** {result['sample_count']:,} 条　 ·　 **异常区段（按方向）：** {len(anomaly_result['events'])} 个")
+    st.markdown(f"**分析样本数：** {result['sample_count']:,} 行　 ·　 **超阈区段（按方向）：** {len(anomaly_result['events'])} 段")
     if comparison is not None:
-        st.success(f"三维对照已核对：异常第 {comparison.current.row:,} 条，参照第 {comparison.reference.row:,} 条。"
+        st.success(f"三维对照已核对：超阈第 {comparison.current.row:,} 行，参照第 {comparison.reference.row:,} 行。"
                    "可在「分析报告」查看或移除。")
     main_view = st.container()
     with st.expander("基础结果说明（无需 AI）", expanded=False):
@@ -692,10 +719,10 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS) -> None:
                  f"{result['vertical_accel']['rms']:.4f} m/s²。")
         either = result["threshold"]["either"]
         st.write(f"在当前阈值 |a| > {threshold:.3f} m/s² 下，至少一个方向超阈值的样本"
-                 f"为 {either['count']} 条（{either['percentage']:.2f}%）；"
-                 f"共识别 {len(anomaly_result['events'])} 个按方向合并的异常区段。")
+                 f"为 {either['count']} 行（{either['percentage']:.2f}%）；"
+                 f"共识别 {len(anomaly_result['events'])} 段按方向合并的超阈区段。")
         st.caption("以上由当前筛选样本直接计算，不调用 AI。阈值由用户设置；统计异常和未超阈值均不构成故障、运行安全或法规结论。")
-        st.caption(EVENT_MERGE_NOTE)
+        st.caption(EVENT_MERGE_NOTE.replace("异常区段", "超阈区段"))
         st.markdown(
             "**计算口径：** 最大值/最小值为样本极值；平均值为算术平均；"
             "RMS = √(Σx² / n)。加速度峰值取绝对值最大点，同时显示该点的有符号原始值和时间。"
@@ -847,7 +874,7 @@ def _render_run_curves(container, result, *, threshold, anomaly_result, replay_s
         if not by_row:
             total = len(anomaly_result["events"])
             pages = max(1, (total+EVENTS_PER_PAGE-1)//EVENTS_PER_PAGE)
-            page = st.selectbox("异常区段展示页", range(pages), format_func=lambda i: f"第 {i+1} / {pages} 页",
+            page = st.selectbox("超阈区段展示页", range(pages), format_func=lambda i: f"第 {i+1} / {pages} 页",
                                 key=f"analysis_chart_page_{context}") if pages > 1 else 0
             section = range(page*EVENTS_PER_PAGE+1, min(total, (page+1)*EVENTS_PER_PAGE)+1)
             selected = st.selectbox("高亮区段", [None, *section],
@@ -895,7 +922,7 @@ def _render_run_curves(container, result, *, threshold, anomaly_result, replay_s
                             x=[point[x_field] for point in axis_points],
                             y=[point["value"] for point in axis_points],
                             mode="markers",
-                            name="统计异常点",
+                            name="超阈值点",
                             marker={"color": "#d62728", "size": 10, "symbol": "diamond"},
                             customdata=[point["type"] for point in axis_points],
                             text=[sample_label(ordered_samples[p["sample_index"]], p["sample_index"], first_row)
@@ -976,40 +1003,44 @@ def _render_run_curves(container, result, *, threshold, anomaly_result, replay_s
 def _render_anomaly_view(result, anomaly_result, threshold, vehicle_id, batch_id, selected_start,
                          selected_end, replay_rows, event_anchors, *, demo, playback_scope):
     with st.container():
-        st.subheader("数据异常检测")
-        st.caption(
-            f"规则：横向或垂向加速度绝对值严格大于 {threshold:.3f} m/s² 时标记为统计异常点。"
-            "异常区段仅描述数据/统计异常，不用于判断车辆故障或安全事故。"
-        )
-        st.caption(EVENT_MERGE_NOTE)
-        st.caption(EVENT_DURATION_NOTE)
+        st.subheader("阈值超限复核")
         anomaly_columns = st.columns(3)
         anomaly_columns[0].metric("超阈值观测（按行去重）", result["threshold"]["either"]["count"], border=True)
+        anomaly_columns[0].caption("任一方向超阈值即计入；同一观测行只计一次，单位：行。")
         anomaly_columns[1].metric("通道超阈次数", len(anomaly_result["points"]), border=True)
-        anomaly_columns[2].metric("统计异常区段", len(anomaly_result["events"]), border=True)
+        anomaly_columns[1].caption("逐通道计数；同一行横向与垂向均超阈值时计两次，单位：次。")
+        anomaly_columns[2].metric("超阈区段", len(anomaly_result["events"]), border=True)
+        anomaly_columns[2].caption("同一方向连续超阈值观测合并；横向、垂向分别计段，单位：段。")
+        with st.expander("复核规则与统计口径", expanded=False):
+            st.caption(
+                f"规则：横向或垂向加速度绝对值严格大于 {threshold:.3f} m/s² 时标记为超阈值点。"
+                "超阈区段仅描述数据/统计异常，不用于判断车辆故障或安全事故。"
+            )
+            st.caption(EVENT_MERGE_NOTE.replace("异常区段", "超阈区段"))
+            st.caption(EVENT_DURATION_NOTE)
         event_index = render_event_review(result["samples"], anomaly_result, {
             "vehicle_id": vehicle_id, "batch_id": batch_id,
             "start": selected_start.isoformat(), "end": selected_end.isoformat(),
             **({"row_span": replay_rows} if replay_rows else {}),
         }, allow_bogie=True, fictional=demo, anchors=event_anchors, playback_scope=playback_scope)
         if anomaly_result["events"]:
-            with st.expander("查看全部异常区段"):
+            with st.expander("查看全部超阈区段"):
                 st.dataframe(
                     [{
-                        "异常类型": event["type"],
-                        "开始时间": event["start_timestamp"],
-                        "结束时间": event["end_timestamp"],
+                        "区段类型": threshold_event_label(event),
+                        "开始时间": format_evidence_timestamp(event["start_timestamp"]),
+                        "结束时间": format_evidence_timestamp(event["end_timestamp"]),
                         "首末样本间隔（秒）": f"{event['duration_seconds']:.3f}",
                         "区段最大绝对值（m/s²）": f"{event['maximum_absolute_value']:.4f}",
                         "对应有符号值（m/s²）": f"{event['maximum_signed_value']:.4f}",
-                        "峰值时间": event["maximum_timestamp"],
-                        "异常样本数": event["sample_count"],
+                        "峰值时间": format_evidence_timestamp(event["maximum_timestamp"]),
+                        "超阈值样本数（行）": event["sample_count"],
                     } for event in anomaly_result["events"]],
                     hide_index=True,
                     width="stretch",
                 )
         else:
-            st.info("当前批次未发现超过所设阈值的数据异常点。")
+            st.info("当前范围未发现超过所设阈值的观测行。")
         return event_index
 
 def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batches, selected_start,
@@ -1018,7 +1049,7 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
     from rail_vehicle.engineering_intake import report_provenance
     with st.container(border=True):
         st.subheader("导出分析报告")
-        st.caption("PDF 报告包含当前车辆、批次、时间范围、统计、异常事件、采样质量检查与规则及曲线。"
+        st.caption("PDF 报告包含当前车辆、批次、时间范围、统计、超阈区段、采样质量检查与规则及曲线。"
                    "调整采样检查规则后需重新生成 PDF。")
         comparison_section = asdict(comparison) if comparison is not None else None
         if comparison is not None:
@@ -1049,20 +1080,23 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
         st.text(selected_batch["file_name"])
         st.caption(f"工程证据 · {provenance['source']} · 独立实测验收待完成")
         if replay_rows:
-            st.write(f"报告范围：批次第 {replay_rows[0]:,}–{replay_rows[1]:,} 条观测（按样本行）")
+            st.write(f"报告范围：批次第 {replay_rows[0]:,}–{replay_rows[1]:,} 行观测（按样本行）")
             range_label = "窗口时间（UTC）"
             timespec = "auto"
         else:
             range_label = "报告时间筛选（UTC，包含结束秒内的记录）"
             timespec = "seconds"
+            if st.session_state.get(analysis_context.EXACT_RANGE_KEY):
+                range_label = "共享分析时间筛选（UTC，保留原始时间精度）"
+                timespec = "auto"
         start_text = selected_start.replace(tzinfo=None).isoformat(sep=" ", timespec=timespec)
         end_text = selected_end.replace(tzinfo=None).isoformat(sep=" ", timespec=timespec)
         st.caption(f"{range_label}：{start_text} 至 {end_text}")
-        st.write(f"{result['sample_count']:,} 条观测 · {len(anomaly_result['events']):,} 个规则异常区段")
-        st.caption(f"超阈值观测 {result['threshold']['either']['count']:,} 条（按行去重） · "
+        st.write(f"{result['sample_count']:,} 行观测 · {len(anomaly_result['events']):,} 段超阈区段")
+        st.caption(f"超阈值观测 {result['threshold']['either']['count']:,} 行（按行去重） · "
                    f"通道超阈 {len(anomaly_result['points']):,} 次。")
-        st.caption(f"异常规则：加速度绝对值大于 {threshold:g} m/s²。")
-        st.caption("包含运行统计、曲线、异常记录和采样质量。AI 解读仅在与本报告证据及范围完全匹配时附入。")
+        st.caption(f"超阈规则：加速度绝对值大于 {threshold:g} m/s²。")
+        st.caption("包含运行统计、曲线、超阈区段和采样质量。AI 解读仅在与本报告证据及范围完全匹配时附入。")
         report_state_key = "demo_analysis_report_key" if demo else "analysis_report_key"
         report_pdf_key = "demo_analysis_report_pdf" if demo else "analysis_report_pdf"
         current_ai_pdf_fingerprint = (
@@ -1142,8 +1176,9 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
 def render_statistics_demo(*, view=ANALYSIS) -> None:
     """Offline, explicitly fictional entry into the existing analysis workflow."""
     st.session_state.pop(BATCH_HANDOFF, None)
-    page_title(view if view != ANALYSIS else "虚构数据分析", "数据来源：内置虚构演示", primary=True)
-    st.info("内置虚构数据 · 两个 120 条记录的批次，未导入数据库，不代表真实车辆。"
+    title = "阈值超限复核" if view == ANOMALIES else view if view != ANALYSIS else "虚构数据分析"
+    page_title(title, "数据来源：内置虚构演示", primary=True)
+    st.info("内置虚构数据 · 两个 120 行记录的批次，未导入数据库，不代表真实车辆。"
             "仅演示基础动力学统计与规则异常，不判断车辆故障或运行安全。")
     st.caption("默认阈值 1 m/s²：第 30–32 秒有横向变化，第 70–71 秒有垂向变化；虚构批次 2 在第 93–94 秒有双轴同点变化。"
                "点击计算后可筛选 UTC 时间、调整阈值、回查事件并导出带虚构来源标识的 PDF；不会读取 AI 配置。")
@@ -1187,11 +1222,7 @@ def _render_batch_comparison() -> None:
         "选择两个或多个历史批次",
         options=list(batch_by_id),
         default=default_ids,
-        format_func=lambda selected_id: (
-            f"{batch_by_id[selected_id]['file_name']} · "
-            f"{batch_by_id[selected_id]['imported_at']} · "
-            f"{batch_by_id[selected_id]['sample_count']:,} 行"
-        ),
+        format_func=lambda selected_id: batch_label(batch_by_id[selected_id]),
         key=f"comparison_batch_ids_{vehicle_id}",
     )
     if len(selected_ids) < 2:
@@ -1227,7 +1258,7 @@ def _render_batch_comparison() -> None:
         [
             {
                 "运行批次": result["label"],
-                "数据点数量": result["sample_count"],
+                "数据量（行）": result["sample_count"],
                 "平均速度（km/h）": f"{result['mean_speed_kmh']:.3f}",
                 "最大速度（km/h）": f"{result['maximum_speed_kmh']:.3f}",
                 "横向加速度 RMS（m/s²）": f"{result['lateral_accel_rms']:.4f}",
@@ -1355,9 +1386,12 @@ def render_comparison() -> None:
 
 
 def render(*, view=ANALYSIS) -> None:
-    page_title(view, {
+    shared = analysis_context.pending(st.session_state, view)
+    if shared:
+        st.session_state[WORKBENCH_SOURCE] = "demo" if shared.source == "running_demo" else "history"
+    page_title("阈值超限复核" if view == ANOMALIES else view, {
         ANALYSIS: "查看当前范围的速度、横向与垂向加速度曲线及统计。",
-        ANOMALIES: "按阈值核查异常区段和原始观测，定位到三维回放。",
+        ANOMALIES: "按阈值核查超阈区段和原始观测，定位到三维回放。",
         REPORT: "确认车辆、范围与报告内容，再生成和下载 PDF。",
     }[view], primary=True)
     control = "workbench_source_control"

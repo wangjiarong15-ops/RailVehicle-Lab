@@ -53,11 +53,11 @@ class AnomalyReviewTests(unittest.TestCase):
         app.run()
         self.assertFalse(app.exception)
         self.assertEqual(app.time_input(key="analysis_end_time_1_1").proto.default, "00:00:09")
-        self.assertTrue(any("分析样本数：** 2 条" in item.value for item in app.markdown))
+        self.assertTrue(any("分析样本数：** 2 行" in item.value for item in app.markdown))
         app.date_input(key="analysis_end_date_1_1").set_value(date(2026, 10, 25)).run()
         app.button(key="analysis_reset_invalid_time").click().run()
         self.assertFalse(app.exception)
-        self.assertTrue(any("分析样本数：** 5 条" in item.value for item in app.markdown))
+        self.assertTrue(any("分析样本数：** 5 行" in item.value for item in app.markdown))
 
     def test_report_uses_batch_declaration_and_independent_counts(self):
         from rail_vehicle.pages import run_analysis
@@ -69,13 +69,36 @@ class AnomalyReviewTests(unittest.TestCase):
             app.run()
             self.assertFalse(app.exception)
             self.assertTrue(any("测试数据（用户声明）" in note.value for note in app.caption))
-            self.assertTrue(any("超阈值观测 3 条" in note.value and "通道超阈 6 次" in note.value
+            self.assertTrue(any("超阈值观测 3 行" in note.value and "通道超阈 6 次" in note.value
                                 for note in app.caption))
             app.button(key="generate_analysis_report").click().run()
         payload = generate.call_args.args[0]
         self.assertEqual(payload["provenance"]["source"], "测试数据（用户声明）")
         self.assertEqual(payload["provenance"]["independent_measurement"], "pending")
         self.assertEqual(len(payload["anomaly_events"]), 4)
+
+    def test_threshold_review_metrics_precede_collapsed_rules_and_explain_counting(self):
+        app = AppTest.from_function(analysis_app)
+        app.session_state["navigation_page"] = "异常检测"
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any(item.value == "阈值超限复核" for item in app.subheader))
+        labels = ("超阈值观测（按行去重）", "通道超阈次数", "超阈区段")
+        metrics = {item.label: item.value for item in app.metric}
+        self.assertEqual(tuple(metrics[label] for label in labels), ("3", "6", "4"))
+        nodes = list(app.main)
+        rules_index = next(index for index, node in enumerate(nodes)
+                           if node.type == "expander" and node.label == "复核规则与统计口径")
+        for label in labels:
+            index = next(index for index, node in enumerate(nodes)
+                         if node.type == "metric" and node.label == label)
+            self.assertLess(index, rules_index)
+        rules = next(section for section in app.expander if section.label == "复核规则与统计口径")
+        self.assertFalse(rules.proto.expanded)
+        self.assertGreaterEqual(len(rules.caption), 3)
+        captions = " ".join(item.value for item in app.caption)
+        for description in ("同一观测行只计一次", "逐通道计数", "同一方向连续"):
+            self.assertIn(description, captions)
 
     def test_closed_window_keeps_only_supplied_filtered_data(self):
         rows = samples()

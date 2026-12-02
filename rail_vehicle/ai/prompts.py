@@ -19,6 +19,7 @@ def build_output_contract_instructions() -> str:
         "summary.evidence_ids 必须是字符串数组，即使只引用一个证据也要使用数组；至少包含一个本次清单中的合法 ID。"
         "observations 和 limitations 中的每一项也必须包含非空 text 和至少一个合法 evidence_id。"
         "不得输出空 evidence_ids，不得伪造引用。\n"
+        "正文使用已引用证据的原始数值和对应单位，逐句明确指标名称；不要换算、近似改写或新增数值。\n"
         "possible_causes 中的每一项必须包含非空 text、至少一个合法 evidence_id，"
         "以及固定字段 qualification，其值必须逐字为 \"hypothesis\"。\n"
         "further_checks 中的每一项必须同时包含非空 action、非空 reason 和至少一个合法 evidence_id。"

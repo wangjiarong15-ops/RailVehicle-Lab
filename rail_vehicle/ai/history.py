@@ -6,6 +6,7 @@ from math import isfinite
 from re import fullmatch
 
 from rail_vehicle import db
+from rail_vehicle.ai.center_state import evidence_rule_version, evidence_settings_fingerprint
 from rail_vehicle.ai.provider import input_fingerprint
 from rail_vehicle.ai.schemas import validate_output
 from rail_vehicle.ai.ui import selection_fingerprint
@@ -91,6 +92,7 @@ def _snapshot(payload, selection, result):
     scope = _scope(payload, selection)
     scope_hash = selection_fingerprint(selection)
     if (result.get("status") != "available" or result.get("scope_validation") != "verified"
+            or result.get("numerical_validation") == "unverified"
             or result.get("input_fingerprint") != evidence_hash
             or result.get("selection_fingerprint") != scope_hash):
         raise ValueError("AI 解读与统计证据不一致。")
@@ -105,6 +107,11 @@ def save_history(payload, selection, result, *, db_path=None):
     generated_at = datetime.fromisoformat(metadata["generated_at"])
     if provider not in ("openai", "deepseek") or generated_at.tzinfo is None:
         raise ValueError("AI 生成记录缺少有效来源或时间。")
+    version = evidence_rule_version(payload)
+    settings_hash = evidence_settings_fingerprint(payload, selection, version)
+    if result.get("evidence_settings_fingerprint", settings_hash) != settings_hash:
+        raise ValueError("AI 解读与证据设置不一致。")
+    saved_selection = {"selection": selection, "rule_version": version, "evidence_settings_fingerprint": settings_hash}
     with db.get_connection(db.DB_PATH if db_path is None else db_path) as connection:
         cursor = connection.execute(
             """INSERT INTO ai_analysis_history
@@ -113,7 +120,7 @@ def save_history(payload, selection, result, *, db_path=None):
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(generated_at, input_fingerprint, selection_fingerprint) DO NOTHING""",
             (vehicle_id, batch_id, generated_at.astimezone(timezone.utc).isoformat(), provider, kind, source,
-             evidence_hash, scope_hash, _encode(selection), _encode(payload), _encode(analysis)),
+             evidence_hash, scope_hash, _encode(saved_selection), _encode(payload), _encode(analysis)),
         )
         return cursor.rowcount == 1
 
@@ -143,6 +150,15 @@ def load_history(record_id, *, db_path=None):
     payload, selection, analysis = (json.loads(row[name]) for name in ("evidence_json", "selection_json", "analysis_json"))
     result = dict(status="available", scope_validation="verified", analysis=analysis,
                   input_fingerprint=row["input_fingerprint"], selection_fingerprint=row["selection_fingerprint"])
+    if isinstance(selection, dict) and "evidence_settings_fingerprint" in selection:
+        envelope = selection
+        selection = envelope["selection"]
+        version = envelope["rule_version"]
+        if not isinstance(version, str) or not version or envelope["evidence_settings_fingerprint"] != (
+                evidence_settings_fingerprint(payload, selection, version)):
+            raise ValueError("历史记录的证据设置指纹不一致。")
+        result["evidence_settings_fingerprint"] = envelope["evidence_settings_fingerprint"]
+        result["evidence_rule_version"] = version
     scope, _, _, result["analysis"] = _snapshot(payload, selection, result)
     if scope != (row["analysis_type"], row["data_source"], row["vehicle_id"], row["batch_id"]):
         raise ValueError("历史记录与保存范围不一致。")

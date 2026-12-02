@@ -64,4 +64,5 @@ def render_center_link(kind, payload, selection, *, guard_key=None, guard_finger
     st.caption("当前聚合结果已准备好，可在 AI 分析中心查看证据并主动生成解读。")
     st.button("核查所选事件证据 →" if evidence_id else "前往 AI 分析中心 →", key=f"ai_center_link_{kind}",
               on_click=_open_center, args=(kind, evidence_id, selection, replay_scope))
-    return payload, st.session_state.get(CONTEXTS[kind][2])
+    saved = st.session_state.get(CONTEXTS[kind][2])
+    return payload, saved if saved is None or saved.get("numerical_validation") != "unverified" else None
