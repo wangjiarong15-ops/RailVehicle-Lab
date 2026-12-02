@@ -17,7 +17,7 @@
     "threshold_m_s2": 1.0
   },
   "glb_sha256": "2a15eac852c2ee1a1ea2b3eb01090de29ad18569838178a6b689828566b120dc",
-  "desktop_glb_sha256": "0424bf84bbb5cf816269eaa67d4d0d2e848ed1799ffd5e737d1b0d9ca9a9e5c9",
+  "desktop_glb_sha256": "65e823b1abf2403b4aeff651a91fc37f416ca9b9bc3d206895d104fe21928f3d",
   "assembly": {
     "version": 1,
     "units": "m",
