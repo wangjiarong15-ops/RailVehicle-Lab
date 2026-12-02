@@ -61,7 +61,7 @@ def render_lateral_lab(main):
             state.lateral_experiment = active
     st.download_button("保存横向工况 JSON", _save(case_config(active)), "lateral-experiment.json",
                        "application/json", on_click="ignore")
-    st.button("将此工况带入 Copilot", on_click=navigate, args=(COPILOT,),
+    st.button("将此工况带入 AI 助手", on_click=navigate, args=(COPILOT,),
               kwargs={"cp_lateral_case": active}, icon=":material/forum:")
     with main:
         st.subheader("车体横移与侧滚试验")

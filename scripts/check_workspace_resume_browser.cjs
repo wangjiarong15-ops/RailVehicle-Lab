@@ -13,15 +13,19 @@ const button = (page, key) => page.locator(`.st-key-${key} button:visible`);
 const nav = (page, label) => page.getByTestId("stSidebar").getByRole("button", { name: new RegExp(`${label}$`) });
 const status = page => page.locator(".st-key-bogie_status_card");
 const event = page => page.locator(".st-key-anomaly_review_event");
+const reviewTitle = "阈值超限复核";
+const filterLabel = "调整筛选（UTC）";
 const stayLocal = page => page.route("**/*", route => new URL(route.request().url()).origin === address.origin ||
   /^(blob:|data:)/.test(route.request().url()) ? route.continue() : route.abort());
-const saved = (page, name, index) => page.waitForFunction(([name, index]) => {
+const saved = (page, name, index, timeout = 30000) => page.waitForFunction(([name, index]) => {
   const key = Object.keys(sessionStorage).find(key => key.startsWith("rail_workspace_v1:"));
   if (!key) return false;
   const data = JSON.parse(sessionStorage.getItem(key));
   return data.page === name && (index === null || data.event?.[0] === index) &&
+    data.review?.anomaly_review_merge_gap === 0.3 && data.review?.threshold_review_timezone === "UTC" &&
+    (name !== "三维转向架仿真" || data.event_jump === true) &&
     new URL(location.href).searchParams.get("rail_resume") === "1";
-}, [name, index ?? null]);
+}, [name, index ?? null], {timeout});
 async function theme(page, label, mode) {
   await nav(page, "设置").click();
   await page.getByRole("link", { name: new RegExp(label) }).click();
@@ -31,6 +35,15 @@ async function theme(page, label, mode) {
 async function audit(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, locale: "en-US", timezoneId: "UTC" });
   page.setDefaultTimeout(30000);
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      setItem.call(this, key, value);
+      if (this === sessionStorage && key.startsWith("rail_workspace_v1:")) {
+        window.railVerifiedCheckpoint = JSON.parse(value);
+      }
+    };
+  });
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
   await page.route("**/*", route => new URL(route.request().url()).origin === address.origin ||
@@ -41,37 +54,46 @@ async function audit(browser, width, height) {
   };
   try {
     await page.goto(address.href);
-    await nav(page, "异常检测").click();
-    await heading(page, "异常检测").waitFor();
-    await page.getByText("分析时间范围（UTC） · 调整筛选", { exact: true }).click();
+    await nav(page, reviewTitle).click();
+    await heading(page, reviewTitle).first().waitFor();
+    await page.locator(".st-key-threshold-review-time").getByRole("radio", { name:"UTC", exact:true }).click({force:true});
+    await page.getByText(filterLabel, { exact: true }).click();
     const seconds = page.locator('[class*="st-key-analysis_end_time_"]')
       .getByRole("spinbutton", { name: /second|秒/i });
     await seconds.press("1");
     await seconds.press("5");
     await seconds.press("Tab");
-    await page.getByText(/分析样本数：.*76 条/).waitFor();
+    await page.getByText(/分析样本数：.*76 行/).waitFor();
     await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     const threshold = page.locator(".st-key-analysis_threshold input");
     await threshold.fill("1.1");
     await threshold.press("Enter");
     await page.waitForFunction(() => Object.keys(sessionStorage).some(key =>
       key.startsWith("rail_workspace_v1:") && JSON.parse(sessionStorage.getItem(key)).threshold === 1.1));
-    await page.getByText(/分析样本数：.*76 条/).waitFor();
+    await page.getByText(/分析样本数：.*76 行/).waitFor();
     await page.getByRole("button", { name: "Stop", exact: true }).waitFor({ state: "hidden" });
-    await page.getByText("分析时间范围（UTC） · 调整筛选", { exact: true }).click();
-    await event(page).evaluate(node => node.scrollIntoView({ block: "center" }));
-    const verticalOption = page.getByRole("option", { name: /2\.\s*垂向/ });
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (await verticalOption.isVisible()) break;
-      await event(page).getByRole("button", { name: "Open", exact: true }).click();
-      if (await verticalOption.waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
-    }
-    await verticalOption.click();
+    await page.getByText(filterLabel, { exact: true }).click();
+    await page.getByText("高级判定参数", { exact: true }).click();
+    const mergeGap = page.locator(".st-key-anomaly_review_merge_gap").getByRole("spinbutton");
+    await mergeGap.fill("0.3");
+    await mergeGap.press("Enter");
+    await page.getByText("当前高级判定 · 合并间隔 0.3 秒", { exact:true }).waitFor();
+    await saved(page, "异常检测");
+    await button(page, "anomaly_review_replay_1").click();
+    await status(page).getByText(/09:31:10.*第 71\/120 条/).waitFor();
+    await saved(page, "三维转向架仿真", 1);
+    await button(page, "bogie_return_analysis").click();
     await saved(page, "异常检测", 1);
     const sameEvent = async () => {
-      await heading(page, "异常检测").waitFor();
-      await page.getByText("2026-10-09 09:31:10+00:00", { exact: true }).waitFor();
-      await page.getByText(/分析样本数：.*76 条/).waitFor();
+      await heading(page, reviewTitle).first().waitFor();
+      await event(page).evaluate(node => node.scrollIntoView({block:"center"}));
+      await page.waitForFunction(() => {
+        const node = document.querySelector(".st-key-anomaly_review_event");
+        return node && [node.textContent, node.querySelector("input")?.value].some(text =>
+          text?.includes("2. 垂向超阈区段 · 2026-10-09 09:31:10 UTC"));
+      });
+      await page.getByText(/分析样本数：.*76 行/).waitFor();
+      await page.getByText("当前高级判定 · 合并间隔 0.3 秒", { exact:true }).waitFor();
       await page.waitForFunction(() => Number(document.querySelector(".st-key-analysis_threshold input")?.value) === 1.1);
     };
     await page.reload();
@@ -84,17 +106,17 @@ async function audit(browser, width, height) {
 
     await nav(page, "AI 证据解读").click();
     await heading(page, "AI 分析中心").waitFor();
-    await page.locator('.st-key-ai_center_evidence_single input[value="event.vertical.001"]').waitFor();
+    await page.getByText("证据 ID · event.vertical.001", { exact:true }).waitFor();
     await saved(page, "AI 智能分析中心", 1);
     await page.reload();
     await heading(page, "AI 分析中心").waitFor();
-    await page.locator('.st-key-ai_center_evidence_single input[value="event.vertical.001"]').waitFor();
+    await page.getByText("证据 ID · event.vertical.001", { exact:true }).waitFor();
     assert(await button(page, "ai_center_generate").isDisabled());
     await capture("ai-evidence-restored");
     await page.getByRole("button", { name: "返回分析页面", exact: true }).click();
     await sameEvent();
 
-    await button(page, "run_analysis_bogie_jump").click();
+    await button(page, "anomaly_review_replay_1").click();
     await heading(page, "三维诊断工作台").waitFor();
     await status(page).getByText(/09:31:10.*第 71\/120 条/).waitFor();
     await saved(page, "三维转向架仿真", 1);
@@ -113,10 +135,13 @@ async function audit(browser, width, height) {
     await saved(page, "分析报告", 1);
     await page.reload();
     await heading(page, "分析报告").waitFor();
-    await page.getByText(/分析样本数：.*76 条/).waitFor();
+    await page.getByText(/分析样本数：.*76 行/).waitFor();
+    await page.waitForFunction(() => window.railVerifiedCheckpoint?.page === "分析报告" &&
+      window.railVerifiedCheckpoint?.threshold === 1.1 && window.railVerifiedCheckpoint?.event?.[0] === 1);
     await saved(page, "分析报告", 1);
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     await capture("report-restored");
-    await nav(page, "异常检测").click();
+    await nav(page, reviewTitle).click();
     await sameEvent();
     await saved(page, "异常检测", 1);
 
@@ -133,7 +158,7 @@ async function audit(browser, width, height) {
     });
     await page.evaluate(() => sessionStorage.setItem("rail_test_corrupt_next_checkpoint", "1"));
     await page.reload();
-    await heading(page, "异常检测").waitFor();
+    await heading(page, reviewTitle).first().waitFor();
     await page.getByText(/未继续打开旧证据/).waitFor();
     assert.equal(await heading(page, "AI 分析中心").count(), 0);
     // Copying the URL into a separate browser context cannot restore this tab's selection.
@@ -149,6 +174,8 @@ async function audit(browser, width, height) {
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({width, height, restoredSamples: 76, event: "event.vertical.001", row: 71, staleRejected: true, freshTabIsolated: true}));
   } catch (error) {
+    const alerts = await page.getByTestId("stAlert").allTextContents().catch(() => []);
+    if (alerts.length) console.error(JSON.stringify({width, height, alerts}));
     await page.screenshot({ path: resolve(output, `${width}-failure.png`) }).catch(() => {});
     throw error;
   } finally {

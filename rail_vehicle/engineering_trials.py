@@ -47,7 +47,7 @@ def lateral_intent(text):
 
 def lateral_evidence(work):
     if work.data is None:
-        raise ValueError("请从运行分析绑定车辆及批次，或在 Copilot 选择内置虚构批次。")
+        raise ValueError("请从运行分析绑定车辆及批次，或在 AI 助手选择内置虚构批次。")
     data=work.data
     found=events(work,"lateral").events
     if not found:

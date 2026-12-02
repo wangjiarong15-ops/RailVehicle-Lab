@@ -2,12 +2,13 @@
 
 import unittest
 
-from rail_vehicle.anomaly import detect_anomalies
+from rail_vehicle.anomaly import SegmentRules, detect_anomalies, detect_anomalies_with_anchors
 
 
 def sample(second, lateral, vertical):
     return {
         "timestamp": f"2026-10-08 09:30:{second:02d}",
+        "speed_kmh": 60,
         "lateral_accel": lateral,
         "vertical_accel": vertical,
     }
@@ -90,6 +91,43 @@ class AnomalyDetectionTests(unittest.TestCase):
         result = detect_anomalies([sample(1, 1, -1)], acceleration_threshold=1)
         self.assertEqual(result["points"], [])
         self.assertEqual(result["events"], [])
+
+    def test_merge_gap_is_strict_and_preserves_original_hit_and_anchor(self):
+        samples = [sample(0, -2, 2), sample(1, 0, 0), sample(2, 3, 0)]
+        at_limit = detect_anomalies(samples, 1, rules=SegmentRules(merge_gap_seconds=2))
+        self.assertEqual(len(at_limit["events"]), 3)
+        merged, anchors = detect_anomalies_with_anchors(
+            samples, 1, include_rows=True, rules=SegmentRules(merge_gap_seconds=2.1),
+        )
+        self.assertEqual(len(merged["points"]), 3)
+        self.assertEqual(len(merged["events"]), 2)
+        first = merged["events"][0]
+        self.assertEqual((first["field"], first["first_index"], first["last_index"], first["peak_index"]),
+                         ("lateral_accel", 0, 2, 2))
+        self.assertEqual((first["sample_count"], first["duration_seconds"]), (2, 2.0))
+        self.assertEqual(anchors[0], detect_anomalies_with_anchors(samples, 1)[1][0])
+
+    def test_minimum_duration_and_minimum_hits_ignore_short_segments(self):
+        samples = [sample(0, 2, 0), sample(1, 0, 0), sample(2, 2, 0), sample(3, 2, 0)]
+        for rules in (SegmentRules(min_duration_seconds=1), SegmentRules(min_samples=2)):
+            with self.subTest(rules=rules):
+                result = detect_anomalies(samples, 1, rules=rules)
+                self.assertEqual(len(result["points"]), 3)
+                self.assertEqual(len(result["events"]), 1)
+                self.assertEqual(result["events"][0]["start_timestamp"], samples[2]["timestamp"])
+
+    def test_hysteresis_holds_until_exit_limit_and_preserves_strict_points(self):
+        samples = [sample(0, 2, 0), sample(1, -0.9, 0), sample(2, -3, 0),
+                   sample(3, 1, 0), sample(4, -0.75, 0), sample(5, 4, 0), sample(6, 0.8, 0)]
+        result = detect_anomalies(samples, 1, rules=SegmentRules(hysteresis=0.25))
+        self.assertEqual(len(result["points"]), 3)
+        first, second = result["events"]
+        self.assertEqual((first["start_timestamp"], first["end_timestamp"]),
+                         (samples[0]["timestamp"], samples[3]["timestamp"]))
+        self.assertEqual((first["sample_count"], first["maximum_signed_value"]), (2, -3))
+        self.assertEqual(second["end_timestamp"], samples[6]["timestamp"])
+        with self.assertRaisesRegex(ValueError, "回差"):
+            detect_anomalies(samples, 1, rules=SegmentRules(hysteresis=1.1))
 
     def test_invalid_threshold_timestamp_or_acceleration_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "阈值"):

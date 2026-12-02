@@ -29,7 +29,7 @@ from rail_vehicle.sensor_store import active_channels
 from rail_vehicle.replay import ReplayState, prepare_replay
 from rail_vehicle.run_data import list_batch_samples, list_vehicle_batches
 from rail_vehicle.presentation import is_synthetic, is_synthetic_batch
-from rail_vehicle.ui import SIMULATION, TWIN, data_table, navigate, page_title, plot_chart, render_synthetic_badge
+from rail_vehicle.ui import AI_ASSISTANT_LABEL, SIMULATION, TWIN, data_table, navigate, page_title, plot_chart, render_synthetic_badge
 from rail_vehicle.vehicle_data import list_vehicles
 
 
@@ -163,7 +163,7 @@ def _source(public):
     def snapshot(vehicle, batch, choices):
         i = batch["id"]
         if batch["sample_count"] > MAX_ROWS:
-            raise ValueError("此批次超过 Copilot 单次样本上限，请在运行分析中缩小时间范围后进入。")
+            raise ValueError("此批次超过 AI 助手单次样本上限，请在运行分析中缩小时间范围后进入。")
         return Dataset(
             "demo" if demo else "history",
             vehicle,
@@ -440,11 +440,11 @@ def _progress(running):
 
 
 def render(public):
-    page_title("RailVehicle Copilot")
+    page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
     if not public:
         s.setdefault("cp_mode_ix", "对话")
-        st.segmented_control("Copilot 工作区", ("对话", "工程研究"), key="cp_mode_ix",
+        st.segmented_control("AI 助手工作区", ("对话", "工程研究"), key="cp_mode_ix",
                              label_visibility="collapsed")
     for key, value in s.get("cp_saved_source_controls", {}).items():
         if key not in s:

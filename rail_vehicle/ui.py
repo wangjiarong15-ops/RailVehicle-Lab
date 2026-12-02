@@ -12,11 +12,14 @@ import pandas as pd
 import streamlit as st
 
 from rail_vehicle.presentation import SYNTHETIC_BADGE, TABLE_HEADERS, format_number
+from rail_vehicle.threshold_review_state import REVIEW_WIDGET_KEYS
 
 COLORS = ["#176BCE", "#0D9488", "#8258B5", "#E39A24", "#D34444", "#526E8B"]
 THEME_TOKENS = {
-    "dark": {"surface": "#1C293C", "accent": "#7CB4FF", "muted": "#ABC0D7", "line": "#304158"},
-    "light": {"surface": "#FFFFFF", "accent": "#176BCE", "muted": "#455D78", "line": "#D7E2EF"},
+    "dark": {"surface": "#1C293C", "accent": "#7CB4FF", "muted": "#CDDCEF", "line": "#304158",
+             "neutral-emphasis": "#A6D5FF"},
+    "light": {"surface": "#FFFFFF", "accent": "#176BCE", "muted": "#344B67", "line": "#D7E2EF",
+              "neutral-emphasis": "#245584"},
 }
 pio.templates["rail"] = go.layout.Template(layout=dict(
     font=dict(family="Microsoft YaHei, sans-serif", size=12), hovermode="closest",
@@ -63,7 +66,15 @@ def apply_design():
     [data-testid="stSidebarUserContent"] {padding-top:0}
     [data-testid="stHeading"] :is(h1,h2,h3) {letter-spacing:-.025em;line-height:1.28}
     [data-testid="stHeading"] h3 {font-size:1.12rem}
-    [data-testid="stCaptionContainer"] p,.rv-legend {color:var(--rv-muted);opacity:1}
+    [data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] p,.rv-legend {
+      color:var(--rv-muted,inherit);opacity:1}
+    .st-key-rv-review-source [data-testid="stCaptionContainer"] strong {color:var(--rv-neutral-emphasis,inherit)}
+    .st-key-threshold-review-results [data-testid="stMetric"] [data-testid="stTooltipIcon"] {
+      color:var(--rv-muted,inherit);position:relative}
+    .st-key-threshold-review-results [data-testid="stMetric"] [data-testid="stTooltipIcon"] svg {opacity:0}
+    .st-key-threshold-review-results [data-testid="stMetric"] [data-testid="stTooltipIcon"]::after {
+      content:"ⓘ";position:absolute;inset:0;display:grid;place-items:center;font-size:.88rem;
+      line-height:1;pointer-events:none}
     .rv-legend,.rv-themes {display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;font-size:.83rem}
     .rv-legend b {color:#ce5c64}
     .rv-themes a,.rv-status {border:1px solid var(--rv-line);padding:.3rem .7rem;border-radius:5px;color:inherit}
@@ -151,10 +162,15 @@ def page_title(title, subtitle="", *, primary=False):
             st.caption(subtitle)
 
 
-def source_caption(*, fictional=False):
+def source_caption(*, fictional=False, emphasize_monitoring=False):
     """Label data provenance without implying live monitoring or safety status."""
-    st.caption("数据来源：内置虚构演示 · 不代表实际车辆" if fictional
-               else "数据来源：本地导入的历史数据 · 非实时监测")
+    if fictional:
+        st.caption("数据来源：内置虚构演示 · 不代表实际车辆")
+    elif emphasize_monitoring:
+        with st.container(key="rv-review-source", gap=None):
+            st.caption("数据来源：本地导入的历史数据 · **非实时监测**")
+    else:
+        st.caption("数据来源：本地导入的历史数据 · 非实时监测")
 
 
 def render_synthetic_badge():
@@ -223,21 +239,25 @@ def navigate(page, **settings):
 
 def analysis_inputs():
     prefixes = ("dynamics_", "demo_dynamics_", "analysis_start_", "analysis_end_",
-                "anomaly_review_event", "anomaly_review_seconds", "history_sampling_", "demo_sampling_")
-    fields = {"workbench_analysis_source", "analysis_threshold", "demo_analysis_threshold", "analysis_replay_scope"}
+                "history_sampling_", "demo_sampling_")
+    fields = {"workbench_analysis_source", "analysis_threshold", "demo_analysis_threshold", "analysis_replay_scope",
+              "anomaly_review_event", "anomaly_review_fingerprint", *REVIEW_WIDGET_KEYS}
     return {key: value for key, value in st.session_state.items()
             if key in fields or key.startswith(prefixes)}
 
 
-def record_analysis(kind, selection, count, *, fictional=False):
+def record_analysis(kind, selection, count, *, fictional=False, metadata=None):
     """Session-only real execution record. Never write analysis history to SQLite."""
-    identity = hashlib.sha256(json.dumps([kind, selection], sort_keys=True, default=str).encode()).hexdigest()
+    fingerprint_fields = [kind, selection] if metadata is None else [kind, selection, metadata]
+    identity = hashlib.sha256(json.dumps(fingerprint_fields, sort_keys=True, default=str).encode()).hexdigest()
     records = st.session_state.get("recent_analysis_records", [])
     if any(row["fingerprint"] == identity for row in records):
         return
     row = dict(fingerprint=identity, 分析类型=kind, 数据点数=count,
                来源="虚构演示" if fictional else "历史数据",
                完成时间=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"))
+    if metadata is not None:
+        row["metadata"] = metadata
     st.session_state["recent_analysis_records"] = [row, *records][:8]
 
 
@@ -252,6 +272,7 @@ BATCH_VIEWS = (ANALYSIS, ANOMALIES, REPORT, DEMO_DATA)
 BOGIE = "三维转向架仿真"
 AI = "AI 智能分析中心"
 COPILOT = "RailVehicle Copilot"
+AI_ASSISTANT_LABEL = "AI 助手"
 ADVANCED_PAGES = ("演示中心", "动态运行驾驶舱", "多车辆运行对比", "机器学习异常检测")
 ANALYSIS_MODE = "workbench_analysis_mode"
 
@@ -263,7 +284,7 @@ LINKED = "联动分析"
 _WORKSPACE = ((HOME, "工作台首页", "space_dashboard"),
               (DATA_PAGES[0], "车辆管理", "train"), (DATA_PAGES[1], "数据导入", "upload_file"))
 _ENGINEERING = ((BOGIE, "三维转向架", "view_in_ar"), (SIMULATION, SIMULATION, "experiment"),
-                (TWIN, "数字孪生", "hub"), (COPILOT, "AI Copilot", "forum"), (REPORT, REPORT, "description"))
+                (TWIN, "数字孪生", "hub"), (COPILOT, AI_ASSISTANT_LABEL, "forum"), (REPORT, REPORT, "description"))
 _REVIEW = ((ANOMALIES, "阈值超限复核", "warning"), (LINKED, LINKED, "timeline"),
            (COMPARISON, COMPARISON, "compare_arrows"), ("振动与平稳性分析", "振动与频谱", "waves"),
            (AI, "AI 证据解读", "fact_check"))
@@ -284,7 +305,7 @@ def render_navigation(public, on_select=navigate):
                     "车辆与数据": DEMO_DATA if public else DATA_PAGES[0],
                     "综合工作台": HOME, "三维诊断工作台": BOGIE, "AI 分析中心": AI,
                     "同车多批次对比": COMPARISON, "工作台": HOME, "数据管理": DATA_PAGES[1],
-                    "三维可视化": BOGIE, "工程 Copilot": COPILOT, "AI 智能分析": AI})
+                    "三维可视化": BOGIE, "工程 Copilot": COPILOT, "AI Copilot": COPILOT, "AI 智能分析": AI})
     requested = st.session_state.get("navigation_page")
     if requested is None:
         requested = st.query_params.get("rail_page")

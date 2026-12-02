@@ -114,7 +114,7 @@ async function audit(browser, width, height, theme) {
     await page.getByRole("button",{name:"从配置复算历史试验",exact:true}).click();
     await page.getByText(/复算证据摘要与历史记录一致/).waitFor();
 
-    await page.getByRole("button",{name:"将当前工况交给 Copilot",exact:true}).click();
+    await page.getByRole("button",{name:"将当前工况交给 AI 助手",exact:true}).click();
     await page.getByText(/整车工况已绑定/).waitFor();
     const chat = page.getByTestId("stChatInputTextArea");
     await chat.fill("比较不同二系刚度和阻尼，侧滚不超过 5 mrad，行程不超过 20 mm，并生成试验报告");

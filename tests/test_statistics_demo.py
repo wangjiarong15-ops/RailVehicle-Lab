@@ -168,7 +168,7 @@ class StatisticsDemoTests(unittest.TestCase):
         app.button(key="statistics_demo_calculate").click().run()
         app.sidebar.button(key="nav_异常检测").click().run()
         app.time_input(key="analysis_end_time_-1_-1").set_value(time(9, 30, 10)).run()
-        self.assertTrue(any("11" in item.value for item in app.markdown if "分析样本数" in item.value))
+        self.assertIn("分析样本数：11 行", [item.value for item in app.caption])
         self.assertEqual({metric.label: metric.value for metric in app.metric}["通道超阈次数"], "0")
         app.time_input(key="analysis_start_time_-1_-1").set_value(time(10)).run()
         self.assertTrue(any("开始时间不能晚于" in warning.value for warning in app.warning))

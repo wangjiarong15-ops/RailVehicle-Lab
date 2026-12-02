@@ -226,7 +226,7 @@ def render_coupled_lab(main):
         bogie = a.radio("GLB 检查对象", ("front", "rear"), horizontal=True,
                        format_func={"front":"前转向架","rear":"后转向架"}.get)
         gain = b.selectbox("请求动画倍率", (1,2,4), index=1, format_func=lambda x:f"{x}×")
-        c.button("将当前工况交给 Copilot", on_click=navigate, args=(COPILOT,), kwargs={"cp_coupled_case": case})
+        c.button("将当前工况交给 AI 助手", on_click=navigate, args=(COPILOT,), kwargs={"cp_coupled_case": case})
         _viewer(result, "coupled_lab_player", bogie, gain)
         st.caption("时间轴及数值使用计算样本。整车总览使用同一固定显示倍率，按全段运动幅值限幅。"
                    "局部转向架展示安装点连接，轮对横向由轨面输入规定，钢轨为几何参照。")

@@ -135,7 +135,7 @@ async function audit(browser,width,height,theme) {
       const raw=await download(page,"导出原始 JSONL");
       assert.equal(JSON.parse(raw.toString().split("\n")[0]).source,"simulated");
       assert.equal(raw.toString().trim().split("\n").length,954);
-      await button(page,"将当前采集记录交给 Copilot").click();
+      await button(page,"将当前采集记录交给 AI 助手").click();
       await page.getByText(/已绑定当前采集证据/).waitFor();
       const input=page.getByTestId("stChatInputTextArea");
       await input.fill("检查当前数据流异常，核查时钟和测量有效性并比较悬挂退化假设");

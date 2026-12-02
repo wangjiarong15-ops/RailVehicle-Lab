@@ -268,7 +268,7 @@ def current_inspection(w):
     from rail_vehicle.copilot.context import read_inspection_state
 
     if (state := read_inspection_state(w.inspection_state)) is None:
-        raise ValueError("请在三维转向架页面暂停后，选择「记录当前检查用于 Copilot」。")
+        raise ValueError("请在三维转向架页面暂停后，选择「记录当前检查用于 AI 助手」。")
     label = part_label(state["part_id"]) if state["part_id"] else "未选零件"
     surfaces = {"solid": "实体", "ghost": "构架透视", "selected": "所选零件透明", "wire": "网格线框"}
     cut = "剖切关闭" if state["cut_axis"] is None else f"剖切 {state['cut_axis'].upper()} = {state['cut_m']:g} m"

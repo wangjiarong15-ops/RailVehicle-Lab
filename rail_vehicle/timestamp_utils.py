@@ -26,8 +26,10 @@ def parse_iso_timestamp(value: str) -> datetime:
         return datetime.fromisoformat(f"{seconds}.{digits.ljust(6, '0')}{offset or ''}")
 
 
-def format_evidence_timestamp(value: datetime | str | None, *, preserve_fraction: bool = False) -> str:
-    """Display a UTC instant alongside the fixed UTC+8 local clock."""
+LOCAL_REVIEW_ZONE = timezone(timedelta(hours=8))
+
+
+def _utc_display_value(value: datetime | str | None) -> datetime | str:
     if value is None or value == "":
         return "—"
     if isinstance(value, str):
@@ -37,7 +39,26 @@ def format_evidence_timestamp(value: datetime | str | None, *, preserve_fraction
             return value
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    utc = value.astimezone(timezone.utc)
-    local = utc.astimezone(timezone(timedelta(hours=8)))
+    return value.astimezone(timezone.utc)
+
+
+def format_review_timestamp(value: datetime | str | None, *, local: bool) -> str:
+    """Render one clock for the threshold review, retaining fractional sample times."""
+    utc = _utc_display_value(value)
+    if isinstance(utc, str):
+        return utc
+    instant = utc.astimezone(LOCAL_REVIEW_ZONE) if local else utc
+    clock = instant.strftime("%Y-%m-%d %H:%M:%S")
+    if instant.microsecond:
+        clock += f".{instant.microsecond:06d}".rstrip("0")
+    return f"{clock} {'UTC+8' if local else 'UTC'}"
+
+
+def format_evidence_timestamp(value: datetime | str | None, *, preserve_fraction: bool = False) -> str:
+    """Display a UTC instant alongside the fixed UTC+8 local clock."""
+    utc = _utc_display_value(value)
+    if isinstance(utc, str):
+        return utc
+    local = utc.astimezone(LOCAL_REVIEW_ZONE)
     clock = "%H:%M:%S.%f" if preserve_fraction and utc.microsecond else "%H:%M:%S"
     return f"{utc:%Y-%m-%d} {utc.strftime(clock)} UTC（本地 {local.strftime(clock)} UTC+8）"

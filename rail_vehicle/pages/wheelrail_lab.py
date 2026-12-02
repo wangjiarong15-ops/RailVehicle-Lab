@@ -391,7 +391,7 @@ def render_wheelrail(main):
                          f"总重 {balance['weight_n']/1000:.4f} kN · 差值 {balance['load_closure_n']:.3g} N")
                 st.caption("按归档的静态姿态在平直进线处复算。可在工程研究中对照两种瞬态积分器。")
                 st.code(result["configuration_sha256"], language=None)
-            st.button("将轮轨工况交给 Copilot", on_click=navigate, args=(COPILOT,),
+            st.button("将轮轨工况交给 AI 助手", on_click=navigate, args=(COPILOT,),
                       kwargs={"cp_wr_case": case, "cp_mode_ix": "对话"})
             st.button("在工程研究中复算当前工况", on_click=navigate, args=(COPILOT,),
                       kwargs={"cp_wr_case": case, "cp_mode_ix": "工程研究"})

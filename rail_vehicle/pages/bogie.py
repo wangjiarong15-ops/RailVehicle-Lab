@@ -92,9 +92,9 @@ def _model_view(mode, phase, state, inspection, highlight, height, key, renderer
                         st.session_state["bogie_last_capture"] = receipt
                         st.session_state["bogie_capture_count"] = st.session_state.get("bogie_capture_count", 0) + 1
                     count = st.session_state["bogie_capture_count"]
-                    st.caption(f":green[:material/check_circle: 已记录第 {count} 条检查，可在 AI Copilot 中引用当前记录。]")
+                    st.caption(f":green[:material/check_circle: 已记录第 {count} 条检查，可在 AI 助手中引用当前记录。]")
                 else:
-                    st.caption("已在本会话记录三维检查，可前往 Copilot 查询所选部件和剖切。")
+                    st.caption("已在本会话记录三维检查，可前往 AI 助手查询所选部件和剖切。")
     else:
         plot_chart(build_bogie(mode, phase, inspection.visible, highlight, inspection.view,
                               labels=labels, exploded=exploded, spread=inspection.spread,
@@ -738,7 +738,7 @@ def render(*, linked=False):
                 status.info(f"循环窗口：{window.label} · 批次相对时间 {window.start:.6g}–{window.end:.6g} 秒")
             exit_loop.button("退出逐帧核查" if static_window else "退出循环", key="bogie_exit_loop",
                              on_click=_clear_loop, kwargs={"pause": True})
-            st.button("在 Copilot 核查此窗口", key="bogie_window_copilot", on_click=open_replay_copilot,
+            st.button("在 AI 助手中核查此窗口", key="bogie_window_copilot", on_click=open_replay_copilot,
                       args=(selection, track, window, threshold), icon=":material/forum:")
             _window_evidence(track, window, selection, threshold)
         with transport, st.container(horizontal=True, vertical_alignment="bottom", gap="xsmall"):

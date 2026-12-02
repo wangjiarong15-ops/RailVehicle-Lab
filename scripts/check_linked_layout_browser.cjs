@@ -129,7 +129,7 @@ async function audit(browser, width, height) {
     await page.screenshot({path:join(output, `linked-comparison-${width}.png`)});
     await assertFirstScreen(page, width, height);
     await comparison.locator("#more-tools summary").click();
-    await page.getByRole("button",{name:/AI Copilot$/}).first().click();
+    await page.getByRole("button",{name:/AI 助手$/}).first().click();
     const chat = page.getByTestId("stChatInputTextArea");
     await chat.fill("查看当前三维检查状态");
     await chat.press("Enter");

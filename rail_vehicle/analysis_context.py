@@ -72,16 +72,19 @@ def restore_run_widgets(state, context):
     prefix = "demo_" if demo else ""
     state[prefix + "dynamics_vehicle_id"] = context.vehicle_id
     state[prefix + "dynamics_batch_id"] = context.batch_id
-    values = (context.start.date(), context.start.time().replace(microsecond=0),
-              context.end.date(), context.end.time().replace(microsecond=0))
-    # Use these values as the controls' defaults on their next mount, rather
-    # than assigning the widget state and a default at the same time.
-    for key in time_keys(*context.identity):
-        state.pop(key, None)
-    state[EXACT_RANGE_KEY] = (context.identity, values, (context.start, context.end))
+    restore_time_filter(state, context.identity, context.start, context.end)
     state.pop("analysis_replay_scope", None)
     if context.row_scope is not None and not demo:
         state["analysis_replay_scope"] = (context.identity, context.row_scope)
+
+
+def restore_time_filter(state, identity, start, end):
+    values = (start.date(), start.time().replace(microsecond=0), end.date(), end.time().replace(microsecond=0))
+    # Use these values as the controls' defaults on their next mount, rather
+    # than assigning the widget state and a default at the same time.
+    for key in time_keys(*identity):
+        state.pop(key, None)
+    state[EXACT_RANGE_KEY] = (identity, values, (start, end))
 
 
 def exact_range(state, identity, values):

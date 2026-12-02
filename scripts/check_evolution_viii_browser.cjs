@@ -52,7 +52,7 @@ async function runResearch(browser) {
   try {
     await local(page);
     await page.goto(route("AI Copilot","dark"));
-    await heading(page,"RailVehicle Copilot").waitFor();
+    await heading(page,"AI 助手").waitFor();
     await button(page,"使用虚构批次体验").click();
     await button(page,"为当前横向异常设计三组对照").waitFor();
     await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
@@ -126,7 +126,7 @@ async function lightReview(browser) {
     assert.deepEqual(report.fit.errors.held_out.cases,[1,4,7,10]);
     assert(report.fit.errors.held_out.fitted_rmse_relative[1]<report.fit.errors.held_out.initial_rmse_relative[1]);
     await page.screenshot({path:resolve(output,"1920-contact-calibration.png")});
-    await button(page,"AI Copilot").click();
+    await button(page,"AI 助手").click();
     await page.getByText("工程研究任务",{exact:true}).click();
     await button(page,"打开研究归档").click();
     await heading(page,"Pareto 与独立复算").waitFor();

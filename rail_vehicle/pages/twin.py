@@ -517,4 +517,4 @@ def render(public):
         if is_synthetic(current[1].source) and not synthetic:
             render_synthetic_badge()
         _observation_view(current[0],current[1])
-        st.button("将当前观测交给 Copilot",on_click=navigate,args=(COPILOT,),kwargs={"cp_twin_source":source})
+        st.button("将当前观测交给 AI 助手",on_click=navigate,args=(COPILOT,),kwargs={"cp_twin_source":source})

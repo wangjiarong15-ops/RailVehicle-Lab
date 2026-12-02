@@ -57,7 +57,7 @@ async function audit(browser,width,height,theme) {
       await page.getByText("虚构试验",{exact:true}).click();
     }
 
-    await page.getByRole("button",{name:"将当前观测交给 Copilot",exact:true}).click();
+    await page.getByRole("button",{name:"将当前观测交给 AI 助手",exact:true}).click();
     await page.getByText(/已连接数字孪生工作台/).waitFor();
     const chat=page.getByTestId("stChatInputTextArea");
     await chat.fill("请校准当前车辆动力学模型，二系横向刚度 85–260 kN/m，侧滚不超过 4 mrad，完成参数优化、复算和报告。");

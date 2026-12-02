@@ -189,7 +189,7 @@ async function audit(browser,width,height,theme) {
     await frame.locator("#wheelrail-vector-note:not([hidden])").waitFor();
     await capture("wheel-rail-contact");
     if(width===1366) {
-      await page.getByRole("button",{name:"将轮轨工况交给 Copilot",exact:true}).click();
+      await page.getByRole("button",{name:"将轮轨工况交给 AI 助手",exact:true}).click();
       const chat=page.getByTestId("stChatInputTextArea");
       await chat.fill("建立曲线通过试验，速度 20 m/s，曲线半径 450 m，比较左右悬挂不对称，二系垂向行程不超过 35 mm，预算 6 次，独立复算并生成报告。");
       await chat.press("Enter");

@@ -29,6 +29,7 @@ def build_single_batch_payload(
     batch_ref: str,
     selected_start: str,
     selected_end: str,
+    threshold_axes: tuple[str, ...] = ("lateral", "vertical"),
 ) -> dict[str, Any]:
     """Select precomputed fields only; never computes statistics or detections."""
     speed = analysis["speed"]
@@ -67,6 +68,14 @@ def build_single_batch_payload(
             "sample_count": event["sample_count"],
             "maximum_absolute_value": event["maximum_absolute_value"],
         })
+    threshold_statistics = [
+        _threshold_stat(f"metric.exceedance.{axis}", f"{label}加速度超阈值", threshold[axis])
+        for axis, label in (("lateral", "横向"), ("vertical", "垂向")) if axis in threshold_axes
+    ]
+    if len(threshold_axes) == 2:
+        threshold_statistics.append(
+            _threshold_stat("metric.exceedance.either", "任一加速度超阈值样本", threshold["either"])
+        )
     payload = {
         "schema_version": "railvehicle.ai_input.v1",
         "analysis_type": "single_batch",
@@ -84,11 +93,7 @@ def build_single_batch_payload(
         "sample_count": analysis["sample_count"],
         "threshold": {"value": threshold["value"], "unit": "m/s^2", "rule": "abs(value) > threshold"},
         "metrics": metrics,
-        "threshold_statistics": [
-            _threshold_stat("metric.exceedance.lateral", "横向加速度超阈值", threshold["lateral"]),
-            _threshold_stat("metric.exceedance.vertical", "垂向加速度超阈值", threshold["vertical"]),
-            _threshold_stat("metric.exceedance.either", "任一加速度超阈值样本", threshold["either"]),
-        ],
+        "threshold_statistics": threshold_statistics,
         "anomaly_events": events,
     }
     return validate_input_payload(payload)

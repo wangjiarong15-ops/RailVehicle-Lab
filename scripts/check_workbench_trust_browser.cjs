@@ -120,7 +120,7 @@ assert.equal(address.hostname,"127.0.0.1");
     await page.locator(".st-key-analysis_chart_to_bogie button").click();
     await page.getByText("已定位到所选统计证据的异常样本。",{exact:true}).waitFor();
     await page.locator(".st-key-bogie_window_copilot button").click();
-    await page.getByRole("heading",{name:"RailVehicle Copilot",exact:true}).waitFor();
+    await page.getByRole("heading",{name:"AI 助手",exact:true}).waitFor();
     await page.getByText(/当前窗口 · 批次第 1–76 条观测/).waitFor();
     await page.getByText(/demo_run_2\.csv.*76 行.*阈值 1\.2 m\/s²/).waitFor();
     await page.screenshot({path:resolve(output,"copilot-window.png")});

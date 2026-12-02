@@ -15,14 +15,18 @@ def render_sampling_quality(samples: list[dict], *, key: str) -> dict:
             format="%.6f", key=f"{key}_expected_interval",
             help="已知采集频率时建议手动填写。例如 100 Hz 对应 0.01 秒。",
         )
+        multiplier_key = f"{key}_gap_multiplier"
+        saved_multiplier = st.session_state.get(multiplier_key)
+        if saved_multiplier is None:
+            st.session_state.pop(multiplier_key, None)
         multiplier = columns[1].number_input(
             "长间隔判定倍数", min_value=1.1,
-            value=None if f"{key}_gap_multiplier" in st.session_state else 3., step=0.5,
-            key=f"{key}_gap_multiplier",
+            value=3. if saved_multiplier is None else saved_multiplier, step=0.5,
+            key=multiplier_key,
         )
     review = review_sampling_timestamps(
         (sample["timestamp"] for sample in samples),
-        expected_interval_seconds=expected or None, gap_multiplier=multiplier,
+        expected_interval_seconds=expected or None, gap_multiplier=3. if multiplier is None else multiplier,
     )
     columns = st.columns(3)
     columns[0].metric("重复时刻额外记录", str(review["duplicate_timestamp_rows"]))

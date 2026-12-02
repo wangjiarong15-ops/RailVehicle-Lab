@@ -31,8 +31,8 @@ async function checkColdStart(browser, colorScheme) {
   });
   try {
     await page.goto(base.href);
-    await page.getByTestId("stSidebar").getByRole("button",{name:/AI Copilot$/}).click();
-    await page.getByRole("heading",{name:"RailVehicle Copilot",exact:true}).waitFor();
+    await page.getByTestId("stSidebar").getByRole("button",{name:/AI 助手$/}).click();
+    await page.getByRole("heading",{name:"AI 助手",exact:true}).waitFor();
     await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--rv-surface") === "#1C293C" &&
       getComputedStyle(document.querySelector('[data-testid="stApp"]')).backgroundColor === "rgb(11, 18, 32)");
     if (colorScheme === "dark") assert.equal(entries.length,1,"The active dark palette unnecessarily reloaded");
@@ -68,7 +68,7 @@ async function capture(browser,width,height,theme) {
       "统计与异常演示":"虚构数据分析","振动与平稳性分析":"振动与频谱"};
     const sidebar = page.getByTestId("stSidebar");
     if (!baseline) Object.assign(names, {"平台首页":"工作台首页","CSV 数据导入":"数据导入",
-      "三维转向架仿真":"三维转向架","RailVehicle Copilot":"AI Copilot","AI 智能分析中心":"AI 证据解读"});
+      "三维转向架仿真":"三维转向架","RailVehicle Copilot":"AI 助手","AI 智能分析中心":"AI 证据解读"});
     for (const [name,route] of routes) {
       current=name;
       const oldMode = baseline && ["linked","simulation"].includes(name);
@@ -84,7 +84,7 @@ async function capture(browser,width,height,theme) {
       }
       await nav.click();
       await nav.and(page.getByTestId("stBaseButton-primary")).waitFor();
-      const titles={home:"工程工作台",studio:"三维诊断工作台",evidence:"AI 分析中心","demo-analysis":"虚构数据分析"};
+      const titles={home:"工程工作台",studio:"三维诊断工作台",evidence:"AI 分析中心",copilot:baseline?"RailVehicle Copilot":"AI 助手","demo-analysis":"虚构数据分析"};
       await main.getByRole("heading",{name:oldMode?"三维诊断工作台":titles[name] || route,exact:true}).first().waitFor();
       if (oldMode) await main.getByText(name==="linked"?"历史运行批次":"简化动力学计算",{exact:true}).first().click();
       if (name==="copilot") {
@@ -136,7 +136,7 @@ async function checkMobile(browser, theme) {
   const expected = new Map([
     ["home","工程工作台"],["vehicles","车辆参数"],["data","CSV 数据导入"],
     ["analysis","运行分析"],["events","异常检测"],["studio","三维诊断工作台"],
-    ["simulation","动力学仿真"],["copilot","RailVehicle Copilot"],["report","分析报告"],
+    ["simulation","动力学仿真"],["copilot","AI 助手"],["report","分析报告"],
   ]);
   let current = "home";
   try {

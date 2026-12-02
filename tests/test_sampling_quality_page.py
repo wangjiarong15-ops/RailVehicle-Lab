@@ -93,6 +93,17 @@ class SamplingQualityPageTests(unittest.TestCase):
         self.assertEqual(app.session_state["analysis_report_pdf"], b"previous pdf")
         self.assertEqual(app.session_state["ai_single_batch_result"], {"unchanged": True})
 
+    def test_remounted_quality_controls_use_the_default_for_a_missing_multiplier(self):
+        app = AppTest.from_function(quality_app)
+        app.session_state["rows"] = [{"timestamp": f"2026-11-01T00:00:{second:02}Z"}
+                                     for second in (0, 10, 20)]
+        app.session_state["qa_expected_interval"] = 1.
+        app.session_state["qa_gap_multiplier"] = None
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.number_input(key="qa_gap_multiplier").proto.default, 3.)
+        self.assertEqual({m.label: m.value for m in app.metric}["长采样间隔"], "2")
+
     def test_changed_range_removes_old_gaps_and_single_instant_is_explicit(self):
         app = AppTest.from_function(quality_app)
         app.session_state["rows"] = [{"timestamp": "2026-11-01T00:00:00Z"}]

@@ -27,7 +27,11 @@ def remember_workbench_selection():
     route = st.session_state.get("navigation_page")
     if route not in BATCH_VIEWS:
         return
-    st.session_state[WORKBENCH_RETURN] = (route, analysis_inputs())
+    inputs = analysis_inputs()
+    handoff = st.session_state.get(BATCH_HANDOFF)
+    if route == ANOMALIES and handoff and handoff.get("event_index") is not None:
+        inputs["anomaly_review_event"] = handoff["event_index"]
+    st.session_state[WORKBENCH_RETURN] = (route, inputs)
 
 
 def return_to_workbench(comparison=None, *, prepare_report=False):
@@ -62,7 +66,7 @@ def open_replay_copilot(selection, track, window, threshold):
 
     scope = ReplayEvidenceScope.from_window(track, window)
     if scope.count > MAX_ROWS:
-        st.session_state["cp_window_notice"] = f"回放窗口超过 {MAX_ROWS:,} 条，请缩小窗口后再进入 Copilot。"
+        st.session_state["cp_window_notice"] = f"回放窗口超过 {MAX_ROWS:,} 条，请缩小窗口后再进入 AI 助手。"
         return
     fictional = selection[0] == DEMO
     batch_id = selection[-1]

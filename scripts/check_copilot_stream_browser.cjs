@@ -16,7 +16,7 @@ assert.equal(url.origin,"http://127.0.0.1:"+url.port);
     if (first) {
       await options.click();
       await page.getByText("在线模型",{exact:true}).click();
-      await page.getByRole("heading",{name:"RailVehicle Copilot",exact:true}).click();
+      await page.getByRole("heading",{name:"AI 助手",exact:true}).click();
     }
     const plan=page.getByRole("checkbox",{name:/授权本轮在线规划/});
     const insight=page.getByRole("checkbox",{name:/同时允许发送匿名/});
@@ -28,7 +28,7 @@ assert.equal(url.origin,"http://127.0.0.1:"+url.port);
   async function ask(text) { await input.fill(text); await input.press("Enter"); }
   try {
     await page.goto(url.href);
-    await page.getByTestId("stSidebar").getByRole("button",{name:/AI Copilot$/}).click();
+    await page.getByTestId("stSidebar").getByRole("button",{name:/AI 助手$/}).click();
     await page.getByRole("button",{name:"使用虚构批次体验"}).click();
     await authorize(true);
     await ask("分析横向振动");

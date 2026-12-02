@@ -183,7 +183,7 @@ def _monitor(record,replay,truth,settings):
     b.download_button("导出估计时程 CSV",target.getvalue(),"estimated-state.csv","text/csv",on_click="ignore")
     if c.button("比较异常假设",type="primary"):
         st.session_state["vi_diagnosis"]=diagnosis(record,settings)
-    st.button("将当前采集记录交给 Copilot",on_click=navigate,args=(COPILOT,),
+    st.button("将当前采集记录交给 AI 助手",on_click=navigate,args=(COPILOT,),
               kwargs={"cp_vi_recording":record.evidence_id,"cp_vi_observer":settings})
     if (report:=st.session_state.get("vi_diagnosis")) and report["recording"]==record.evidence_id and report["settings"]==asdict(settings):
         render_evidence(report)

@@ -252,7 +252,7 @@ base.searchParams.set("embed_options","dark_theme");
     await page.getByText("已定位到所选统计证据的异常样本。",{exact:true}).waitFor();
     await page.getByText(/CSV 原始起始行 32 · lateral_accel/).waitFor();
     await page.locator(".st-key-bogie_return_analysis button").click();
-    await click("在 Copilot 中分析");
+    await click("在 AI 助手中分析");
     const chat=page.getByTestId("stChatInputTextArea");
     await chat.fill("查看传感器坐标标定和安装位置");
     await chat.press("Enter");

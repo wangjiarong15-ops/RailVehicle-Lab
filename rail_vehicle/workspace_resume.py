@@ -13,11 +13,13 @@ from rail_vehicle.pages.data_workflow import (
     BATCH_HANDOFF, WORKBENCH_RETURN, WORKBENCH_SOURCE, select_workspace_page,
 )
 from rail_vehicle.replay_evidence import ReplayEvidenceScope
+from rail_vehicle.threshold_review_state import REVIEW_WIDGET_KEYS, review_checkpoint
 from rail_vehicle.ui import AI, ANOMALIES, BATCH_VIEWS, BOGIE, DEMO_DATA, LINKED, RESUME_PARAM
 
 INPUT = "workspace_resume_input"
 EVENT = "workspace_resume_event"
 BOGIE_EVENT = "workspace_resume_bogie_event"
+REVIEW_JUMP = "workspace_review_replay_index"
 _CURRENT = "workspace_resume_checkpoint"
 _FORWARD = "workspace_resume_destination"
 _NOTICE = "workspace_resume_notice"
@@ -107,6 +109,11 @@ def decode_checkpoint(raw, *, public):
                     or re.fullmatch(r"[0-9a-f]{64}", identity) is None):
                 return None
             clean["event"] = [idx, identity]
+        if "review" in saved:
+            if not isinstance(saved["review"], dict):
+                return None
+            if preferences := review_checkpoint(saved["review"], threshold):
+                clean["review"] = preferences
         if page in (BOGIE, LINKED) and saved.get("event_jump") is True:
             if "event" not in clean:
                 return None
@@ -159,6 +166,7 @@ def restore_workspace(slot, *, public):
         "scope": _scope(snapshot["rows"]) if "rows" in snapshot else None,
     }
     st.session_state[EVENT] = snapshot.get("event")
+    st.session_state.update(snapshot.get("review", {}))
     st.session_state[_FORWARD] = snapshot
 
 
@@ -182,10 +190,19 @@ def _capture(page, previous):
         same_context = previous and all(previous.get(k) == snapshot.get(k) for k in (
             "demo", "vehicle", "batch", "start", "end", "threshold", "rows"))
         fingerprint = st.session_state.get("anomaly_review_fingerprint")
-        if page == ANOMALIES and handoff["evidence_id"] is not None and fingerprint:
-            snapshot["event"] = [st.session_state["anomaly_review_event"], fingerprint]
-        elif page != ANOMALIES and same_context and "event" in previous:
-            snapshot["event"] = previous["event"]
+        if page == ANOMALIES:
+            inputs = {key: value for key in REVIEW_WIDGET_KEYS if (value := st.session_state.get(key)) is not None}
+            try:
+                if preferences := review_checkpoint(inputs, target["threshold"]):
+                    snapshot["review"] = preferences
+            except (ValueError, OverflowError):
+                return None
+            if handoff.get("event_index") is not None and fingerprint:
+                snapshot["event"] = [handoff["event_index"], fingerprint]
+        elif same_context:
+            for key in ("event", "review"):
+                if key in previous:
+                    snapshot[key] = previous[key]
         return snapshot
     if page in (AI, BOGIE, LINKED) and previous and (origin := st.session_state.get(WORKBENCH_RETURN)):
         if origin[0] != previous["origin"]:
@@ -228,12 +245,13 @@ def render_resume_notice(page):
 def finish_workspace(slot, page, *, public):
     state = st.session_state
     restored = state.pop(_FORWARD, None)
+    row_jump = state.pop(REVIEW_JUMP, None)
     snapshot = _capture(page, restored or state.get(_CURRENT))
     if restored:
         state.pop(INPUT, None)
         state.pop(EVENT, None)
         matched = snapshot and all(snapshot.get(key) == restored.get(key) for key in (
-            "origin", "demo", "vehicle", "batch", "start", "end", "threshold", "rows", "event"))
+            "origin", "demo", "vehicle", "batch", "start", "end", "threshold", "rows", "event", "review"))
         if matched:
             notice = "已恢复此标签页的分析筛选。统计与证据已按当前数据重新计算。"
             state[_CURRENT] = snapshot
@@ -251,4 +269,9 @@ def finish_workspace(slot, page, *, public):
             state[_STALE_NOTICE_PAGE] = page
             st.info(_STALE_NOTICE)
     state[_CURRENT] = snapshot
+    if page == ANOMALIES and row_jump is not None and snapshot and snapshot.get("event") == row_jump:
+        # The review has just rebuilt the selected event, its evidence ID and its exact replay anchor.
+        from rail_vehicle.pages.bogie_link import _open_replay
+        _open_replay("bogie_evidence_target", state[BATCH_HANDOFF]["event_target"], True)
+        st.rerun()
     _mount(slot, public=public, snapshot=snapshot)

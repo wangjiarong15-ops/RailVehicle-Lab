@@ -40,7 +40,7 @@ async function fromTop(page) {
 
 async function assertNav(page, publicDemo = false) {
   const modules = [WORKBENCH, ...(publicDemo ? ["虚构数据分析"] : ["车辆管理", "数据导入", "运行分析"]),
-    "三维转向架", "动力学仿真", "AI Copilot", "分析报告", "异常检测", "联动分析",
+    "三维转向架", "动力学仿真", "AI 助手", "分析报告", "异常检测", "联动分析",
     ...(publicDemo ? [] : ["批次对比"]), "振动与频谱", "AI 证据解读"];
   for (const name of modules) await nav(page, name).waitFor();
   const sidebarActions = await sidebar(page).locator('[data-testid="stButton"] button:visible').all();

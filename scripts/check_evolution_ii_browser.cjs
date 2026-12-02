@@ -60,7 +60,7 @@ async function audit(browser, width, height) {
       page.getByRole("button",{name:"保存横向工况 JSON",exact:true}).click()]);
     const config = JSON.parse(await readFile(await input.path(), "utf8"));
     assert.equal(config.model,"rail.carbody-lateral-roll.v1");
-    await page.getByRole("button",{name:"将此工况带入 Copilot",exact:true}).click();
+    await page.getByRole("button",{name:"将此工况带入 AI 助手",exact:true}).click();
     await page.getByText(/当前仿真 · 横移与侧滚 · 20 m\/s/).waitFor();
     const chat = page.getByTestId("stChatInputTextArea");
     await chat.fill("计算侧滚，抗侧滚刚度提高20%");
@@ -87,7 +87,7 @@ async function audit(browser, width, height) {
     await studio.locator('#workbench[data-section-axis="x"]').waitFor();
     await studio.locator("#copilot-inspection").click();
     await page.getByText(/已在本会话记录三维检查/).waitFor();
-    await sidebar.getByRole("button",{name:/AI Copilot$/}).click();
+    await sidebar.getByRole("button",{name:/AI 助手$/}).click();
     await chat.fill("查看当前三维检查状态");
     await chat.press("Enter");
     await page.getByText(/已记录的三维检查.*A 轴 左侧 一系螺旋弹簧.*剖切 X = 0 m/).waitFor();

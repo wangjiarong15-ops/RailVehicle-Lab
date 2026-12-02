@@ -46,7 +46,7 @@ async function runTrial(browser) {
   try {
     await local(page);
     await page.goto(url("AI Copilot"));
-    await heading(page,"RailVehicle Copilot").waitFor();
+    await heading(page,"AI 助手").waitFor();
     await button(page,"使用虚构批次体验").click();
     await button(page,"为当前横向异常设计三组对照").waitFor();
     await ask(page,"分析当前车辆横向振动异常，判断可能与哪些悬挂参数有关，设计三组对照仿真，并在三维模型中展示相关结构。");

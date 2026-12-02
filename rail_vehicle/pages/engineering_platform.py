@@ -7,7 +7,7 @@ import streamlit as st
 from rail_vehicle.engineering_project import capture, create_project, projects, read_revision, revisions, save_revision
 from rail_vehicle.knowledge_library import documents, import_document, original, passages
 from rail_vehicle.workbench_tools import serialize
-from rail_vehicle.ui import COPILOT, SIMULATION
+from rail_vehicle.ui import ANOMALIES, COPILOT, SIMULATION
 
 
 def context(page, data=None):
@@ -109,7 +109,12 @@ def project_bar():
         current_obs = current.get("observation") or current.get("recent_observation")
         if current_obs and current.get("project") == project:
             label += f" · 最近批次 #{current_obs['batch_id']}"
-        st.caption(label)
+        if project not in archive and state.get("navigation_page") == ANOMALIES:
+            with st.container(horizontal=True, gap="small", width="content"):
+                st.caption(label)
+                st.caption("当前为临时分析，结果不会归入项目")
+        else:
+            st.caption(label)
 
 
 def remember_page(page):
