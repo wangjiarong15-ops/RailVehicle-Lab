@@ -218,6 +218,13 @@ async function audit(browser,width,height,theme) {
       await verifyTrack(frame);
       await frame.locator("#surface").scrollIntoViewIfNeeded();
       await capture("live-case-comparison");
+      const speed=page.getByRole("spinbutton",{name:"运行速度（m/s）"});
+      await speed.fill("55");
+      await page.getByRole("button",{name:"计算轮轨响应",exact:true}).click();
+      await page.getByText("响应超出实验模型小位移范围，或非线性积分未收敛。",{exact:true})
+        .waitFor({timeout:55000});
+      assert.equal(await frame.locator('#workbench[data-wheelrail="true"]').count(),0);
+      await capture("outside-model-range");
     }
     assert.equal(await page.getByTestId("stException").count(),0);
     assert.deepEqual(errors,[]);

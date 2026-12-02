@@ -254,6 +254,8 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   reset();
   const old=new THREE.Vector3(),newCentre=new THREE.Vector3(),tan=new THREE.Vector3(),long=new THREE.Vector3();
   const pistonEnd=new THREE.Vector3(),pistonBegin=new THREE.Vector3();
+  // Nominal body/rod dimensions match the inspection assembly proportions.
+  const damperBodyRatio=.62, pistonRodRatio=.67;
   let pendingFocus=false;
   let shellHidden=false;
   function project(data,index,angle,forces,source=null,{gains=trueScale,engineering=false}={}){
@@ -317,10 +319,10 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       }
       direction.subVectors(pistonEnd,pistonBegin).divideScalar(Math.max(lengthNow,.001));
       from.copy(pistonBegin);
-      to.copy(from).addScaledVector(direction,.60*item.damperSpan);
+      to.copy(from).addScaledVector(direction,damperBodyRatio*item.damperSpan);
       link(damper,secondary ? .041 : .037);
       direction.subVectors(pistonEnd,pistonBegin).divideScalar(Math.max(lengthNow,.001));
-      from.copy(pistonEnd).addScaledVector(direction,-.44*item.damperSpan);
+      from.copy(pistonEnd).addScaledVector(direction,-pistonRodRatio*item.damperSpan);
       to.copy(pistonEnd);
       link(rod,secondary ? .022 : .019);
     }
