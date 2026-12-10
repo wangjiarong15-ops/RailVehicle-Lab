@@ -23,11 +23,13 @@ def _line(x, y, label, x_axis, key):
 def _render_record(dataset, result, peers):
     meta = dataset["manifest"]
     fields = result["settings"]
+    channel_metadata = meta["channels"][fields["channel"]]
     title = meta["title"]
     st.subheader(title)
     st.link_button("数据发布来源", meta["source"])
     st.text(f"{SOURCE_LABELS[meta.get('source_kind', 'unknown')]} · {meta['license']} · {meta['condition']} · {meta['time_base']}")
     st.caption(f"通道 {fields['channel']} · 文件行 {fields['rows'][0]}–{fields['rows'][1]} · 证据 {result['evidence_id']}")
+    st.caption(f"测量方向 {channel_metadata['axis']} · 安装位置 {channel_metadata['position']}")
     quality = (f"采样率估计 {result['hz']:.6g} Hz" if result["hz"] else "采样率不可估计")
     st.caption(f"{quality} · 标称 {meta.get('nominal_hz') or '未核实'} · 缺测 {result['missing']} · "
                f"重复时刻 {result['duplicates']} · 倒序 {result['reversals']}")
@@ -95,6 +97,7 @@ def render():
         return
     names = tuple(dataset["channels"])
     all_rows = len(dataset["time_s"])
+    st.caption(f"已登记 {dataset['manifest']['title']} · {all_rows:,} 条记录")
     with st.form("measurement_analyze"):
         channel = st.selectbox("主通道", names)
         comparisons = st.multiselect("对照通道", names)

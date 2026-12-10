@@ -17,8 +17,13 @@ async function main() {
     const run = async (journey) => {
       const files = page.getByTestId("stFileUploader");
       await files.nth(0).locator("input").setInputFiles(path.join(fixtures, `${journey}.csv`));
+      await files.nth(0).getByText(`${journey}.csv`, { exact: true }).waitFor();
       await files.nth(1).locator("input").setInputFiles(path.join(fixtures, `${journey}.json`));
+      await files.nth(1).getByText(`${journey}.json`, { exact: true }).waitFor();
       await page.getByRole("button", { name: "校验并登记" }).click();
+      await page.getByText(new RegExp(`^已登记 OnboardEU 1.0.0 · ${journey}`)).waitFor();
+      await page.getByRole("combobox", { name: "主通道" }).click();
+      await page.getByRole("option", { name: "acc_y", exact: true }).click();
       await page.getByRole("button", { name: "计算所选窗口" }).click();
       await page.getByRole("heading", { name: `OnboardEU 1.0.0 · ${journey}` }).waitFor();
       assert.equal(await page.getByTestId("stException").count(), 0);
@@ -34,6 +39,17 @@ async function main() {
       page.getByRole("button", { name: "下载带图实验报告" }).click()]);
     await download.saveAs(path.join(output, "onboardeu-browser-report.pdf"));
     assert.equal((await fs.readFile(path.join(output, "onboardeu-browser-report.pdf"))).subarray(0, 4).toString(), "%PDF");
+    await page.getByText("31 自由度悬挂敏感性与实测对照", { exact: true }).click();
+    await page.getByRole("button", { name: "计算基线与参数扰动" }).click();
+    const comparisonChart = page.locator(".st-key-measurement_sensitivity");
+    await comparisonChart.waitFor({ timeout: 90_000 });
+    await comparisonChart.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, "onboardeu-sensitivity.png") });
+    await page.getByRole("button", { name: "在 AI 助手中核查实验摘要" }).click();
+    await page.getByText("实测实验室证据 · 本地核查", { exact: true }).waitFor();
+    await page.getByText("OnboardEU 1.0.0 · journey_00 · 实测（清单登记）", { exact: true }).waitFor();
+    await page.screenshot({ path: path.join(output, "onboardeu-copilot-evidence.png") });
+    await page.getByTestId("stSidebar").getByRole("button", { name: /实测数据实验室$/ }).click();
     await run("journey_03");
     await page.getByText(/频域结果需要至少 64 条/).waitFor();
     assert.equal(await page.getByRole("tab", { name: "短时傅里叶" }).count(), 0);
