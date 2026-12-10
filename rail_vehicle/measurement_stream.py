@@ -78,6 +78,7 @@ class Acquisition:
         self.counters=dict(accepted=0,missing_sequence=0,repeated=0,late=0,unsynchronized=0,unregistered=0,invalid_range=0)
         self.packets=[]
         self.samples={}
+        self.sample_packet_offsets={}
         self.last={}
 
     def push(self, packet):
@@ -111,6 +112,7 @@ class Acquisition:
             self.counters["repeated"]+=1
             return
         frame[device.channel]=value
+        self.sample_packet_offsets.setdefault(tick, {})[device.channel] = len(self.packets) - 1
         self.counters["accepted"]+=1
 
     def declaration(self):

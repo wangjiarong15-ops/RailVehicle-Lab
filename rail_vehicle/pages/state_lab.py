@@ -14,6 +14,8 @@ from rail_vehicle.presentation import format_number, is_synthetic
 
 from rail_vehicle.measurement_stream import Device, Replay, read_packet_csv, read_recording
 from rail_vehicle.acquisition_store import append_packets, load_recording, open_recording, recordings
+from rail_vehicle.acquisition_condition import assess_capture, acceleration_device, completed_windows, simulated_reference
+from rail_vehicle.ml_anomaly import MLUnavailableError
 from rail_vehicle.state_monitoring import ObserverCase, diagnosis, estimate, simulated_stream
 from rail_vehicle.ui import COPILOT, data_table, navigate, plot_chart, render_synthetic_badge
 from rail_vehicle.virtual_trials import json_text
@@ -92,6 +94,85 @@ def _state_geometry(row, *, synthetic=False):
     plot_chart(fig,key="vi-observer-pose", synthetic=synthetic)
 
 
+def _capture_condition(record, *, online):
+    state = st.session_state
+    if acceleration_device(record) is None:
+        return
+    with st.expander("采集窗口异常筛查", expanded=True):
+        st.caption(f"{'接收中' if online else '当前记录回放'} · {SOURCES[record.source]} · 0.5 秒共同触发窗口")
+        reference = state.get("vi_condition_reference")
+        if reference:
+            label, baseline = reference
+            st.caption(f"参考记录：{label}")
+            if st.button("更换筛查参考", key="vi_condition_reset"):
+                state.pop("vi_condition_reference", None)
+                state.pop("vi_condition_snapshot", None)
+                st.rerun()
+        else:
+            try:
+                archive = {entry["id"]: entry["label"] for entry in recordings()}
+            except (sqlite3.Error, OSError):
+                archive = {}
+                st.caption("当前无法读取本机采集档案。")
+            if record.source == "simulated":
+                archive = {"synthetic_nominal": "独立名义模拟参考", **archive}
+            if not archive:
+                st.info("请先录制并保存独立参考，使用相同垂向设备声明和不同触发记录。")
+                return
+            selected = st.selectbox("选择筛查参考", list(archive), format_func=archive.get, key="vi_condition_choice")
+            if st.button("启用采集窗口筛查", key="vi_condition_activate"):
+                try:
+                    baseline = simulated_reference() if selected == "synthetic_nominal" else load_recording(selected)
+                    if baseline.source != record.source or baseline.origin == record.origin:
+                        raise ValueError("参考须来自同一来源类型的独立触发记录。")
+                    if acceleration_device(baseline) != acceleration_device(record):
+                        raise ValueError("参考设备或标定定义与当前采集不一致。")
+                    state["vi_condition_reference"] = archive[selected], baseline
+                    st.rerun()
+                except (ValueError, sqlite3.Error, OSError) as error:
+                    st.warning(str(error) if isinstance(error, ValueError) else "当前无法加载本机采集档案。")
+            return
+        windows = completed_windows(record)
+        st.metric("已形成筛查窗口", windows)
+        if not windows:
+            st.info("等待第一个完整窗口。缺测窗口会单独记录。")
+            return
+        snapshot = state.get("vi_condition_snapshot")
+        # During acquisition, run and hash only when a window closes. Once paused,
+        # include all currently received packets in the snapshot's evidence digest.
+        version = (windows, None if online else len(record.packets))
+        if not snapshot or snapshot[0] is not record or snapshot[1] is not baseline or snapshot[2] != version:
+            try:
+                result, issue = assess_capture(baseline, record), None
+            except (ValueError, MLUnavailableError) as error:
+                result, issue = None, str(error)
+            snapshot = (record, baseline, version, result, issue)
+            state["vi_condition_snapshot"] = snapshot
+        _, _, _, result, issue = snapshot
+        if issue:
+            st.info(issue)
+            return
+        summary = result["summary"]
+        st.caption(f"有效 {result['quality']['valid']} 窗 · 排除 {result['quality']['excluded']} 窗"
+                   f" · 当前证据覆盖已接收 {result['target_packet_count']} 包")
+        st.caption(f"两种方法共同标记 {summary['both']} 窗 · 仅稳健阈值 {summary['robust_only']} 窗"
+                   f" · 仅 Isolation Forest {summary['forest_only']} 窗。标记供复核。")
+        chart = go.Figure(go.Scatter(
+            x=[row["time_s"][0] for row in result["windows"]],
+            y=[row["rms"][0] if "rms" in row else None for row in result["windows"]],
+            mode="lines+markers", connectgaps=False, name="垂向去均值 RMS",
+        ))
+        flagged = [row for row in result["windows"] if row.get("group") in ("both", "robust_only", "forest_only")]
+        if flagged:
+            chart.add_scatter(x=[row["time_s"][0] for row in flagged], y=[row["rms"][0] for row in flagged],
+                              mode="markers", name="标记窗口", marker={"color": "#f59e0b", "symbol": "diamond-open"})
+        chart.update_layout(height=210, xaxis_title="共同触发相对时间（s）", yaxis_title="RMS（m/s²）")
+        plot_chart(chart, key="vi_capture_condition_chart", synthetic=is_synthetic(record.source))
+        if not online:
+            st.download_button("下载采集筛查证据 JSON", json_text(result), "acquisition-condition.json",
+                               on_click="ignore")
+
+
 def _monitor(record,replay,truth,settings):
     if replay is not None:
         a,b,c=st.columns(3)
@@ -111,6 +192,8 @@ def _monitor(record,replay,truth,settings):
     if synthetic:
         render_synthetic_badge()
     st.caption(SOURCES[record.source])
+    if not st.session_state.get("x_capture_active", False):
+        _capture_condition(record, online=bool(replay and replay.connected))
     if not record.samples:
         st.info("等待具有已声明时基和测量轴向的采样。")
         return
@@ -225,6 +308,7 @@ def _bridge():
                 figure = go.Figure(go.Scatter(x=time_s, y=values, mode="lines"))
                 figure.update_layout(height=230, xaxis_title="共同触发时间（s）", yaxis_title="垂向加速度（m/s²）")
                 plot_chart(figure, key="x_live_raw", synthetic=is_synthetic(capture.record.source))
+            _capture_condition(capture.record, online=True)
         if status == "complete" or state["x_capture_interrupts"] >= 3:
             state["x_capture_active"] = False
             state["x_capture_notice"] = "采集已结束。" if status == "complete" else "采集桥断线，已保留最近的保存位置。"
