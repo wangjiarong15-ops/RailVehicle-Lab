@@ -34,6 +34,8 @@ PDF 包含所选记录的真实计算曲线、频域可用时的 PSD、来源、
 
 原始文件匹配发布者的 MD5，SHA-256 为 `3ed11194813ed77e0ff1b3cab72dbbcc9a8d2cc35f1701f9d54b326ffde9216b`。发布记录包含 52 个单独行程。用 Python 环境的可选工具 h5py 3.16.0 运行以下命令。本项目可直接运行导出的 CSV 和 JSON，便携端无需 h5py。
 
+从 [Zenodo 下载原始 HDF5](https://zenodo.org/records/16368240/files/onboardeu_001.h5?download=1)。转换脚本核对原文件大小、SHA-256、加速度单位及坐标系，再从所选行程导出三轴加速度和来源清单。行程零点对应原文件该行程第一条记录，导出 CSV 第 2 行对应 HDF5 组的索引 0。
+
 ```powershell
 python scripts/prepare_onboardeu_measurement.py onboardeu_001.h5 output --journey 0
 python scripts/prepare_onboardeu_measurement.py onboardeu_001.h5 output --journey 3
@@ -45,3 +47,12 @@ python scripts/prepare_onboardeu_measurement.py onboardeu_001.h5 output --journe
 | `journey_03/IMU` | 4,839 行，最大相对时距偏差约 85.98%。系统保留时域结果，停用整窗频域结果。横向原始 RMS 0.357793 m/s² |
 
 独立的 Python 标量平方求和与两段记录三轴的 NumPy RMS 一致。对 8 Hz 合成解析基准，验证了 RMS、峰值、Pearson 峭度、FFT 幅值、Welch 谱积分和 STFT 峰。实测垂向信号的原始 RMS 含静态分量，分析振动幅值时应明示去均值或滤波设置。教学模型在 20 m/s下，基线和二系横向刚度 1.2 倍工况的横向 RMS 分别为 0.0695517 和 0.0732924 m/s²。这些样本来自既有求解器，不代表 OnboardEU 车辆。
+
+## 软件验收和未覆盖范围
+
+- Python 全量回归通过 864 项测试和 328 个子测试。JavaScript 和 Python 编译检查通过。
+- Edge 158 实测流程覆盖两段记录的导入、横向 FFT、PSD、STFT、实测 PDF 下载、31 自由度二系刚度对照、AI 助手本地证据交接和不规则时距频域拦截。
+- 原有 Edge 回归以隔离虚构数据核对 76 行范围和 1.2 m/s² 阈值，覆盖运行分析、仿真返回、三维异常定位、AI 助手、PDF 生成、SQLite 存储及刷新与重启恢复。测试选择器与页面的「行」单位文案同步，仍要求精确 76 行。
+- Windows x64 便携包由干净源码 `a20756e9969de57976766486044a410dac19556c` 构建，沿用项目 Beta 渠道。ZIP 为 172,615,368 字节，SHA-256 为 `81e89c3b2d08dc4cab10651ff17bbb18deef253cbe96d5bdc515f841d7ce5318`。校验并解压到含中文及空格的目录后，通过 EXE 自检、实际启动、Edge 实测流程、退出和二次启动。测试从 EXE 环境移除 Python 路径；独立无 Python Windows 电脑仍待验收。
+- 实验室本次分析及 AI 助手摘要保存在当前应用会话。跨会话复现使用 CSV、来源清单、分析行号和设置。实测摘要属于本地证据查看，现有模型规划及云端对话的工具目录未扩充。
+- 同工况定量误差、物理参数辨识、三维真实测点映射、实测姿态恢复和双视窗同步验证，需要可核验测点坐标、车辆模型参数、轨道输入和可对齐时钟。OnboardEU 本次采用的记录支持振动统计及频谱分析。
