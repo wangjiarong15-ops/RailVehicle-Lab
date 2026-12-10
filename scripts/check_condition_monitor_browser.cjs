@@ -43,6 +43,7 @@ async function main() {
     await page.getByText("观察转向架结构", { exact: true }).click();
     const model = page.frameLocator('iframe[title*="bogie_viewer"]').first();
     await model.locator("canvas").first().waitFor();
+    await model.locator("canvas").first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(output, "measured-event-replay.png") });
     const [report] = await Promise.all([page.waitForEvent("download"),
       page.getByRole("button", { name: "下载状态分析 PDF" }).click()]);
@@ -50,10 +51,13 @@ async function main() {
     await report.saveAs(reportPath);
     assert.equal((await fs.readFile(reportPath)).subarray(0, 4).toString(), "%PDF");
     await page.getByRole("button", { name: "交给 AI 助手复核" }).click();
+    await page.getByRole("heading", { name: "AI 助手", exact: true }).waitFor();
     await page.getByRole("button", { name: "复核数据质量与诊断证据" }).click();
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     await page.getByText("车辆状态监测 · 本地诊断工具", { exact: true }).waitFor();
     await page.getByText(new RegExp(`CSV 第 ${first.rows[0]}–${first.rows[1]} 行`)).waitFor();
-    await page.getByText("31 自由度教学对照", { exact: true }).click();
+    const comparisonPanel = page.locator(".st-key-cp_condition_run").locator("xpath=ancestor::details[1]");
+    await comparisonPanel.locator(":scope > summary").click();
     await page.getByRole("button", { name: "运行六组受控仿真" }).click();
     const exportButton = page.getByRole("button", {name: "下载仿真案例 JSON"});
     await exportButton.waitFor({timeout: 150_000});
@@ -73,6 +77,21 @@ async function main() {
     await page.getByText("显示双视窗仿真对比", { exact: true }).click();
     const comparison = page.frameLocator('iframe[title*="bogie_viewer"]').first();
     await comparison.locator("canvas").first().waitFor();
+    const cursor = comparison.locator("#sim-time");
+    await comparison.locator("#sim-rate").selectOption(".25");
+    await comparison.getByRole("button", { name: "播放", exact: true }).click();
+    await cursor.evaluate(node => new Promise((resolve, reject) => {
+      const expires = performance.now() + 12_000;
+      function checkFrame() {
+        if (Number(node.value) >= 4) resolve();
+        else if (performance.now() > expires) reject(new Error("Solver playback did not advance"));
+        else requestAnimationFrame(checkFrame);
+      }
+      checkFrame();
+    }));
+    await comparison.getByRole("button", { name: "暂停", exact: true }).click();
+    await comparison.getByRole("button", { name: "后一帧", exact: true }).click();
+    assert.ok(Number(await cursor.inputValue()) >= 5);
     await comparison.locator("canvas").first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(output, "simulated-pair.png") });
     assert.equal(await page.getByTestId("stException").count(), 0);

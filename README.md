@@ -55,6 +55,8 @@ Evolution X 支持工程项目上下文与资料版本、本机采集检查点�
 
 Evolution XI 在整车求解回放中装配精细 GLB 轮对，支持按实际试验结果细化悬挂参数、复核候选及跨车辆对照。三维生命周期、工程误差与可复算记录见[工程验收报告](docs/evolution-xi-simulation.md)。
 
+实测数据实验室可用公开 OnboardEU 车载数据复现频谱分析。Evolution XII 的「车辆状态监测」使用独立参考行程筛查振动偏离，支持原始行号回查、PDF 导出和 31 自由度教学对照。[实测接入](docs/evolution-xi-real-world-validation.md) · [状态监测与算法验证](docs/evolution-xii-condition-monitoring.md)
+
 ## 采样数据质量检查
 
 CSV 导入预览按车辆分别检查重复 UTC 时刻、原 CSV 行序中的时间倒序和长采样间隔，
