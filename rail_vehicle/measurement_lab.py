@@ -196,7 +196,7 @@ def teaching_comparison(speed, scale, axis):
     return curves
 
 
-def measurement_pdf(result):
+def measurement_pdf(result, *, report_title="RailVehicle-Lab 实测振动实验报告", extra_notes=()):
     """Build a local PDF with a plot from the calculated data and exact input identity."""
     from xml.sax.saxutils import escape
     from reportlab.graphics.shapes import Drawing, Line, PolyLine, String
@@ -227,8 +227,8 @@ def measurement_pdf(result):
     ]
     if origin := meta.get("original_sha256"):
         labels.insert(-1, "原始发布文件 SHA-256 " + origin)
-    doc = [Paragraph("RailVehicle-Lab 实测振动实验报告", heading),
-           *(Paragraph(escape(item), paragraph) for item in labels), Spacer(1, 10)]
+    doc = [Paragraph(escape(report_title), heading),
+           *(Paragraph(escape(item), paragraph) for item in (*labels, *extra_notes)), Spacer(1, 10)]
     charts = [("时域加速度 m/s^2", result["time"], result["values"], "s")]
     if result["eligible"]:
         charts.append(("Welch PSD (m/s^2)^2/Hz", result["f"], result["psd"], "Hz"))

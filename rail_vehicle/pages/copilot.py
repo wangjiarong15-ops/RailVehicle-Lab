@@ -442,6 +442,21 @@ def _progress(running):
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
+    if not public and (review := s.get("cp_condition_review")):
+        with st.expander("车辆状态监测 · 本地诊断工具", expanded=True):
+            window = review["window"]
+            from rail_vehicle.pages.condition_monitor import GROUPS, render_simulation
+
+            st.text(f"{review['settings']['target']['title']} · {window['evidence_id']}")
+            st.caption(f"CSV 第 {window['rows'][0]}–{window['rows'][1]} 行 · {GROUPS[window['group']]}")
+            if st.button("复核数据质量与诊断证据", key="cp_condition_inspect"):
+                s["cp_condition_inspection"] = window["evidence_id"]
+            if s.get("cp_condition_inspection") == window["evidence_id"]:
+                st.json({"证据": window, "数据质量": review["quality"], "诊断边界": review["hypotheses"]})
+            if st.button("关闭状态监测证据", key="cp_close_condition"):
+                s.pop("cp_condition_review", None)
+                st.rerun()
+        render_simulation("cp_condition")
     if not public and (measurement := s.get("cp_measurement_evidence")):
         with st.expander("实测实验室证据 · 本地核查", expanded=True):
             st.text(f"{measurement['title']} · {measurement['source_kind']}")
