@@ -442,6 +442,14 @@ def _progress(running):
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
+    if not public and (measurement := s.get("cp_measurement_evidence")):
+        with st.expander("实测实验室证据 · 本地核查", expanded=True):
+            st.text(f"{measurement['title']} · {measurement['source_kind']}")
+            st.caption("实验室计算摘要保留在本地。安装位置、轨道激励或时钟无法核实时，仅可比较统计特征。")
+            st.json(measurement)
+            if st.button("关闭实验摘要", key="cp_close_measurement"):
+                s.pop("cp_measurement_evidence", None)
+                st.rerun()
     if not public:
         s.setdefault("cp_mode_ix", "对话")
         st.segmented_control("AI 助手工作区", ("对话", "工程研究"), key="cp_mode_ix",

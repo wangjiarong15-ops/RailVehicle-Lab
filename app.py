@@ -22,7 +22,7 @@ from rail_vehicle.pages.suspension_lab import render_lab
 from rail_vehicle.pages.data_workflow import clear_workbench_navigation, render_workbench_return, select_workspace_page
 from rail_vehicle.workspace_resume import finish_workspace, render_resume_notice, restore_workspace
 from rail_vehicle.ui import (
-    ANALYSIS, ANOMALIES, BOGIE, COMPARISON, COPILOT, LINKED, SIMULATION, TWIN, REPORT, VALIDATION, apply_design,
+    ANALYSIS, ANOMALIES, BOGIE, COMPARISON, COPILOT, LINKED, MEASUREMENTS, SIMULATION, TWIN, REPORT, VALIDATION, apply_design,
     initialize_theme, page_title, render_navigation,
 )
 
@@ -90,6 +90,9 @@ def main() -> None:
         twin.render(public_demo)
     elif page == VALIDATION:
         validation_lab.render()
+    elif page == MEASUREMENTS:
+        from rail_vehicle.pages.measurement_lab import render
+        render()
     elif page == "机器学习异常检测":
         ml_detection.render()
     elif page == "振动与平稳性分析":

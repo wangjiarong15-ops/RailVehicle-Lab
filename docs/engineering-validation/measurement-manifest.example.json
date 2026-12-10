@@ -1,0 +1,14 @@
+{
+  "title": "登记示例（虚构；不含任何实测记录）",
+  "source_kind": "synthetic",
+  "source": "https://example.invalid/replace-with-official-record",
+  "license": "按原发布说明填写",
+  "condition": "按原始工况记录填写；无法核实的条件标为未知",
+  "time_column": "time_s",
+  "time_base": "同一采集时钟的相对秒，第一行是导入窗口起点",
+  "nominal_hz": 100,
+  "channels": {
+    "acc_y": {"unit": "m/s^2", "position": "按发布者记录填写", "axis": "lateral"},
+    "acc_z": {"unit": "m/s^2", "position": "按发布者记录填写", "axis": "vertical"}
+  }
+}
