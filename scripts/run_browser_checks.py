@@ -33,6 +33,7 @@ SUITES = {
     "evolution-v": "check_evolution_v_browser.cjs",
     "evolution-vi": "check_evolution_vi_browser.cjs",
     "acquisition-condition": "check_acquisition_condition_browser.cjs",
+    "prognostics": "check_prognostics_browser.cjs",
     "evolution-vii": "check_evolution_vii_browser.cjs",
     "evolution-viii": "check_evolution_viii_browser.cjs",
     "evolution-ix": "check_evolution_ix_browser.cjs",

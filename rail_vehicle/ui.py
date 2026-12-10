@@ -282,6 +282,7 @@ TWIN = "数字孪生工作台"
 VALIDATION = "工程验证中心"
 MEASUREMENTS = "实测数据实验室"
 CONDITION = "车辆状态监测"
+PROGNOSTICS = "悬挂健康研究"
 LINKED = "联动分析"
 _WORKSPACE = ((HOME, "工作台首页", "space_dashboard"),
               (DATA_PAGES[0], "车辆管理", "train"), (DATA_PAGES[1], "数据导入", "upload_file"))
@@ -297,6 +298,7 @@ _SPECIALTY = ((DEMO_DATA, "虚构数据分析", "science"), *zip(ADVANCED_PAGES,
 def render_navigation(public, on_select=navigate):
     analysis = (DEMO_DATA, "虚构数据分析", "monitoring") if public else (ANALYSIS, ANALYSIS, "monitoring")
     validation = () if public else ((MEASUREMENTS, MEASUREMENTS, "sensors"), (CONDITION, CONDITION, "monitor_heart"),
+                                    (PROGNOSTICS, PROGNOSTICS, "science"),
                                     (VALIDATION, VALIDATION, "verified"))
     groups = (("工作空间", _WORKSPACE[:1] if public else _WORKSPACE),
               ("工程分析", (analysis, *_ENGINEERING, *validation)),

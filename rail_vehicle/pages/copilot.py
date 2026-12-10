@@ -442,6 +442,30 @@ def _progress(running):
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
+    if not public and (prognostics := s.get("cp_prognostics")):
+        from rail_vehicle.ui import PROGNOSTICS
+        from rail_vehicle.pages.prognostics import _report_pdf
+
+        with st.expander("悬挂健康研究 · 本地证据", expanded=True):
+            st.text(prognostics["evidence_id"])
+            st.caption("研究内容来自教学求解及合成样本。")
+            st.json({key: part for key, part in prognostics.items() if key != "evidence_id" and part}, expanded=False)
+            if (bench := prognostics.get("bench")) and st.button("复算合成台架辨识"):
+                from rail_vehicle.prognostics import bench_study
+                from rail_vehicle.state_monitoring import ObserverCase
+
+                config = bench["configuration"]
+                retention = config["bench"]["damping_ns_m"] / ObserverCase().damping_ns_m
+                repeat = bench_study(retention, config["acceleration_noise_sigma_m_s2"], config["seed"])
+                st.text(f"复算证据 {repeat['evidence_id']}")
+                st.write({"独立激励 RMSE（m/s²）": repeat["independent_input_rmse_m_s2"]["noisy"],
+                          "条件阻尼区间（N·s/m）": repeat["noisy_fit"]["conditional_ci95"][1]})
+            st.download_button("导出悬挂研究 PDF", _report_pdf(prognostics), "suspension-study.pdf", "application/pdf",
+                               on_click="ignore")
+            st.button("返回悬挂健康研究", on_click=navigate, args=(PROGNOSTICS,))
+            if st.button("关闭悬挂研究证据"):
+                s.pop("cp_prognostics", None)
+                st.rerun()
     if not public and (review := s.get("cp_condition_review")):
         with st.expander("车辆状态监测 · 本地诊断工具", expanded=True):
             window = review["window"]
