@@ -52,8 +52,10 @@ def control_pdf(report):
     body = ParagraphStyle("control", fontName=font,fontSize=10,leading=15,wordWrap="CJK",spaceAfter=5)
     title = ParagraphStyle("control_title",parent=body,fontName=bold,fontSize=16,leading=23)
     config = report["inputs"]["control"]
+    stage = {"primary":"一系","secondary":"二系"}[config["stage"]]
+    feedback = {"ideal":"理想全状态反馈","estimated":"传感器估计反馈"}[config["feedback"]]
     lines = ["31 自由度闭环合成研究。0.5–10 Hz 为带限研究指标。踏面 |Y|/Q 是模型参考量。",
-             f"控制器 {LABELS[config['method']]} · {config['stage']} · {config['feedback']} · 增益 {config['gain']:g}",
+             f"控制器 {LABELS[config['method']]} · {stage} · {feedback} · 增益 {config['gain']:g}",
              f"证据 {report['evidence_id']}", f"被动 {report['baseline_id']} · 对照 {report['candidate_id']}",
              "各指标按 被动 / 对照 顺序排列。"]
     for key,label in METRICS.items():
@@ -69,7 +71,7 @@ def control_pdf(report):
     lines.append("工程依据为合成轨道、局部线化设计模型及非线性整车积分。尚未获得台架、装车或安全认证证据。")
     out = BytesIO()
     SimpleDocTemplate(out).build([Paragraph("RailVehicle-Lab 悬挂控制试验报告",title),
-                                  *(Paragraph(escape(line),body) for line in lines)])
+                                  *(Paragraph(escape(line).replace("²","<super>2</super>"),body) for line in lines)])
     return out.getvalue()
 
 
