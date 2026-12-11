@@ -172,7 +172,7 @@ def _live():
     _dashboard(replay)
 
 
-def _preview(session):
+def _preview(session, evidence_id):
     if not webgl_available():
         st.info("当前环境缺少 WebGL 资源。")
         return
@@ -202,10 +202,11 @@ def _preview(session):
     placement = [PLACEMENTS[name] for name in PLACEMENTS if name in mounts]
     payload["advanced"]["virtual_sensors"] = placement
     alternate["virtual_sensors"] = placement
-    payload["parameters"]["alternative"] += ".xv"
+    payload["parameters"]["alternative"] = evidence_id
+    payload["pane_labels"] = ["独立仿真真值", "估计与名义参考"]
     st.caption("左侧为独立仿真真值，右侧为估计与名义几何参考。缺少估计的自由度使用名义参考，覆盖帧数见下表。")
-    st.caption("紫色标记为虚拟布置位置。两侧共用回放时间轴，右侧第一轴左轮力矢量在有估计时使用估计值。")
-    st.json(flags)
+    st.caption("紫色标记为可穿透车体显示的虚拟布置位置。两侧共用时间轴，右侧第一轴左轮力矢量优先使用估计值。")
+    st.caption("有效估计帧 · " + "　".join(f"{OUTPUTS[key][0]} {count}/{len(q)}" for key, count in flags.items()))
     render_webgl(mode="正常运行", phase=0, state=ReplayState(), visible=PARTS, highlight=(),
                  view="整体视图", focus=None, labels=False, rails=True, exploded=False, spread=0,
                  camera_revision=0, continuous=False, height=650, key="xv_compare", simulation=payload, synthetic=True)
@@ -279,7 +280,7 @@ def render():
                 st.json({OUTPUTS[key][0] + "（" + OUTPUTS[key][1] + "）": value
                          for key, value in TEACHING_RMSE_LIMITS.items()})
         if st.toggle("打开真值与估计三维同步回放"):
-            _preview(session)
+            _preview(session, report["evidence_id"])
 
 
 def copilot_intent(prompt):

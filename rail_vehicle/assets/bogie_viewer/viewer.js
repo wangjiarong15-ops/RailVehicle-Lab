@@ -136,6 +136,7 @@ export async function mount(sendValue, lifetime) {
   const assemblyCheck = document.getElementById("assembly-check");
   const assemblyViews = document.getElementById("assembly-views");
   const twinPanes = document.getElementById("twin-panes");
+  const paneLabels = () => serverArgs?.simulation?.pane_labels ?? ["基准计算", "方案复算"];
   const forcesButton=document.getElementById("wheelrail-forces");
   const wheelFocusButton=document.getElementById("wheelrail-focus");
   const trackFocus=document.getElementById("wheelrail-target");
@@ -174,6 +175,7 @@ export async function mount(sendValue, lifetime) {
     advanced?.resize(split ? width/2 : width,height);
     advancedOther?.resize(width/2,height);
     twinPanes.hidden = !split;
+    if (split) paneLabels().forEach((label,i) => { twinPanes.children[i].textContent = label; });
     heatButton.hidden = !(overviewActive && serverArgs?.simulation?.twin);
     heatNote.hidden = heatButton.hidden || !heat;
     assemblyVisibility();
@@ -247,7 +249,8 @@ export async function mount(sendValue, lifetime) {
         `前轴左 / 右横向力 ${sampleAt(data.tread_lateral_n,i)[0].map(v=>(v/1000).toFixed(2)).join(" / ")} kN`,
         `前架左 / 右二系行程 ${sampleAt(data.mount_travel,i).slice(0,2).map(v=>(v*1000).toFixed(2)).join(" / ")} mm`];
     };
-    const text=[...lines(pose.advanced,"基准计算"),...(pose.alternate?["",...lines(pose.alternate,"候选计算")]:[])].join("\n");
+    const [primaryLabel, alternateLabel] = paneLabels();
+    const text=[...lines(pose.advanced,primaryLabel),...(pose.alternate?["",...lines(pose.alternate,alternateLabel)]:[])].join("\n");
     if(valuesText.textContent!==text) valuesText.textContent=text;
   }
   function setTrackFocus(target) {

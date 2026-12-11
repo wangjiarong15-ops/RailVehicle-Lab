@@ -50,7 +50,7 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     ["steel",0x8194a6,.68],["frame",0x39586d,.44],["cabin",0x64829b,.46],["glass",0x1d2e41,.18],
     ["bodyEdge",0x8ab0bc,.52],["coil",0x5a8b8e,.5],["bellows",0x273742,.19],["tie",0x465264,.24],
     ["motor",0x597079,.42],
-    ["focus",0x1faed6,.45],["trackFault",0xe89a34,.16],["sensor",0xca70f7,.05],
+    ["focus",0x1faed6,.45],["trackFault",0xe89a34,.16],
   ].map(([k,color,metalness])=>[k,own(new THREE.MeshStandardMaterial({color,metalness,roughness:.48}))]));
   const cube=own(new THREE.BoxGeometry(1,1,1));
   const tube=own(new THREE.CylinderGeometry(1,1,1,12));
@@ -121,8 +121,12 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   }
   const roots=Array.from({length:7},()=>new THREE.Group());
   scene.add(...roots);
-  for (const [root,x,y,z] of sensorLayout) {
-    if (roots[root]) put(roots[root],cube,"sensor",[x,y,z],[.12,.12,.12]);
+  if (sensorLayout.length) {
+    materials.sensor=own(new THREE.MeshBasicMaterial({color:0xd784fb,depthTest:false,depthWrite:false}));
+    const marker=own(new THREE.OctahedronGeometry(.105));
+    for (const [root,x,y,z] of sensorLayout) {
+      if (roots[root]) put(roots[root],marker,"sensor",[x,y,z]).renderOrder=10;
+    }
   }
   const span=dims.bogie_half_spacing+2.5;
   if (carbodyAsset) {

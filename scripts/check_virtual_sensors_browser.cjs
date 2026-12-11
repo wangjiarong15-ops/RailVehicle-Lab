@@ -48,6 +48,7 @@ async function main() {
     const frame = page.frameLocator('iframe[title*="bogie_viewer"]').first();
     await frame.locator("#sim-next").click();
     assert.equal(await frame.locator("#sim-time").inputValue(), "1");
+    assert.deepEqual(await frame.locator("#twin-panes span").allTextContents(), ["独立仿真真值", "估计与名义参考"]);
     await frame.locator("canvas").first().scrollIntoViewIfNeeded();
     await capture("sensor-twin");
     await button("在 Copilot 中分析本次状态").click();
