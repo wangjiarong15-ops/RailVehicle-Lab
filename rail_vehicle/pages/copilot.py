@@ -442,6 +442,17 @@ def _progress(running):
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
+    if not public and (virtual := s.get("cp_virtual_sensors")):
+        from rail_vehicle.ui import VIRTUAL_SENSORS
+
+        with st.expander("虚拟传感器 · 本地证据", expanded=True):
+            st.text(virtual["evidence_id"])
+            st.caption("可输入「用虚拟传感器重算状态估计」「检查虚拟传感器异常」或「比较虚拟传感器布置」。")
+            st.json(virtual["inputs"])
+            if (virtual_result := s.get("cp_virtual_result")) and virtual_result["evidence_id"] == virtual["evidence_id"]:
+                st.caption(virtual_result["input"])
+                st.json(virtual_result["result"], expanded=False)
+            st.button("返回虚拟传感器工作台", on_click=navigate, args=(VIRTUAL_SENSORS,))
     if not public and (fault := s.get("cp_fault_diagnostic")):
         from rail_vehicle.ui import FAULT_DIAGNOSTICS
         from rail_vehicle.pages.fault_diagnostics import DECISIONS, diagnostic_pdf
@@ -825,6 +836,19 @@ def render(public):
         typed = st.chat_input(placeholder, key="cp_input", max_chars=1200)
     prompt = typed or prompt
     if prompt:
+        if not public:
+            from rail_vehicle.pages.virtual_sensors import copilot_intent, copilot_run
+
+            if copilot_intent(prompt):
+                if not s.get("cp_virtual_sensors") or not s.get("xv_session"):
+                    st.warning("请先在虚拟传感器工作台绑定状态证据。")
+                    return
+                try:
+                    s["cp_virtual_result"] = copilot_run(s["xv_session"], s["cp_virtual_sensors"], prompt)
+                except ValueError as exc:
+                    st.warning(str(exc))
+                    return
+                st.rerun()
         if not public:
             from rail_vehicle.engineering_trials import lateral_intent
             from rail_vehicle.nonlinear_vehicle import WheelRailCase

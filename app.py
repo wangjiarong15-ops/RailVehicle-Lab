@@ -23,7 +23,7 @@ from rail_vehicle.pages.data_workflow import clear_workbench_navigation, render_
 from rail_vehicle.workspace_resume import finish_workspace, render_resume_notice, restore_workspace
 from rail_vehicle.ui import (
     ANALYSIS, ANOMALIES, BOGIE, COMPARISON, CONDITION, COPILOT, FAULT_DIAGNOSTICS, LINKED, MEASUREMENTS,
-    PROGNOSTICS, SIMULATION, TWIN, REPORT, VALIDATION, apply_design,
+    PROGNOSTICS, SIMULATION, TWIN, REPORT, VALIDATION, VIRTUAL_SENSORS, apply_design,
     initialize_theme, page_title, render_navigation,
 )
 
@@ -102,6 +102,9 @@ def main() -> None:
         render()
     elif page == FAULT_DIAGNOSTICS:
         from rail_vehicle.pages.fault_diagnostics import render
+        render()
+    elif page == VIRTUAL_SENSORS:
+        from rail_vehicle.pages.virtual_sensors import render
         render()
     elif page == "机器学习异常检测":
         ml_detection.render()

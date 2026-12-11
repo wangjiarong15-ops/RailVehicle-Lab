@@ -35,6 +35,7 @@ SUITES = {
     "acquisition-condition": "check_acquisition_condition_browser.cjs",
     "prognostics": "check_prognostics_browser.cjs",
     "fault-diagnostics": "check_fault_diagnostics_browser.cjs",
+    "virtual-sensors": "check_virtual_sensors_browser.cjs",
     "evolution-vii": "check_evolution_vii_browser.cjs",
     "evolution-viii": "check_evolution_viii_browser.cjs",
     "evolution-ix": "check_evolution_ix_browser.cjs",

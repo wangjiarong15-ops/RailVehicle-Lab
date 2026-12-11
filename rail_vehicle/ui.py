@@ -284,6 +284,7 @@ MEASUREMENTS = "实测数据实验室"
 CONDITION = "车辆状态监测"
 PROGNOSTICS = "悬挂健康研究"
 FAULT_DIAGNOSTICS = "车辆—轨道故障诊断"
+VIRTUAL_SENSORS = "虚拟传感器与实时孪生"
 LINKED = "联动分析"
 _WORKSPACE = ((HOME, "工作台首页", "space_dashboard"),
               (DATA_PAGES[0], "车辆管理", "train"), (DATA_PAGES[1], "数据导入", "upload_file"))
@@ -301,6 +302,7 @@ def render_navigation(public, on_select=navigate):
     validation = () if public else ((MEASUREMENTS, MEASUREMENTS, "sensors"), (CONDITION, CONDITION, "monitor_heart"),
                                     (PROGNOSTICS, PROGNOSTICS, "science"),
                                     (FAULT_DIAGNOSTICS, FAULT_DIAGNOSTICS, "troubleshoot"),
+                                    (VIRTUAL_SENSORS, VIRTUAL_SENSORS, "sensors"),
                                     (VALIDATION, VALIDATION, "verified"))
     groups = (("工作空间", _WORKSPACE[:1] if public else _WORKSPACE),
               ("工程分析", (analysis, *_ENGINEERING, *validation)),
