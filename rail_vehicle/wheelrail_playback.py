@@ -3,6 +3,7 @@
 import numpy as np
 
 from rail_vehicle.bogie_model_spec import DIMENSIONS
+from rail_vehicle.fault_injection import TRACK
 from rail_vehicle.nonlinear_vehicle import MODEL, VEHICLE_SAMPLE_HZ, case_config, read_case
 from rail_vehicle.virtual_trials import json_text
 from rail_vehicle.wheel_track import SpatialTrack
@@ -13,9 +14,17 @@ def _payload(result):
         raise ValueError("高级三维回放需要轮轨模型的计算响应。")
     case=read_case(json_text({key:result[key] for key in ("schema","model","source","case")}))
     q,a,station,mount=np.asarray(result["q"]),np.asarray(result["ddq"]),np.asarray(result["station_m"]),np.asarray(result["mount_z_m"])
-    track=SpatialTrack(case.route)
+    track_faults=tuple(fault for fault in case.faults if fault.kind in TRACK)
+    track=SpatialTrack(case.route,track_faults)
     half=case.contact.half_gauge_m
     line=track.scene(np.arange(np.floor(station.min())-8,np.ceil(station.max())+12,.20),half)
+    if track_faults:
+        coordinates=np.asarray(line["center_xy"])
+        line["fault_markers"]=[
+            [float(np.interp(fault.start+fault.length/2,line["station_m"],coordinates[:,i])) for i in range(2)]
+            for fault in track_faults
+            if line["station_m"][0] <= fault.start+fault.length/2 <= line["station_m"][-1]
+        ]
     heading=track.bearing(station)
     _,_,bank,rail_shift,rail_z=track.map(station,half)
     starts=np.array([0,5,10,15,19,23,27])
@@ -80,6 +89,7 @@ def playback(result,alternative=None,*,initial_focus="vehicle"):
                 other.route,other.speed_m_s,other.duration_s,other.vehicle,other.contact):
             raise ValueError("双视窗要求同线路、同速度、同车体几何及同时间网格。")
         primary["parameters"]["alternative"]=alternative["evidence_id"]
-        alternate["advanced"].pop("track")
+        if alternate["advanced"]["track"] == primary["advanced"]["track"]:
+            alternate["advanced"].pop("track")
         primary["alternative"]=alternate
     return primary

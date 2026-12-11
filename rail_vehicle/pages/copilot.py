@@ -442,6 +442,20 @@ def _progress(running):
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
+    if not public and (fault := s.get("cp_fault_diagnostic")):
+        from rail_vehicle.ui import FAULT_DIAGNOSTICS
+        from rail_vehicle.pages.fault_diagnostics import DECISIONS, diagnostic_pdf
+
+        with st.expander("车辆—轨道诊断 · 本地证据", expanded=True):
+            st.text(f"{DECISIONS[fault['decision']]} · {fault['evidence_id']}")
+            st.caption(fault["reason"])
+            st.json(fault["candidates"], expanded=False)
+            st.download_button("导出已绑定诊断 PDF", diagnostic_pdf(fault), "fault-diagnostics.pdf", "application/pdf",
+                               on_click="ignore")
+            st.button("返回诊断并审批新试验", on_click=navigate, args=(FAULT_DIAGNOSTICS,))
+            if st.button("关闭诊断证据"):
+                s.pop("cp_fault_diagnostic", None)
+                st.rerun()
     if not public and (prognostics := s.get("cp_prognostics")):
         from rail_vehicle.ui import PROGNOSTICS
         from rail_vehicle.pages.prognostics import _report_pdf

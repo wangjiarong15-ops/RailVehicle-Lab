@@ -50,7 +50,7 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     ["steel",0x8194a6,.68],["frame",0x39586d,.44],["cabin",0x64829b,.46],["glass",0x1d2e41,.18],
     ["bodyEdge",0x8ab0bc,.52],["coil",0x5a8b8e,.5],["bellows",0x273742,.19],["tie",0x465264,.24],
     ["motor",0x597079,.42],
-    ["focus",0x1faed6,.45],
+    ["focus",0x1faed6,.45],["trackFault",0xe89a34,.16],
   ].map(([k,color,metalness])=>[k,own(new THREE.MeshStandardMaterial({color,metalness,roughness:.48}))]));
   const cube=own(new THREE.BoxGeometry(1,1,1));
   const tube=own(new THREE.CylinderGeometry(1,1,1,12));
@@ -115,6 +115,10 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     dummy.scale.set(.24,2*dims.half_gauge+.53,.13);dummy.updateMatrix();ties.setMatrixAt(i,dummy.matrix);
   }
   scene.add(ties);own(ties);
+  for (const [x,y] of route.fault_markers??[]) {
+    put(scene,tube,"trackFault",[x,y,.02],[.10,.40,.10]).rotation.x=Math.PI/2;
+    put(scene,cube,"trackFault",[x,y,.24],[.16,.16,.10]);
+  }
   const roots=Array.from({length:7},()=>new THREE.Group());
   scene.add(...roots);
   const span=dims.bogie_half_spacing+2.5;

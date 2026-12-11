@@ -7,6 +7,7 @@ import json
 import numpy as np
 
 from rail_vehicle.bogie_model_spec import DIMENSIONS
+from rail_vehicle.fault_injection import Fault, SUSPENSION, TRACK, WHEEL, mount_bank_with_faults, wheel_height
 from rail_vehicle.nonlinear_suspension import Mount, dissipative_force, elastic_force, mount_bank
 from rail_vehicle.vehicle_dynamics import VehicleParameters, axle_distances
 from rail_vehicle.wheel_rail import Contact, G, in_range, wheel_forces, wheel_generalized
@@ -39,6 +40,7 @@ class WheelRailCase:
     secondary_lateral_k_scale: float=1.
     secondary_lateral_c_scale: float=1.
     primary_lateral_c_scale: float=1.
+    faults: tuple[Fault, ...] = ()
 
     def __post_init__(self):
         if (not isinstance(self.vehicle,VehicleParameters) or not isinstance(self.contact,Contact)
@@ -54,10 +56,29 @@ class WheelRailCase:
                 self.primary_lateral_k_scale,self.secondary_lateral_k_scale,self.secondary_lateral_c_scale,
                 self.primary_lateral_c_scale)):
             raise ValueError("横向悬挂系数须在名义值的 0.5 至 1.6 倍内。")
+        if (not isinstance(self.faults, tuple) or len(self.faults) > 4
+                or not all(isinstance(fault, Fault) for fault in self.faults)):
+            raise ValueError("单次仿真最多包含四项合法注入。")
+        for fault in self.faults:
+            if fault.kind not in TRACK and fault.start >= self.duration_s:
+                raise ValueError("时间注入起点必须在仿真时段内。")
+            if fault.kind in TRACK and fault.start >= self.speed_m_s * self.duration_s:
+                raise ValueError("轨道注入起点必须在首轴行经里程内。")
+            if fault.kind == "polygon" and fault.order * self.speed_m_s / (2 * np.pi * self.contact.radius_m) >= 40:
+                raise ValueError("多边形阶次与速度组合超过当前 100 Hz 输出的分析范围。")
+            if fault.kind == "vertical_wave" and fault.order * self.speed_m_s / fault.length >= 40:
+                raise ValueError("空间周期与速度组合超过当前 100 Hz 输出的分析范围。")
+        keys = [(fault.target, fault.kind) for fault in self.faults]
+        if len(keys) != len(set(keys)):
+            raise ValueError("同一部位的同类扰动只能登记一次。")
+        if sum(fault.magnitude for fault in self.faults if fault.kind == "stiffness_loss") > .90:
+            raise ValueError("联合刚度退化超出教学模型预载范围。")
 
 
 def case_config(case):
     fields=asdict(case)
+    if not case.faults:
+        del fields["faults"]
     for name in ("primary_lateral_k_scale","secondary_lateral_k_scale","secondary_lateral_c_scale",
                  "primary_lateral_c_scale"):
         if fields[name]==1.:
@@ -82,6 +103,8 @@ def read_case(content):
         p["route"]=Track(**route)
         for name in ("primary_left","primary_right","secondary_left","secondary_right"):
             p[name]=Mount(**p[name])
+        if "faults" in p:
+            p["faults"] = tuple(Fault(**fault) for fault in p["faults"])
         return WheelRailCase(**p)
     except (ValueError,KeyError,TypeError,AttributeError,OverflowError,RecursionError):
         raise ValueError("无法读取该版本的轮轨工况。") from None
@@ -92,7 +115,9 @@ class VehicleSystem:
 
     def __init__(self,case):
         self.case=case
-        self.track=SpatialTrack(case.route)
+        self.track=SpatialTrack(case.route, tuple(fault for fault in case.faults if fault.kind in TRACK))
+        self.mount_faults = tuple(fault for fault in case.faults if fault.kind in SUSPENSION)
+        self.wheel_faults = tuple(fault for fault in case.faults if fault.kind in WHEEL)
         v=case.vehicle
         a,b=v.bogie_half_spacing_m,DIMENSIONS["wheelbase"]/2
         self.distances=np.r_[a+b,b,2*a+b,axle_distances(v)]
@@ -162,7 +187,8 @@ class VehicleSystem:
         dbank_speed=bank_speed[i]-bank_speed[j]
         zmove=self.vertical@q+np.repeat(dbank,2)*self.bank
         zdot=self.vertical@dq+np.repeat(dbank_speed,2)*self.bank
-        zforces=elastic_force(self.mounts,zmove,self.free_offset)+dissipative_force(self.mounts,zdot)
+        bank_forces = mount_bank_with_faults(self.mounts, self.mount_faults, t) if self.mount_faults else self.mounts
+        zforces=elastic_force(bank_forces,zmove,self.free_offset)+dissipative_force(bank_forces,zdot)
         lateral_ref=-self.offsets**2/6*(2*kappa[i]+kappa[j])
         lateral_rate=-u*self.offsets**2/6*(2*dk[i]+dk[j])
         lateral=self.lateral@q+lateral_ref
@@ -174,7 +200,12 @@ class VehicleSystem:
         force=(-self.vertical.T@zforces-self.lateral.T@(self.k_y*lateral+self.c_y*yrates)
                -self.yaw.T@(self.k_yaw*yaw+self.c_yaw*yaw_rate)
                -self.roll.T@(p.antiroll_n_m_rad*roll+p.antiroll_n_m_s_rad*roll_rate))
-        wheel=wheel_forces(p.contact,q[self.wheel_indices],dq[self.wheel_indices],u,kappa[3:],rail_y[3:],rail_z[3:],self.indentation)
+        approach = rail_z[3:]
+        if self.wheel_faults and t >= 0:
+            approach = approach.copy()
+            for fault in self.wheel_faults:
+                approach[int(fault.target[0]) - 1, int(fault.target[1] == "R")] += wheel_height(fault, t, u / p.contact.radius_m)
+        wheel=wheel_forces(p.contact,q[self.wheel_indices],dq[self.wheel_indices],u,kappa[3:],rail_y[3:],approach,self.indentation)
         force[self.wheel_indices]+=wheel_generalized(p.contact,wheel)
         acceleration=force/self.mass
         lat,vert=body_acceleration(u,kappa,bank)
@@ -219,6 +250,8 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None):
     if accuracy not in settings:
         raise ValueError("请选择常规或精细积分精度。")
     method,step,rtol,atol=settings[accuracy]
+    if any(fault.kind == "flat" for fault in case.faults):
+        step = min(step, .42 * case.contact.radius_m / (8 * case.speed_m_s))
     system=VehicleSystem(case)
     q0,residual,static_load=system.equilibrium()
     initial=q0.copy()

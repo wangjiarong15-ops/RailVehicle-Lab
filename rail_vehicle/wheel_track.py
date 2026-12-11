@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from rail_vehicle.wheel_rail import G, in_range
+from rail_vehicle.fault_injection import track_offsets
 
 
 @dataclass(frozen=True)
@@ -58,8 +59,9 @@ def template(name="curve",radius_m=450.,cant_m=.08,left=.0015,right=.001,align=.
 
 class SpatialTrack:
     """Exact heading integral for linearly interpolated section curvatures."""
-    def __init__(self,track):
+    def __init__(self,track,faults=()):
         self.track=track
+        self.faults=faults
         lengths=np.array([s.metres for s in track.sections])
         self.distance=np.r_[0.,np.cumsum(lengths)]
         self.curvature=np.array([0.,*(s.end_curvature_m_inv for s in track.sections)])
@@ -85,6 +87,15 @@ class SpatialTrack:
             y=self.track.align_m*ramp*np.sin(phase)
             l=self.track.left_m*ramp*np.sin(phase)
             r=self.track.right_m*ramp*np.sin(phase+.45)
+        for fault in self.faults:
+            offsets = track_offsets(fault,x)
+            if fault.kind == "alignment_bump":
+                y = y + offsets
+            else:
+                if fault.target in ("left","both"):
+                    l = l + offsets
+                if fault.target in ("right","both"):
+                    r = r + offsets
         return k,derivative,bank,y,np.stack((l,r),axis=-1)
 
     def bearing(self,station):

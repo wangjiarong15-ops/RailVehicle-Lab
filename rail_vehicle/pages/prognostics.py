@@ -106,7 +106,7 @@ def _dynamics():
         with st.expander("参数变化与单位"):
             st.caption("刚度单位 N/m，线性阻尼单位 N·s/m。保留率为工况参数除以同载荷名义参数。")
             st.json({row["label"]: row["changes"] for row in records})
-        alternatives = tuple(stage for stage in solutions if stage != "nominal")
+        alternatives = tuple(stage for stage in solutions if stage != "nominal" and not stage.endswith("_control"))
         if "nominal" in solutions and alternatives and st.toggle("打开双视窗同步回放"):
             from rail_vehicle.pages.wheelrail_lab import _viewer
 

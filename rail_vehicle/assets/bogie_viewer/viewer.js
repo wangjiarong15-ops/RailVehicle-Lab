@@ -195,7 +195,8 @@ export async function mount(sendValue, lifetime) {
       const spec=sim.advanced;
       advanced=wheelRailScene(canvas,invalidate,scene.environment,spec.track,spec.geometry,wheelRailParts,carbody);
       if(sim.alternative){
-        advancedOther=wheelRailScene(canvas,invalidate,scene.environment,spec.track,spec.geometry,wheelRailParts,carbody);
+        advancedOther=wheelRailScene(canvas,invalidate,scene.environment,
+          sim.alternative.advanced?.track??spec.track,spec.geometry,wheelRailParts,carbody);
         advancedOther.controls.enabled=false;
       }
       modelStatus.textContent=wheelRailParts.length?"轮轨计算 · GLB 构架与四组轮对":"轮轨计算 · 兼容构架";
