@@ -174,7 +174,7 @@ class VehicleSystem:
         self.nominal_n=nominal_n
         self.indentation=(nominal_n/case.contact.normal_n_m32)**(2/3)
 
-    def evaluate(self,t,q,dq,*,speed=None,metrics=False):
+    def evaluate(self,t,q,dq,*,speed=None,metrics=False,actuator=None):
         u=self.case.speed_m_s if speed is None else speed
         p=self.case
         where=u*t-self.distances
@@ -189,6 +189,9 @@ class VehicleSystem:
         zdot=self.vertical@dq+np.repeat(dbank_speed,2)*self.bank
         bank_forces = mount_bank_with_faults(self.mounts, self.mount_faults, t) if self.mount_faults else self.mounts
         zforces=elastic_force(bank_forces,zmove,self.free_offset)+dissipative_force(bank_forces,zdot)
+        if actuator is not None:
+            control_force = actuator(zdot)
+            zforces = zforces - control_force
         lateral_ref=-self.offsets**2/6*(2*kappa[i]+kappa[j])
         lateral_rate=-u*self.offsets**2/6*(2*dk[i]+dk[j])
         lateral=self.lateral@q+lateral_ref
@@ -213,9 +216,12 @@ class VehicleSystem:
         acceleration[self.indices+1]+=vert
         acceleration[self.yaw_index]-=u*u*dk
         if metrics:
-            return acceleration,{"mount_z_m":zmove,"mount_force_n":-zforces,"wheel":wheel,"station_m":where,
+            measured = {"mount_z_m":zmove,"mount_force_n":-zforces,"wheel":wheel,"station_m":where,
                                  "uncompensated_y_m_s2":lat[0],"secondary_lateral_m":lateral[:2],
                                  "antiroll_torque_nm":-p.antiroll_n_m_rad*roll-p.antiroll_n_m_s_rad*roll_rate}
+            if actuator is not None:
+                measured.update(actuator_force_n=control_force, actuator_speed_m_s=zdot)
+            return acceleration, measured
         return acceleration
 
     def equilibrium(self):
@@ -242,7 +248,7 @@ class VehicleSystem:
         return q,test,load["wheel"]["normal"]
 
 
-def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None):
+def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=None):
     from scipy.integrate import solve_ivp
 
     settings={"standard":("DOP853",.012,8e-6,2e-8),"refined":("DOP853",.006,3e-7,4e-10),
@@ -260,14 +266,14 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None):
     ticks=np.arange(round(case.duration_s*VEHICLE_SAMPLE_HZ)+1)/VEHICLE_SAMPLE_HZ
     calls=0
 
-    def rhs(t,state):
+    def rhs(t,state,actuator=None):
         nonlocal calls
         calls+=1
         if calls%64==0:
             checkpoint()
-        return np.r_[state[n:],system.evaluate(t,state[:n],state[n:])]
+        return np.r_[state[n:],system.evaluate(t,state[:n],state[n:],actuator=actuator)]
 
-    def validity(t,state):
+    def validity(t,state,actuator=None):
         return min(.065-np.max(abs(state[system.indices])),
                    .22-np.max(abs(state[system.indices+1])),
                    .15-np.max(abs(state[system.indices+2])),
@@ -277,23 +283,47 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None):
     validity.terminal=True
     validity.direction=-1
     checkpoint()
-    solution=solve_ivp(rhs,(0,case.duration_s),np.r_[initial,np.zeros(n)],method=method,
-                       t_eval=ticks,rtol=rtol,atol=atol,max_step=step,events=validity)
+    state0=np.r_[initial,np.zeros(n)]
+    def solve(a,b,state,samples,actuator=None):
+        solution=solve_ivp(rhs,(a,b),state,args=(actuator,),method=method,
+                           t_eval=samples,rtol=rtol,atol=atol,max_step=step,
+                           events=validity)
+        if not solution.success or len(solution.t)!=len(samples) or not np.isfinite(solution.y).all():
+            raise ValueError("响应超出实验模型小位移范围，或非线性积分未收敛。")
+        return solution.y.T
+
+    if control is None:
+        states=solve(0,case.duration_s,state0,ticks)
+        actuators=[None]*len(ticks)
+    else:
+        states=[state0]
+        actuators=[]
+        for i in range(0,len(ticks)-1,2):
+            j=min(i+2,len(ticks)-1)
+            actuator=control.command(ticks[i], states[-1][:n]-q0, states[-1][n:])
+            actuators.extend([actuator]*(j-i))
+            states.extend(solve(ticks[i],ticks[j],states[-1],ticks[i+1:j+1],actuator))
+        actuators.append(actuators[-1])
+        states=np.asarray(states)
     checkpoint()
-    if not solution.success or len(solution.t)!=len(ticks) or not np.isfinite(solution.y).all():
-        raise ValueError("响应超出实验模型小位移范围，或非线性积分未收敛。")
-    q,dq=solution.y[:n].T,solution.y[n:].T
-    evaluated=[system.evaluate(t,x,v,metrics=True) for t,x,v in zip(ticks,q,dq,strict=True)]
+    q,dq=states[:,:n],states[:,n:]
+    evaluated=[system.evaluate(t,x,v,metrics=True,actuator=f) for t,x,v,f in zip(ticks,q,dq,actuators,strict=True)]
     stat=[m for _,m in evaluated]
     wheels=[m["wheel"] for m in stat]
     config={**case_config(case),"solver":{"method":method,"accuracy":accuracy,"max_step_s":step,
                                          "rtol":rtol,"atol":atol,"sample_hz":VEHICLE_SAMPLE_HZ}}
+    extra={}
+    if control is not None:
+        config["control"]=control.config()
+        for key in ("actuator_force_n","actuator_speed_m_s"):
+            extra[key]=[m[key].tolist() for m in stat]
+        extra["control_diagnostics"]=control.diagnostics()
     checksum=sha256(json.dumps(config,sort_keys=True,allow_nan=False,separators=(",",":")).encode()).hexdigest()
     return {**config,"configuration_sha256":checksum,"evidence_id":"wheelrail."+checksum[:20],
             "time_s":ticks.tolist(),"q":q.tolist(),"dq":dq.tolist(),"dofs":list(DOFS),
             "ddq":[a.tolist() for a,_ in evaluated],"rhs_count":calls,
             "static_q":q0.tolist(),"static_residual":residual,"static_wheel_n":static_load.tolist(),
-            "contact":{k:[w[k].tolist() for w in wheels] for k in ("normal","fx","fy","xi_x","xi_y","flange","demand_ratio","rolling_radius","indentation")},
+            "contact":{k:[w[k].tolist() for w in wheels] for k in ("normal","fx","fy","xi_x","xi_y","flange","demand_ratio","rolling_radius","indentation")},**extra,
             **{k:[np.asarray(m[k]).tolist() for m in stat] for k in (
                 "station_m","mount_z_m","mount_force_n","secondary_lateral_m","uncompensated_y_m_s2","antiroll_torque_nm")}}
 

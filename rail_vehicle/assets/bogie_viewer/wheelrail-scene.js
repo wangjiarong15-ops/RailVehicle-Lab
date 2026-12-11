@@ -29,7 +29,7 @@ export function wheelRailFrameParts(detailed) {
   });
 }
 
-export function wheelRailScene(canvas, invalidate, environment, route, dims, frameParts, carbodyAsset, sensorLayout=[]) {
+export function wheelRailScene(canvas, invalidate, environment, route, dims, frameParts, carbodyAsset, sensorLayout=[], actuated=false) {
   const scene=new THREE.Scene();
   scene.environment=environment;
   scene.environmentIntensity=.66;
@@ -191,6 +191,11 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
         rod:put(scene,tube,"steel")});
     }
   }
+  const actuatorArrows=actuated ? links.map(()=>{
+    const arrow=new THREE.ArrowHelper(UP,new THREE.Vector3(),.4,0xd093ff);
+    scene.add(arrow);
+    return own(arrow);
+  }) : [];
   const connections = [1,2].flatMap((bogie,i)=>vehicleAssembly.links.flatMap(spec=>{
     const sides = spec.id==="yaw_damper"||spec.id==="antiroll_link"?[-1,1]:[1];
     return sides.map(sign=>({spec,bogie,station:(1-2*i)*dims.bogie_half_spacing,sign,
@@ -302,11 +307,27 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       for(const [i,carrier] of carriers.entries())mesh.setMatrixAt(i,instancePose.multiplyMatrices(carrier.matrixWorld,rest));
       mesh.instanceMatrix.needsUpdate=true;
     }
-    for(const item of links){
+    const actuatorForce=data.actuator_force_n ? sampleAt(data.actuator_force_n,index) : [];
+    const mountHeading=actuatorArrows.length ? sampleAt(data.reference_heading,index) : null;
+    const mountBank=actuatorArrows.length ? sampleAt(data.reference_bank,index) : null;
+    for(const [i,item] of links.entries()){
       const {high,low,station,sign,secondary,spring,damper,rod}=item;
       roots[high].localToWorld(to.set(station,sign*1.16,secondary?-.90:-.10));
       roots[low].localToWorld(from.set(0,sign*(secondary ? 1.16 : 1.20),secondary ? .17 : .14));
       const length=link(spring,secondary ? .19 : .081);
+      const arrow=actuatorArrows[i];
+      if(arrow){
+        const force=actuatorForce[i] ?? 0;
+        arrow.visible=forces&&Math.abs(force)>1;
+        if(arrow.visible){
+          arrow.position.copy(to);
+          const heading=mountHeading[high],bank=mountBank[high];
+          direction.set(Math.sin(heading)*Math.sin(bank),-Math.cos(heading)*Math.sin(bank),Math.cos(bank));
+          arrow.setDirection(direction.multiplyScalar(Math.sign(force)));
+          const magnitude=Math.abs(force)/5000;
+          arrow.setLength(magnitude,Math.min(.06,magnitude*.3),Math.min(.035,magnitude*.2));
+        }
+      }
       if(!secondary){
         spring.frustumCulled=false;
         spring.scale.setScalar(1);

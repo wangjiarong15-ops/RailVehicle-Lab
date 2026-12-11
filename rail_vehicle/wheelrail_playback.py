@@ -61,6 +61,8 @@ def _payload(result):
               "body_y_velocity_m_s":np.asarray(result["dq"])[:,0].tolist(),
               "body_z_velocity_m_s":np.asarray(result["dq"])[:,1].tolist(),
               "wheel_rad":(np.asarray(result["time_s"])*case.speed_m_s/case.contact.radius_m).tolist()}
+    if "actuator_force_n" in result:
+        channels["actuator_peak_n"]=np.max(abs(np.asarray(result["actuator_force_n"])),axis=1).tolist()
     return case,{"vehicle_model":MODEL,"sample_hz":VEHICLE_SAMPLE_HZ,
                  "parameters":{"id":result["evidence_id"]},"channels":channels,
                  "advanced":{"track":line,"pose":pose.tolist(),"reference_pose":reference.tolist(),
@@ -70,6 +72,7 @@ def _payload(result):
                              "tread_normal_n":outputs["normal"],"tread_longitudinal_n":outputs["fx"],
                              "tread_lateral_n":outputs["fy"],"contact_heading":wheels_heading.tolist(),
                              "contact_bank":theta.tolist(),"mount_travel":travel.tolist(),
+                             **({"actuator_force_n":result["actuator_force_n"]} if "actuator_force_n" in result else {}),
                              "static_normal_n":initial_normal.tolist(),"body_y_accel_m_s2":a[:,0].tolist(),
                              "geometry":{"half_gauge":half,"radius":case.contact.radius_m,
                                          "half_wheelbase":DIMENSIONS["wheelbase"]/2,

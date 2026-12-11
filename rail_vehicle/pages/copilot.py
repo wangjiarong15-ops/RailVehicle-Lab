@@ -442,6 +442,10 @@ def _progress(running):
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
+    if not public and (s.get("cp_control_plan") or s.get("cp_control_result")):
+        from rail_vehicle.pages.suspension_control import copilot_panel
+
+        copilot_panel()
     if not public and (virtual := s.get("cp_virtual_sensors")):
         from rail_vehicle.ui import VIRTUAL_SENSORS
 
@@ -836,6 +840,15 @@ def render(public):
         typed = st.chat_input(placeholder, key="cp_input", max_chars=1200)
     prompt = typed or prompt
     if prompt:
+        if not public:
+            from rail_vehicle.pages.suspension_control import copilot_draft
+
+            try:
+                if copilot_draft(prompt):
+                    st.rerun()
+            except (ValueError,OverflowError) as exc:
+                st.warning(str(exc))
+                return
         if not public:
             from rail_vehicle.pages.virtual_sensors import copilot_intent, copilot_run
 
