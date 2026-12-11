@@ -31,6 +31,11 @@ async function main() {
     const frame = page.frameLocator('iframe[title*="bogie_viewer"]').first();
     await frame.locator("#sim-next").click();
     assert.equal(await frame.locator("#sim-time").inputValue(), "1");
+    await frame.locator("#sim-time").evaluate(node => {
+      node.value = "72";
+      node.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    await frame.getByText(/0\.720 s/).first().waitFor();
     await frame.locator("canvas").first().scrollIntoViewIfNeeded();
     await capture("paired-track");
     const evidence = JSON.parse(await download("下载溯源 JSON", "fault-diagnostics.json"));
