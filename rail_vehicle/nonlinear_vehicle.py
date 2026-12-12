@@ -232,6 +232,15 @@ class VehicleSystem:
                    .15-np.max(abs(q[self.indices[:3]+3])),
                    .15-np.max(abs(q[self.yaw_index])))
 
+    def track_switches(self):
+        """Times where a body's local curvature or cant derivative jumps."""
+        changed = ((np.diff(self.track.derivative, prepend=0., append=0.) != 0)
+                   | (np.diff(self.track.cant_rate, prepend=0., append=0.) != 0))
+        times = (self.track.distance[changed, None] + self.distances) / self.case.speed_m_s
+        # Collapse roundoff at coincident crossings and controller ticks.
+        times = np.unique(np.round(times, 12))
+        return times[(times >= 0.) & (times <= self.case.duration_s)]
+
     def equilibrium(self):
         from scipy.optimize import root
 
@@ -269,6 +278,7 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
     if any(fault.kind == "flat" for fault in case.faults):
         step = min(step, .42 * case.contact.radius_m / (8 * case.speed_m_s))
     system=VehicleSystem(case)
+    switches=system.track_switches()
     q0,residual,static_load=system.equilibrium()
     initial=q0.copy()
     initial[system.wheel_indices[0,0]]+=case.disturbance_m
@@ -278,14 +288,16 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
     ticks=np.arange(round(case.duration_s*VEHICLE_SAMPLE_HZ)+1)/VEHICLE_SAMPLE_HZ
     calls=0
 
-    def rhs(t,state,actuator=None):
+    def rhs(t,state,actuator,lo,hi):
         nonlocal calls
         calls+=1
         if calls%64==0:
             checkpoint()
-        return np.r_[state[n:],system.evaluate(t,state[:n],state[n:],actuator=actuator)]
+        # At a derivative discontinuity evaluate the one-sided limit from
+        # inside this interval. Output samples still use the exact clock.
+        return np.r_[state[n:],system.evaluate(min(hi,max(lo,t)),state[:n],state[n:],actuator=actuator)]
 
-    def validity(t,state,actuator=None):
+    def validity(t,state,*_):
         return system.validity_margin(state)
 
     validity.terminal=True
@@ -293,12 +305,25 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
     checkpoint()
     state0=np.r_[initial,np.zeros(n)]
     def solve(a,b,state,samples,actuator=None):
-        solution=solve_ivp(rhs,(a,b),state,args=(actuator,),method=method,
-                           t_eval=samples,rtol=rtol,atol=atol,max_step=step,
-                           events=validity)
-        if solution.status != 0 or len(solution.t)!=len(samples) or not np.isfinite(solution.y).all():
-            raise ValueError("响应超出实验模型小位移范围，或非线性积分未收敛。")
-        return solution.y.T
+        # Split the integration, never the controller clock or output grid.
+        edges = [a, *switches[(switches>a) & (switches<b)], b]
+        rows = []
+        start = 0
+        for left,right in zip(edges[:-1],edges[1:],strict=True):
+            stop = samples.searchsorted(right,side="right")
+            requested = samples[start:stop]
+            grid = requested if len(requested) and requested[-1]==right else np.append(requested,right)
+            eps = min(1e-11, (right-left)/4)
+            lo = left+eps if left in switches else left
+            hi = right-eps if right in switches else right
+            solution=solve_ivp(rhs,(left,right),state,args=(actuator,lo,hi),method=method,
+                               t_eval=grid,rtol=rtol,atol=atol,max_step=step,events=validity)
+            if solution.status != 0 or len(solution.t)!=len(grid) or not np.isfinite(solution.y).all():
+                raise ValueError("响应超出实验模型小位移范围，或非线性积分未收敛。")
+            state=solution.y[:,-1]
+            rows.append(solution.y.T[:len(requested)])
+            start=stop
+        return np.concatenate(rows)
 
     if control is None:
         states=solve(0,case.duration_s,state0,ticks)
@@ -320,6 +345,8 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
     wheels=[m["wheel"] for m in stat]
     config={**case_config(case),"solver":{"method":method,"accuracy":accuracy,"max_step_s":step,
                                          "rtol":rtol,"atol":atol,"sample_hz":VEHICLE_SAMPLE_HZ}}
+    if switches.size:
+        config["solver"]["track_switches_s"]=switches.tolist()
     extra={}
     if control is not None:
         config["control"]=control.config()

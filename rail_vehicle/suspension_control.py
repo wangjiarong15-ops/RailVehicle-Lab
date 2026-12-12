@@ -312,7 +312,8 @@ def compare(case, control, accuracy="standard", *, solve=trajectory):
                 "weighted_z_rms_m_s2":_weighted(np.asarray(result["ddq"])[:,1],result["solver"]["sample_hz"]),
                 "weighted_y_rms_m_s2":_weighted(np.asarray(result["ddq"])[:,0],result["solver"]["sample_hz"]),
                 **_energy(force,velocity,time),**result.get("control_diagnostics",{})}
-    inputs = {"case":case_config(case),"accuracy":accuracy,"control":asdict(control),"model":MODEL}
+    inputs = {"case":case_config(case),"accuracy":accuracy,"control":asdict(control),"model":MODEL,
+              "solver":baseline["solver"]}
     report = {"inputs":inputs,"baseline":summarize(baseline),"candidate":summarize(active),
               "baseline_id":baseline["evidence_id"],"candidate_id":active["evidence_id"]}
     report["evidence_id"] = "control."+sha256(json.dumps(inputs,sort_keys=True,allow_nan=False).encode()).hexdigest()

@@ -62,3 +62,21 @@ def test_public_contact_incompatibility_is_independent_of_scalar_coefficient():
     mismatch = slope/centre["tangent_n_mm"]-1
     assert result["tangent_error_if_approach_matched"] == pytest.approx(mismatch,abs=1e-9)
     assert mismatch < -.10
+
+
+def test_track_switches_preserve_sample_grid_and_controller_cadence():
+    from rail_vehicle.suspension_control import Control, Regulator
+
+    # At 20 m/s the leading axle reaches 8 m at an exact controller instant.
+    case = WheelRailCase(duration_s=1.)
+    system = VehicleSystem(case)
+    times = system.track_switches()
+    np.testing.assert_allclose(times, [.4, .465, .53, .89])
+    assert not VehicleSystem(replace(case, route=template("straight"))).track_switches().size
+    regulator = Regulator(case, Control("passive"))
+    output = run_vehicle(case, control=regulator)
+    assert len(regulator.timings) == 50
+    np.testing.assert_array_equal(output["time_s"], np.arange(101)/100)
+    assert output["solver"]["track_switches_s"] == times.tolist()
+    reference = run_vehicle(case, accuracy="independent")
+    np.testing.assert_allclose(output["contact"]["normal"], reference["contact"]["normal"], atol=10., rtol=0)
