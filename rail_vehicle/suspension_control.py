@@ -16,7 +16,8 @@ from rail_vehicle.wheel_track import SpatialTrack, template
 
 
 METHODS = ("passive", "skyhook", "pid", "lqr", "mpc")
-MODEL = "rail.suspension-control.v1"
+LEGACY_MODEL = "rail.suspension-control.v1"
+MODEL = "rail.suspension-control.v2"
 DT = .02
 TRAVEL = np.array([[1., -1., 0.], [0., 1., -1.]])
 OBS = np.c_[TRAVEL, np.zeros((2, 3))]
@@ -61,7 +62,7 @@ def _discretize(a, inputs, dt=DT):
 
 
 def corner(case, stage):
-    """One wheel's quarter-body, quarter-bogie and half-wheelset contributions."""
+    """One wheel's eighth-body, quarter-bogie and half-wheelset contributions."""
     v = case.vehicle
     mass = np.array([v.body_mass_kg/8, v.bogie_mass_kg/4, v.wheelset_mass_kg/2])
     stiffness = np.array([(case.secondary_left.stiffness_n_m + case.secondary_right.stiffness_n_m)/4,
@@ -94,7 +95,7 @@ class Regulator:
         self.measurements = deque(maxlen=control.sensor_delay+1)
         self.observer_noise = np.random.default_rng(control.seed)
         self.delayed = deque([0.]*control.actuator_delay)
-        self.inputs = deque([0.]*control.sensor_delay, maxlen=control.sensor_delay+1)
+        self.inputs = deque()
         self.previous = self.actual = self.integral = 0.
         self.timings = []
         acceleration_weight = 100.
@@ -182,8 +183,12 @@ class Regulator:
         else:
             self.actual += delta
         effective = -self.actual*float(TRAVEL[self.index]@x[3:]) if spec.method == "skyhook" else self.actual
-        self.inputs.append(float(np.clip(effective,-spec.force_n,spec.force_n)))
-        self.observed = self.ad@self.observed+self.bd[:,0]*self.inputs[0]
+        if spec.feedback == "estimated":
+            # After assimilating y[k-d], propagate its posterior once to the next
+            # prior. Retain only u[k-d+1:k+1] for the next d-step prediction.
+            self.inputs.append(float(np.clip(effective,-spec.force_n,spec.force_n)))
+            if len(self.inputs) > spec.sensor_delay:
+                self.observed = self.ad@self.observed+self.bd[:,0]*self.inputs.popleft()
         self.timings.append((perf_counter_ns()-start)/1e6)
         return float(self.actual)
 
@@ -292,16 +297,20 @@ def scenario(speed=20., radius=450., excitation="rough", seed=42, degradation=0.
     return replace(case,**change)
 
 
-def compare(case, control, accuracy="standard"):
-    baseline = run_vehicle(case,accuracy=accuracy)
-    active = baseline if control.method == "passive" else run_vehicle(case,accuracy=accuracy,control=Regulator(case,control))
+def trajectory(case, control, accuracy):
+    return run_vehicle(case, accuracy=accuracy, control=Regulator(case, control) if control else None)
+
+
+def compare(case, control, accuracy="standard", *, solve=trajectory):
+    baseline = solve(case,None,accuracy)
+    active = baseline if control.method == "passive" else solve(case,control,accuracy)
     def summarize(result):
         time = np.asarray(result["time_s"])
         force = np.asarray(result.get("actuator_force_n",np.zeros((len(time),12))))
         velocity = np.asarray(result.get("actuator_speed_m_s",np.zeros_like(force)))
         return {**performance(result),
-                "weighted_z_rms_m_s2":_weighted(np.asarray(result["ddq"])[:,1],100),
-                "weighted_y_rms_m_s2":_weighted(np.asarray(result["ddq"])[:,0],100),
+                "weighted_z_rms_m_s2":_weighted(np.asarray(result["ddq"])[:,1],result["solver"]["sample_hz"]),
+                "weighted_y_rms_m_s2":_weighted(np.asarray(result["ddq"])[:,0],result["solver"]["sample_hz"]),
                 **_energy(force,velocity,time),**result.get("control_diagnostics",{})}
     inputs = {"case":case_config(case),"accuracy":accuracy,"control":asdict(control),"model":MODEL}
     report = {"inputs":inputs,"baseline":summarize(baseline),"candidate":summarize(active),
@@ -337,7 +346,7 @@ def read_plan(content):
         if len(content)>64_000:
             raise ValueError
         plan = json.loads(content)
-        if set(plan) != {"schema","case","control"} or plan["schema"] != MODEL:
+        if set(plan) != {"schema","case","control"} or plan["schema"] not in (LEGACY_MODEL,MODEL):
             raise ValueError
         return read_case(json.dumps(plan["case"])), Control(**plan["control"])
     except (ValueError,TypeError,KeyError,RecursionError):

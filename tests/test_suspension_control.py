@@ -9,6 +9,76 @@ from rail_vehicle.suspension_control import Control, Regulator, compare, optimiz
 from rail_vehicle.wheel_track import template
 
 
+@pytest.mark.parametrize("delay",[0,1,2,10])
+def test_delayed_observer_matches_timestamped_pid_reference(delay):
+    from rail_vehicle.suspension_control import DT, OBS
+
+    regulator = Regulator(WheelRailCase(), Control("pid",sensor_delay=delay,sensor_noise_m=0.,
+                                                   actuator_delay=0,actuator_tau_s=0.))
+    # Reference processes every observation at its acquisition time. At k only
+    # the posterior at k-delay and forces actually applied since then are used.
+    prior = np.zeros(6)
+    states, forces = [], []
+    integral = 0.
+    for k in range(24):
+        sample = np.array([.001,.0001*k,0.,0.,0.,0.])
+        posterior = prior + regulator.observer_gain @ (OBS @ (sample-prior))
+        states.append(posterior)
+        expected = np.zeros(6)
+        if k >= delay:
+            expected = states[k-delay]
+            for u in forces[k-delay:]:
+                expected = regulator.ad @ expected + regulator.bd[:,0]*u
+        integral += DT*expected[0]
+        force = regulator.tick(k*DT,sample)
+        assert force == pytest.approx(-18000*expected[0]-4800*expected[3]-3500*integral,abs=1e-10,rel=0)
+        forces.append(force)
+        prior = regulator.ad @ posterior + regulator.bd[:,0]*force
+
+
+def test_v1_archive_migrates_and_copilot_resets_dependent_results(monkeypatch):
+    from rail_vehicle.pages import suspension_control as ui
+    from rail_vehicle.suspension_control import LEGACY_MODEL, MODEL
+
+    state = {"xvi_matrix":[1],"xvi_optimum":{"old":True},"cp_control_result":{"old":True}}
+    monkeypatch.setattr(ui.st,"session_state",state)
+    assert ui.copilot_draft("天棚阻尼 72 km/h")
+    case,control = read_plan(state["cp_control_plan"][0])
+    assert case.speed_m_s == 20 and control.method=="skyhook"
+    old = dict(json.loads(plan_json(case,control)),schema=LEGACY_MODEL)
+    assert read_plan(json.dumps(old)) == (case,control)
+    ui._publish(state,case,control,({}, {}, {"evidence_id":"new"}),copilot=True)
+    assert json.loads(state["xvi_plan"])["schema"] == MODEL != LEGACY_MODEL
+    assert not {"cp_control_plan","xvi_matrix","xvi_optimum"}.intersection(state)
+    assert state["cp_control_result"] == {"evidence_id":"new"}
+    assert ui.copilot_draft("被动悬挂控制")
+    assert read_plan(state["cp_control_plan"][0])[1].method == "passive"
+    for prompt in ("半主动悬挂控制 -20m/s","PID 和 MPC 悬挂控制","悬挂控制 18m/s 和 20m/s"):
+        with pytest.raises(ValueError):
+            ui.copilot_draft(prompt)
+
+
+def test_trajectory_cache_separates_case_and_accuracy_and_detaches_reports(monkeypatch):
+    from rail_vehicle.pages import suspension_control as ui
+
+    calls = []
+    def solve(case,control,accuracy):
+        calls.append((case,control,accuracy))
+        return {"q":[case.speed_m_s]}
+    monkeypatch.setattr(ui,"trajectory",solve)
+    ui._trajectory.clear()
+    try:
+        case = scenario()
+        ui._trajectory(case,None,"standard")["q"][0] = -1
+        assert ui._trajectory(case,None,"standard")["q"][0] == case.speed_m_s
+        ui._trajectory(case,None,"refined")
+        ui._trajectory(case,Control(),"standard")
+        ui._trajectory(replace(case,speed_m_s=21.),None,"standard")
+        assert len(calls)==4
+    finally:
+        ui._trajectory.clear()
+
+
 def test_actuator_maps_equal_opposite_force_and_mount_moment():
     system = VehicleSystem(WheelRailCase())
     state, _, _ = system.equilibrium()

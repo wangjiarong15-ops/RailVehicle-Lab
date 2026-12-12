@@ -48,6 +48,11 @@ async function main() {
     await button("扫描六个控制增益").click();
     await page.getByText(/降阶模型门槛/).waitFor();
     await capture("control-pareto");
+    const stroke=page.getByRole("spinbutton",{name:"筛选最大行程（mm）"});
+    await stroke.fill("10");
+    await stroke.press("Enter");
+    await page.getByText(/筛选约束已改变/).waitFor();
+    assert.equal(await button("整车复算并对照独立工况").count(),0);
     await button("在 AI 助手中复核控制试验").click();
     await page.getByText(report.evidence_id,{exact:true}).waitFor();
     const input = page.getByTestId("stChatInputTextArea");
@@ -59,6 +64,8 @@ async function main() {
     const freshEvidence = new RegExp("^control\\.(?!"+report.evidence_id.slice(8)+"$)[a-f0-9]{64}$");
     await page.getByText(freshEvidence).waitFor({timeout:120_000});
     await button("打开悬挂控制实验室").click();
+    await page.getByText(/已计算 · Skyhook 半主动.*18 m\/s/).waitFor();
+    assert.equal(await page.getByText(/降阶模型门槛/).count(),0);
     await page.getByText("从历史配置或证据恢复",{exact:true}).click();
     await page.locator(".st-key-xvi_archive input[type=file]").setInputFiles(path.join(output,"control-plan.json"));
     await button("读取并复算历史配置").click();

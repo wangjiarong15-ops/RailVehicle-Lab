@@ -13,7 +13,8 @@ import streamlit as st
 from rail_vehicle.bogie import PARTS
 from rail_vehicle.bogie_viewer import render_webgl, webgl_available
 from rail_vehicle.replay import ReplayState
-from rail_vehicle.suspension_control import METHODS, Control, compare, optimize, plan_json, read_plan, reduced, scenario
+from rail_vehicle.suspension_control import (LEGACY_MODEL, METHODS, Control, compare, optimize, plan_json,
+                                             read_plan, reduced, scenario, trajectory)
 from rail_vehicle.ui import COPILOT, SUSPENSION_CONTROL, navigate, page_title, plot_chart
 from rail_vehicle.wheelrail_playback import playback
 
@@ -35,8 +36,13 @@ SAFETY_KEYS = ("wheel_normal_min_kn","wheel_unloading","tread_y_over_q","separat
 
 
 @st.cache_data(max_entries=8,show_spinner=False)
+def _trajectory(case,control,accuracy):
+    return trajectory(case,control,accuracy)
+
+
 def _calculate(case,control,accuracy="standard"):
-    return compare(case,control,accuracy)
+    # Cache individual trajectories, never a mutable report or an optimization decision.
+    return compare(case,control,accuracy,solve=_trajectory)
 
 
 def _text(value):
@@ -55,6 +61,7 @@ def control_pdf(report):
     stage = {"primary":"一系","secondary":"二系"}[config["stage"]]
     feedback = {"ideal":"理想全状态反馈","estimated":"传感器估计反馈"}[config["feedback"]]
     lines = ["31 自由度闭环合成研究。0.5–10 Hz 为带限研究指标。踏面 |Y|/Q 是模型参考量。",
+             f"{report['inputs']['model']} · {report['inputs']['case']['case']['speed_m_s']:g} m/s · {report['inputs']['accuracy']}",
              f"控制器 {LABELS[config['method']]} · {stage} · {feedback} · 增益 {config['gain']:g}",
              f"证据 {report['evidence_id']}", f"被动 {report['baseline_id']} · 对照 {report['candidate_id']}",
              "各指标按 被动 / 对照 顺序排列。"]
@@ -99,7 +106,12 @@ def _constraint_check(report,optimum):
 def _show_comparison(item):
     base,candidate,report = item
     st.subheader("被动与控制方案")
-    st.caption(f"证据 {report['evidence_id']} · 两次求解使用相同车辆、轨道和初始条件。")
+    config = report["inputs"]["control"]
+    case = base["case"]
+    st.caption(f"已计算 · {LABELS[config['method']]} · {'一系' if config['stage']=='primary' else '二系'} · "
+               f"增益 {config['gain']:g} · {case['speed_m_s']:g} m/s · {case['duration_s']:g} s · "
+               f"{base['solver']['method']} · {report['inputs']['model']}")
+    st.caption(f"证据 {report['evidence_id']} · 未提交的表单修改不影响本次结果。")
     worse = [METRICS[key] for key in SAFETY_KEYS
              if all(report[x].get(key) is not None for x in ("baseline","candidate"))
              and (report["candidate"][key]-report["baseline"][key])*(-1 if key in UPPER_BETTER else 1)>1e-5]
@@ -202,10 +214,14 @@ def render():
                 if len(raw)>64_000:
                     raise ValueError("试验配置最大为 64 KiB。")
                 data = json.loads(raw)
+                if not isinstance(data,dict):
+                    raise ValueError("需要试验配置或证据对象。")
                 if "inputs" in data:
                     data = {"schema":data["inputs"]["model"],"case":data["inputs"]["case"],"control":data["inputs"]["control"]}
                 _run(*read_plan(json.dumps(data)))
-            except (ValueError,KeyError,TypeError,np.linalg.LinAlgError) as exc:
+                if data["schema"] == LEGACY_MODEL:
+                    st.warning("已读取 v1 参数，按修正时延预测的 v2 重新计算。旧证据未被覆盖。")
+            except (ValueError,KeyError,TypeError,RecursionError,OverflowError,np.linalg.LinAlgError) as exc:
                 st.error(f"无法恢复该试验。{exc}")
     if "xvi_result" not in s:
         return
@@ -226,9 +242,15 @@ def render():
 def _run(case,control):
     with st.spinner("在同一工况下求解被动和控制车辆"):
         result = _calculate(case,control)
-    st.session_state.update(xvi_result=result,xvi_plan=plan_json(case,control))
-    st.session_state.pop("xvi_optimum",None)
-    st.session_state.pop("xvi_matrix",None)
+    _publish(st.session_state,case,control,result)
+
+
+def _publish(state,case,control,result,*,copilot=False):
+    state.update(xvi_result=result,xvi_plan=plan_json(case,control))
+    for key in ("xvi_optimum","xvi_matrix","cp_control_result","cp_control_plan"):
+        state.pop(key,None)
+    if copilot:
+        state["cp_control_result"] = result[2]
 
 
 def _show_optimization(case,control):
@@ -240,6 +262,9 @@ def _show_optimization(case,control):
         if st.button("扫描六个控制增益"):
             s["xvi_optimum"] = _optimize(case,control,stroke,unloading)
         if optimum := s.get("xvi_optimum"):
+            if (stroke,unloading) != (optimum["maximum_stroke_mm"],optimum["maximum_unloading"]):
+                st.warning("筛选约束已改变，请重新扫描后再复算。")
+                return
             st.caption(f"降阶模型门槛 · 行程 {optimum['maximum_stroke_mm']:g} mm · 减载比 {optimum['maximum_unloading']:g}")
             st.dataframe(optimum["trials"],hide_index=True)
             feasible = [item["gain"] for item in optimum["trials"] if item["pareto"]]
@@ -253,7 +278,7 @@ def _show_optimization(case,control):
                             result[2]["holdout"] = _holdout(case,tuned)
                             result[2]["optimization"] = optimum
                             result[2]["full_vehicle_constraint_check"] = _constraint_check(result[2],optimum)
-                        s.update(xvi_result=result,xvi_plan=plan_json(case,tuned))
+                        _publish(s,case,tuned,result)
                         st.rerun()
                     except (ValueError,np.linalg.LinAlgError) as exc:
                         st.error(str(exc))
@@ -264,11 +289,22 @@ def _show_optimization(case,control):
 def copilot_draft(prompt):
     if not any(word in prompt for word in ("悬挂控制","半主动","天棚阻尼")):
         return False
-    method = next((name for name in METHODS[1:] if name in prompt.lower()), "skyhook" if "半主动" in prompt else "lqr")
+    methods = {name for name in METHODS if name in prompt.lower()}
+    if "半主动" in prompt or "天棚阻尼" in prompt:
+        methods.add("skyhook")
+    if "被动" in prompt and not methods:
+        methods.add("passive")
+    if len(methods)>1 or ("一系" in prompt and "二系" in prompt):
+        raise ValueError("每次审批请选择一种控制器和一个安装级别，系统会同时计算被动基线。")
+    method = next(iter(methods),"lqr")
+    if method=="passive" and "优化" in prompt:
+        raise ValueError("被动悬挂没有可调控制增益，请指定主动或半主动控制器。")
     stage = "primary" if "一系" in prompt else "secondary"
     radius = 0. if "直线" in prompt else 450.
-    matched = re.search(r"(\d+(?:\.\d+)?)\s*(m/s|米/秒|km/h|公里/小时)",prompt)
-    speed = float(matched[1])/(3.6 if matched[2] in ("km/h","公里/小时") else 1) if matched else 20.
+    speeds = re.findall(r"([+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*(m/s|米/秒|km/h|公里/小时)",prompt.lower())
+    if len(speeds)>1:
+        raise ValueError("一次试验只支持一个速度，请分别提交。")
+    speed = float(speeds[0][0].replace("−","-"))/(3.6 if speeds[0][1] in ("km/h","公里/小时") else 1) if speeds else 20.
     case = scenario(speed,radius,"impact" if "冲击" in prompt else "random" if "随机" in prompt else "rough",stage=stage)
     control = Control(method=method,stage=stage,feedback="ideal" if "全状态" in prompt else "estimated")
     st.session_state["cp_control_plan"] = (plan_json(case,control),"优化" in prompt,"验证" in prompt or "优化" in prompt)
@@ -281,17 +317,22 @@ def copilot_panel():
         config,tune,validate = plan
         case,control = read_plan(config)
         with st.expander("悬挂控制 · 待审批",expanded=True):
-            st.caption(f"{case.speed_m_s:g} m/s · {LABELS[control.method]} · {control.stage} · {control.feedback} · "
+            st.caption(f"{case.speed_m_s:g} m/s · {LABELS[control.method]} · {'一系' if control.stage=='primary' else '二系'} · "
+                       f"{'理想全状态' if control.feedback=='ideal' else '传感器估计'} · "
                        f"至多 {4 if validate else 2} 次整车求解" + ("、六次降阶筛选" if tune else ""))
+            st.json(json.loads(config),expanded=False)
+            if tune:
+                st.caption("筛选上限固定为行程 15 mm、减载比 0.4。自定义约束请使用悬挂控制实验室。")
             if st.button("批准并执行控制试验"):
                 try:
                     with st.spinner("正在执行计算计划"):
                         search = _optimize(case,control,15.,.4) if tune else None
                         if search:
                             candidates = [row for row in search["trials"] if row["pareto"]]
-                            if candidates:
-                                best = min(candidates,key=lambda row:row["weighted_z_rms_m_s2"])
-                                control = replace(control,gain=best["gain"])
+                            if not candidates:
+                                raise ValueError("没有满足约束的候选，未启动整车复算。请调整工况。")
+                            best = min(candidates,key=lambda row:row["weighted_z_rms_m_s2"])
+                            control = replace(control,gain=best["gain"])
                         result = _calculate(case,control)
                         if search:
                             result[2]["optimization"] = search
@@ -299,8 +340,7 @@ def copilot_panel():
                             result[2]["holdout"] = _holdout(case,control)
                         if search:
                             result[2]["full_vehicle_constraint_check"] = _constraint_check(result[2],search)
-                    s.update(xvi_result=result,xvi_plan=plan_json(case,control),cp_control_result=result[2])
-                    s.pop("cp_control_plan",None)
+                    _publish(s,case,control,result,copilot=True)
                     st.rerun()
                 except (ValueError,np.linalg.LinAlgError) as exc:
                     st.error(str(exc))
