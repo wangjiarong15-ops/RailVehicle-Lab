@@ -6,12 +6,13 @@ from datetime import timedelta
 import plotly.graph_objects as go
 import streamlit as st
 
+from rail_vehicle.analysis_history import SOURCES, source_kind
 from rail_vehicle.presentation import is_synthetic_batch
 from rail_vehicle import analysis_context
 from rail_vehicle.review_labels import batch_label
 from rail_vehicle.timestamp_utils import parse_iso_timestamp
 from rail_vehicle.ui import data_table
-from rail_vehicle.ui import page_title
+from rail_vehicle.ui import page_title, render_synthetic_badge
 from rail_vehicle.ui import plot_chart, record_analysis, source_caption
 from rail_vehicle.deployment import demo_source_options
 
@@ -40,7 +41,8 @@ def vibration_chart(result, *, rolling=False, fft=False):
         channel = result["channels"][field]
         x = channel["rolling_end_seconds"] if rolling else channel["fft_hz" if fft else "frequencies"]
         y = channel["rolling_rms"] if rolling else channel["fft_amplitude" if fft else "psd"]
-        figure.add_trace(go.Scatter(x=x, y=y, name=label, line_color=COLORS[field]))
+        figure.add_trace(go.Scatter(x=x, y=y, name=label, line_color=COLORS[field],
+                                    mode="markers" if len(x) == 1 else "lines"))
     figure.update_layout(height=320, margin=dict(l=20, r=20, t=20, b=20),
                          legend=dict(orientation="h", y=1.12),
                          xaxis_title="窗口结束时刻（相对秒）" if rolling else "频率（Hz）",
@@ -48,7 +50,7 @@ def vibration_chart(result, *, rolling=False, fft=False):
     return figure
 
 
-def _batch_comparison(current, vehicle, batch, labels, lower, upper):
+def _batch_comparison(current, vehicle, batch, labels, sources, lower, upper):
     candidates = [key for key in labels if key != batch]
     if not candidates or not st.toggle("与同车另一批次对照", key="vibration_compare"):
         return
@@ -65,10 +67,11 @@ def _batch_comparison(current, vehicle, batch, labels, lower, upper):
     for issue in ref["issues"]:
         st.caption(f"参照批次：{issue}")
     table = []
-    for name, result in ((labels[batch], current), (labels[reference], ref)):
+    for batch_id, result in ((batch, current), (reference, ref)):
         for field, axis in LABELS.items():
             channel = result["channels"][field]
-            table.append(dict(批次=name, 方向=axis, 样本=result["sample_count"], 采样率_Hz=result["sampling_rate_hz"],
+            table.append(dict(批次=labels[batch_id], 来源=sources[batch_id], 方向=axis,
+                              样本=result["sample_count"], 采样率_Hz=result["sampling_rate_hz"],
                               动态RMS_ms2=channel["dynamic_rms"], 峭度=channel["kurtosis"],
                               峰值因子=channel["crest_factor"], 频带RMS_ms2=channel["band_rms"]))
     data_table(table, hide_index=True, width="stretch")
@@ -115,6 +118,7 @@ def render():
                 st.info("该车辆尚无运行批次，请先导入数据。")
                 return
             labels = {b["id"]: batch_label(b) for b in batches}
+            sources = {b["id"]: SOURCES[source_kind(b.get("source_kind"), b.get("engineering_json"))] for b in batches}
             if shared:
                 if (vehicle, shared.batch_id) == shared.identity and shared.batch_id in labels:
                     st.session_state[f"vibration_batch_{vehicle}"] = shared.batch_id
@@ -124,7 +128,11 @@ def render():
             batch = st.selectbox("振动分析批次", list(labels), format_func=labels.get, key=f"vibration_batch_{vehicle}")
             samples = list_batch_samples(vehicle, batch)
             synthetic = is_synthetic_batch(next(row for row in batches if row["id"] == batch))
+            if not synthetic:
+                st.caption(f"批次来源 · {sources[batch]}")
             selection = dict(source="history", vehicle=vehicle, batch=batch)
+        if synthetic:
+            render_synthetic_badge()
         # Validation also establishes UTC chronology before relative range selection.
         track = prepare_replay(samples)
         origin = parse_iso_timestamp(track.samples[0]["timestamp"])
@@ -243,7 +251,7 @@ def render():
         st.info("点击“计算振动指标”查看采样质量、时域与适用的频域结果。")
         return
     result = saved["result"]
-    record_analysis("振动与平稳性分析", fingerprint, result["sample_count"], fictional=selection.get("source") == "demo")
+    record_analysis("振动与平稳性分析", fingerprint, result["sample_count"], fictional=synthetic)
     columns = st.columns(4)
     columns[0].metric("分析样本数", result["sample_count"], border=True)
     columns[0].caption("数据量单位：行。")
@@ -270,10 +278,14 @@ def render():
     for issue in result["issues"]:
         st.warning(issue)
     if selection["source"] == "history":
-        _batch_comparison(result, vehicle, batch, labels, lower if track.duration else 0.,
+        _batch_comparison(result, vehicle, batch, labels, sources, lower if track.duration else 0.,
                           upper if track.duration else 0.)
     if result["spectral_available"]:
-        spectrum = st.radio("频谱显示", ["Welch 功率谱密度", "单边 FFT 幅值谱"], horizontal=True, key="vibration_spectrum")
+        if result["channels"]["lateral_accel"]["fft_hz"]:
+            spectrum = st.radio("频谱显示", ["Welch 功率谱密度", "单边 FFT 幅值谱"], horizontal=True, key="vibration_spectrum")
+        else:
+            spectrum = "Welch 功率谱密度"
+            st.info("所选频带内没有整段 FFT 频点，当前显示 Welch 功率谱密度。请扩大频带后重算以查看 FFT。")
         fft = spectrum == "单边 FFT 幅值谱"
         peaks = st.columns(2)
         for column, (field, label) in zip(peaks, LABELS.items()):

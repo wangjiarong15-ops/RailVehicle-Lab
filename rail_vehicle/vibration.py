@@ -9,7 +9,7 @@ import hashlib
 import json
 import math
 
-from rail_vehicle.data_quality import analyze_sampling_times
+from rail_vehicle.data_quality import summarize_timestamps
 from rail_vehicle.dynamics import analyze_run_data
 from rail_vehicle.timestamp_utils import parse_iso_timestamp
 
@@ -45,6 +45,16 @@ def vibration_fingerprint(samples, selection, *, band_low, band_high, window_sec
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _band_grid(np, count, rate, low, high):
+    """Select the closed interval on a real DFT grid, excluding DC and Nyquist."""
+    # k * (fs / n) may put an exact edge one ULP outside the requested band
+    # (e.g. 41 * 0.1 > 4.1). Do not widen the band by a fraction of a bin.
+    bins = np.arange(1, (count + 1) // 2)
+    frequencies = bins * rate / count
+    keep = (frequencies >= math.nextafter(low, -math.inf)) & (frequencies <= math.nextafter(high, math.inf))
+    return bins[keep], frequencies[keep]
+
+
 def analyze_vibration(samples, *, band_low=0.5, band_high=20.0, window_seconds=1.0):
     """Compute raw and demeaned statistics; gate Welch spectra on time quality.
 
@@ -54,7 +64,7 @@ def analyze_vibration(samples, *, band_low=0.5, band_high=20.0, window_seconds=1
     These are conservative product gates, not requirements of a rail standard.
     """
     for value in (band_low, band_high, window_seconds):
-        if not isinstance(value, (int, float)) or not math.isfinite(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise VibrationInputError("频带与滑动窗口必须为有限数字。")
     if not 0 < band_low < band_high or window_seconds <= 0:
         raise VibrationInputError("频带须满足 0 < 下限 < 上限，滑动窗口须大于 0 秒。")
@@ -63,12 +73,12 @@ def analyze_vibration(samples, *, band_low=0.5, band_high=20.0, window_seconds=1
     try:
         analysis = analyze_run_data(samples)
         ordered = analysis["samples"]
-        sampling = analyze_sampling_times(ordered)
         timestamps = []
         for row in ordered:
             instant = parse_iso_timestamp(row["timestamp"])
             timestamps.append(instant.replace(tzinfo=timezone.utc) if instant.tzinfo is None
                               else instant.astimezone(timezone.utc))
+        sampling = summarize_timestamps(timestamps)
     except (ValueError, TypeError, KeyError, OverflowError):
         raise VibrationInputError("运行数据包含无效时间戳或数值，无法分析。") from None
     if any(not 0 <= float(row["speed_kmh"]) <= 600 or
@@ -98,6 +108,14 @@ def analyze_vibration(samples, *, band_low=0.5, band_high=20.0, window_seconds=1
     nperseg = (min(len(ordered), max(256, math.ceil(5 * rate / band_low)))
                if not issues else min(1024, len(ordered)))
     resolution = rate / nperseg if rate else None
+    if not issues:
+        psd_bins, frequencies = _band_grid(np, nperseg, rate, band_low, band_high)
+        if not len(psd_bins):
+            issues.append("所选频带内没有 Welch 频点，已保留时域指标。请扩大频带或降低频带下限。")
+        else:
+            n = len(ordered)
+            fft_bins, fft_hz = _band_grid(np, n, rate, band_low, band_high)
+            taper = .5 - .5*np.cos(2*np.pi*np.arange(n)/n)
     output = dict(
         sample_count=len(ordered), duration_seconds=offsets[-1], sampling=sampling,
         sampling_rate_hz=rate, interval_deviation=deviation, issues=issues,
@@ -128,24 +146,16 @@ def analyze_vibration(samples, *, band_low=0.5, band_high=20.0, window_seconds=1
         if issues:
             continue
         # Periodic Hann and coherent gain normalization for single-sided peak amplitude.
-        n = len(values)
-        taper = .5 - .5*np.cos(2*np.pi*np.arange(n)/n)
-        fft_hz = np.fft.rfftfreq(n, d=1/rate)
-        fft_mask = (fft_hz >= band_low) & (fft_hz <= band_high)
-        # The requested band excludes both DC and Nyquist.
-        channel["fft_hz"] = fft_hz[fft_mask].tolist()
-        channel["fft_amplitude"] = (2*np.abs(np.fft.rfft(centered*taper))[fft_mask]/taper.sum()).tolist()
-        frequencies, density = welch(values, fs=rate, window="hann", nperseg=nperseg,
-                                     noverlap=nperseg // 2, detrend="constant", scaling="density")
-        mask = (frequencies >= band_low) & (frequencies <= band_high)
-        if not bool(mask.any()):
-            raise VibrationInputError("所选频带内没有可用频率点，请扩大频带或增加记录长度。")
-        selected_density = density[mask]
-        channel["frequencies"] = frequencies[mask].tolist()
+        channel["fft_hz"] = fft_hz.tolist()
+        channel["fft_amplitude"] = (2*np.abs(np.fft.rfft(centered*taper))[fft_bins]/taper.sum()).tolist()
+        _, density = welch(values, fs=rate, window="hann", nperseg=nperseg,
+                           noverlap=nperseg // 2, detrend="constant", scaling="density")
+        selected_density = density[psd_bins]
+        channel["frequencies"] = frequencies.tolist()
         channel["psd"] = selected_density.tolist()
         channel["band_rms"] = float(np.sqrt(np.sum(selected_density) * resolution))
         if dynamic_rms and float(np.max(selected_density)) > 0:
-            channel["dominant_frequency_hz"] = float(frequencies[mask][int(np.argmax(selected_density))])
+            channel["dominant_frequency_hz"] = float(frequencies[int(np.argmax(selected_density))])
         window_size = (int(round(window_seconds * rate))
                        if window_seconds <= len(values) / rate else len(values) + 1)
         if 2 <= window_size <= len(values):
