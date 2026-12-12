@@ -81,3 +81,68 @@ def test_inversion_exact_solution_and_rank_gate():
     np.testing.assert_allclose(regularized_fit(design, design @ truth, strength=0), truth)
     with pytest.raises(ValueError, match="不可辨识"):
         regularized_fit(np.ones((5, 2)), np.ones(5))
+
+
+@pytest.mark.parametrize("count", [64, 200])
+def test_periodic_correlation_does_not_imply_a_unique_delay(count):
+    nominal = synthetic(np.zeros(count), "baseline")
+    pair = synthetic(np.sin(2*np.pi*10*np.arange(count)/100), "periodic")
+    pair["ddq"][:, 11] = pair["ddq"][:, 6]
+    result = features(nominal, pair, "body_z")
+    assert result["rear_lag_s"] is None
+    assert {-.1, 0., .1}.issubset(result["lag_candidates_s"])
+    assert result["peak_lag_correlation"] == pytest.approx(1.)
+    if count == 64:
+        assert not result["coherence"].size
+    else:
+        assert result["coherence"].size and np.allclose(result["coherence"], 1.)
+
+
+def test_delay_sign_and_channel_evidence_require_actual_disagreement():
+    baseline = synthetic(np.zeros(200), "baseline")
+    observed = synthetic(np.random.default_rng(43).normal(size=200), "delayed")
+    assert features(baseline, observed, "body_z")["rear_lag_s"] == pytest.approx(.1)
+    library = {"track": observed}
+    exact = diagnose(baseline, observed, library)
+    assert exact["decision"] == "uncertain"  # incomplete library
+    assert set(exact["candidates"][0]["supports"]) == {"front_bogie_z", "rear_bogie_z"}
+    assert not exact["candidates"][0]["contradicts"]
+    silent = diagnose(baseline, baseline, library)["candidates"][0]
+    assert not silent["supports"] and not silent["contradicts"]
+    changed = synthetic(np.zeros(200), "different")
+    changed["ddq"][:, 0] = .4
+    conflict = diagnose(baseline, changed, library)["candidates"][0]
+    assert conflict["contradicts"] == ["body_y"] and not conflict["supports"]
+
+
+def test_reject_unmatched_conditions_shapes_and_nonfinite_responses():
+    baseline = synthetic(np.zeros(100), "baseline")
+    other = dict(baseline, case=dict(baseline["case"], speed_m_s=22.))
+    with pytest.raises(ValueError, match="须匹配"):
+        diagnose(baseline, baseline, {"track": other})
+    with pytest.raises(ValueError, match="须匹配"):
+        features(baseline, other, "body_z")
+    for corrupt in (dict(baseline, ddq=np.zeros((1, 31))), dict(baseline, dofs=DOFS[::-1]),
+                    dict(baseline, mount_z_m=np.full((100, 12), np.nan))):
+        with pytest.raises(ValueError, match="响应"):
+            diagnose(baseline, corrupt, {})
+    for sigma in (-.1, np.nan, True):
+        with pytest.raises(ValueError, match="噪声"):
+            diagnose(baseline, baseline, {}, acceleration_noise=sigma)
+
+
+def test_power_correction_uses_only_injected_acceleration_variance():
+    baseline = synthetic(np.zeros(200), "baseline")
+    measured = synthetic(np.zeros(200), "test")
+    measured["ddq"][:, 0] = .01
+    measured["mount_z_m"][1:, 0] = .0003
+    sigma = .002
+    report = diagnose(baseline, measured, {}, acceleration_noise=sigma, seed=35)
+    noise = np.random.default_rng(35).normal(0, sigma, (200, 6))
+    noise[:, 0] += .01
+    power = np.mean(noise**2, axis=0)
+    weights = np.array([.02, .02, .04, .04, .09, .09])
+    projected = np.maximum(power-sigma**2, 0.) / weights**2
+    assert report["noise_corrected_level"]**2 == pytest.approx(projected.sum() + 199/200*(.3/.08)**2)
+    assert report["signal_level"] > report["noise_corrected_level"]
+    assert measured["ddq"][0, 0] == .01

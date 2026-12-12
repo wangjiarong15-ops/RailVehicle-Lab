@@ -21,6 +21,12 @@ DECISIONS = {"nominal": "低于检出下限", "suspension": "悬挂类", "track"
              "compound": "复合类", "uncertain": "不确定"}
 MOUNT_NAMES = {"primary_left": "左一系", "primary_right": "右一系", "secondary_left": "左二系",
                "secondary_right": "右二系"}
+CHANNEL_LABELS = dict(zip(CHANNELS, ("车体横向加速度", "车体垂向加速度", "前构架垂向加速度", "后构架垂向加速度",
+                                    "第一轮对垂向加速度", "第三轮对垂向加速度", "前左二系行程", "后左二系行程"), strict=True))
+
+
+def _names(keys):
+    return "、".join(CHANNEL_LABELS[key] for key in keys) or "无"
 
 
 @st.cache_data(max_entries=16, show_spinner=False)
@@ -42,7 +48,7 @@ def diagnostic_pdf(report):
              f"名义证据 {report['inputs']['nominal']} · 注入证据 {report['inputs']['scenario']}"]
     for row in report["candidates"]:
         lines.extend((f"{DECISIONS[row['class']]} · 相对残差 {row['relative_residual']:.4f} · {row['template_evidence']}",
-                      f"一致测点 {', '.join(row['supports']) or '无'} · 最大偏差测点 {', '.join(row['contradicts'])}"))
+                      f"一致测点 {_names(row['supports'])} · 偏差测点 {_names(row['contradicts'])}"))
     for item in report["scenario"]:
         unit = "m" if item["kind"] in (*WHEEL, *TRACK) else "比例"
         coordinate = "里程（m）" if item["kind"] in TRACK else "时间（s）"
@@ -86,20 +92,25 @@ def _render_results(nominal, result, report):
     st.info(f"{DECISIONS[report['decision']]} · {report['reason']}")
     st.caption(f"工程严重度未验证 · 证据 {report['evidence_id']}")
     st.dataframe([{"候选": DECISIONS[row["class"]], "相对残差": row["relative_residual"], "幅值拟合系数": row["scale"],
-                   "一致测点": ", ".join(row["supports"]), "最大偏差测点": ", ".join(row["contradicts"]),
+                   "一致测点": _names(row["supports"]), "偏差测点": _names(row["contradicts"]),
                    "模板证据": row["template_evidence"]} for row in report["candidates"]], hide_index=True)
     if report["decision"] == "uncertain" and report["candidates"]:
         st.caption("待区分的候选：" + "、".join(DECISIONS[row["class"]] for row in report["candidates"][:2]))
     if report["scenario"]:
         st.caption("已知注入位置：" + "、".join(f"{LABELS[item['kind']]} {item['target']} ({item['start']:g})"
                                               for item in report["scenario"]))
-    channel = st.selectbox("对照信号通道", CHANNELS, index=1)
+    st.caption("仅在超过检出下限时列出测点。按通道残差占响应范数的比例筛选偏差测点（≥10%），每类最多两个。")
+    channel = st.selectbox("对照信号通道", CHANNELS, index=1, format_func=CHANNEL_LABELS.get)
     data = features(nominal, result, channel)
-    st.caption(f"残差 RMS {data['rms']:.5g} · 峰值 {data['peak']:.5g} · "
-               f"峭度 {data['kurtosis'] if data['kurtosis'] is not None else '未定义'} · "
-               f"后构架相关峰时延 {data['rear_lag_s'] if data['rear_lag_s'] is not None else '未定义'} s")
-    view = st.segmented_control("振动特征", ("时域", "FFT", "时频", "包络谱", "阶次", "相干性"), default="时域")
     unit = "mm" if channel.endswith("_mm") else "m/s²"
+    lag = data["rear_lag_s"]
+    delay = f"{lag:+.4g} s（正值为后架滞后）" if lag is not None else "未定义"
+    if len(data["lag_candidates_s"]) > 1:
+        delay = f"{len(data['lag_candidates_s'])} 个等强相关峰，时延不唯一"
+    kurtosis = f"{data['kurtosis']:.4g}" if data["kurtosis"] is not None else "未定义"
+    st.caption(f"残差 RMS {data['rms']:.5g} {unit} · 峰值 {data['peak']:.5g} {unit} · 峭度 {kurtosis}")
+    st.caption(f"前后构架垂向加速度残差 · 相关峰时延 {delay}")
+    view = st.segmented_control("振动特征", ("时域", "FFT", "时频", "包络谱", "阶次", "相干性"), default="时域")
     chart = go.Figure()
     if view == "时频":
         chart.add_heatmap(x=data["stft_s"], y=data["stft_hz"], z=data["stft"], colorbar={"title": unit})
@@ -112,7 +123,10 @@ def _render_results(nominal, result, report):
         chart.add_scatter(x=data[x_key], y=data[y_key], mode="lines")
         y_label = "前后构架相干性" if view == "相干性" else unit
     chart.update_layout(height=300, xaxis_title=x_label, yaxis_title=y_label)
-    plot_chart(chart, key="xiv_features", synthetic=True)
+    if view == "相干性" and not len(data["coherence"]):
+        st.info("前后构架残差缺少变化或不足两个有效分段，无法估计相干性。")
+    else:
+        plot_chart(chart, key="xiv_features", synthetic=True)
     if st.toggle("显示名义与注入双视窗"):
         from rail_vehicle.pages.wheelrail_lab import _viewer
 
