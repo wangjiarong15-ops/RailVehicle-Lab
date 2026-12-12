@@ -1,8 +1,10 @@
 """Time alignment and read-only evidence for the whole-vehicle model."""
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 import csv
 from hashlib import sha256
+from heapq import nsmallest
 from io import StringIO
 from math import isfinite
 
@@ -11,7 +13,7 @@ import numpy as np
 from rail_vehicle.coupled_vehicle import MODEL, case_config, read_case, simulate
 from rail_vehicle.db import DB_PATH, get_connection
 from rail_vehicle.sensor_store import active_channels, sensor_snapshot
-from rail_vehicle.timestamp_utils import parse_iso_timestamp
+from rail_vehicle.time_filter import _as_utc
 from rail_vehicle.vehicle_dynamics import axle_distances
 from rail_vehicle.virtual_trials import json_text
 
@@ -157,6 +159,13 @@ def quality(series):
             "window_s": [series.time[0], series.time[-1]]}
 
 
+def paired_series(series, duration_s):
+    """Slice sorted, clock-corrected observations without extrapolating or renumbering."""
+    first = bisect_left(series.time, -1e-9)
+    stop = bisect_right(series.time, duration_s + 1e-9)
+    return Series(series.time[first:stop], series.values[first:stop], series.lines[first:stop], series.metadata)
+
+
 def model_channels(result):
     q, ddq, secondary = (np.asarray(result[k]) for k in ("q", "ddq", "secondary_y_m"))
     return {"speed": np.full(len(q), result["case"]["speed_m_s"]), "body_y_accel":ddq[:,10],
@@ -169,8 +178,9 @@ def check_case(observations, case):
         raise ValueError("需要可追溯的激励记录及与当前模型工况一致的激励摘要。未知来源可用于历史查看。")
     if "speed" not in observations.channels:
         raise ValueError("缺少同步速度通道。")
-    speed = observations.channels["speed"]
-    if speed.time[0] > .1 or speed.time[-1] < case.duration_s-.1 or quality(speed)["gaps"]:
+    speed = paired_series(observations.channels["speed"], case.duration_s)
+    if (len(speed.time) < 3 or speed.time[0] > .1 or speed.time[-1] < case.duration_s-.1
+            or quality(speed)["gaps"]):
         raise ValueError("同步速度通道未连续覆盖仿真窗。")
     if np.max(np.abs(np.asarray(speed.values)-case.speed_m_s)) > max(.3, .02*case.speed_m_s):
         raise ValueError("观测速度与匀速模型工况不一致。")
@@ -196,17 +206,19 @@ def compare(observations, result):
     case=read_case(json_text({k:result[k] for k in ("model","schema","parameter_source","case")}))
     check_case(observations,case)
     time = np.asarray(result["time_s"])
+    if (time.ndim != 1 or time.size < 2 or not np.isfinite(time).all() or np.any(np.diff(time) <= 0)
+            or abs(time[0]) > 1e-9 or abs(time[-1] - case.duration_s) > 1e-9):
+        raise ValueError("模型时间轴必须单调递增并覆盖完整仿真时窗。")
     values = model_channels(result)
     pairs = {}
     for key, series in observations.channels.items():
-        stamps = np.asarray(series.time)
-        keep = (stamps >= time[0]-1e-9) & (stamps <= time[-1]+1e-9)
-        if np.count_nonzero(keep) < 3:
+        paired = paired_series(series, case.duration_s)
+        if len(paired.time) < 3:
             continue
-        obs = np.asarray(series.values)[keep]
-        estimate = np.interp(stamps[keep], time, values[key])
-        pairs[key] = {"time_s":stamps[keep].tolist(), "csv_lines":np.asarray(series.lines)[keep].tolist(),
-                      "observed":obs.tolist(), "calculated":estimate.tolist(), "metrics":residual_metrics(obs, estimate)}
+        estimate = np.interp(paired.time, time, values[key])
+        pairs[key] = {"time_s":list(paired.time), "csv_lines":list(paired.lines),
+                      "observed":list(paired.values), "calculated":estimate.tolist(),
+                      "metrics":residual_metrics(paired.values, estimate)}
     return {"schema":"rail.twin-comparison.v1", "source":observations.evidence(),
             "model":MODEL, "simulation_evidence_id":result["evidence_id"],
             "configuration_sha256":result["configuration_sha256"], "alignment_method":"explicit clock, model interpolated to observation times",
@@ -234,19 +246,22 @@ def fuse(time, observations, channels):
 def historic_samples(vehicle_id, batch_id, db_path=DB_PATH):
     """Use original CSV values for history, with no inferred vehicle motion."""
     with get_connection(db_path) as db:
-        rows = [dict(row) for row in db.execute(
+        samples = db.execute(
             "SELECT id,timestamp,speed_kmh,lateral_accel,vertical_accel,csv_line FROM run_samples "
-            "WHERE vehicle_id=? AND batch_id=? ORDER BY timestamp,id LIMIT 6001", (vehicle_id,batch_id))]
-    if len(rows) < 3:
+            "WHERE vehicle_id=? AND batch_id=?", (vehicle_id,batch_id))
+        # A prefix of ISO strings is not a prefix of UTC instants. Use the same
+        # tiebreaks as list_batch_samples while bounding memory for long runs.
+        try:
+            earliest = nsmallest(6001, ((_as_utc(row["timestamp"]), row["timestamp"], row["id"], row)
+                                       for row in samples))
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError("含旧格式无效时间戳，请在运行分析查验。") from None
+    if len(earliest) < 3:
         raise ValueError("历史批次至少需要 3 条观测。")
-    truncated = len(rows) > 6000
-    rows = rows[:6000]
-    times = [parse_iso_timestamp(row["timestamp"]) for row in rows]
-    if any(t is None for t in times):
-        raise ValueError("含旧格式无效时间戳，请在运行分析查验。")
+    truncated = len(earliest) > 6000
+    rows = [dict(item[3]) for item in earliest[:6000]]
+    times = [item[0] for item in earliest[:6000]]
     stamps = tuple((t-times[0]).total_seconds() for t in times)
-    if any(b < a for a,b in zip(stamps,stamps[1:])):
-        raise ValueError("历史时间顺序需先复核。")
     distinct = len(set(stamps))
     gaps = None if distinct < 3 else quality(Series(tuple(sorted(set(stamps))),(),(),{}))
     snapshot = sensor_snapshot(vehicle_id,batch_id,db_path)

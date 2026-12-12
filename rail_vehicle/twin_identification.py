@@ -7,7 +7,8 @@ import numpy as np
 
 from rail_vehicle.coupled_vehicle import MODEL, OUTPUT_HZ, case_config, force_at, matrices, simulate
 from rail_vehicle.linear_dynamics import newmark_response
-from rail_vehicle.twin_data import CHANNELS, check_case, check_excitation_coverage, digest, quality, residual_metrics
+from rail_vehicle.twin_data import (CHANNELS, check_case, check_excitation_coverage, digest,
+                                    paired_series, quality, residual_metrics)
 
 VARIABLES = {
     "secondary_y_k_n_m": ("二系横向刚度", 30_000., 900_000.),
@@ -18,12 +19,11 @@ FIT_CHANNELS = ("body_y_accel", "body_roll", "secondary_front_y", "secondary_rea
 SCALE = {"secondary_y_k_n_m": 180_000., "secondary_y_c_ns_m": 16_000., "antiroll_k_nm_rad": 100_000.}
 
 
-def _spectrum(stamps, values, grid):
+def _spectrum(stamps, values, grid, bins):
     uniform = np.interp(grid, stamps, values)
     window = np.hanning(len(grid))
     amplitude = 2*np.abs(np.fft.rfft((uniform-uniform.mean())*window))/window.sum()
-    frequency = np.fft.rfftfreq(len(grid), grid[1]-grid[0])
-    return amplitude[(frequency >= .2) & (frequency <= min(12., .4/(grid[1]-grid[0])))]
+    return amplitude[bins]
 
 
 def coefficients(case, values):
@@ -57,22 +57,31 @@ class _TransverseExperiment:
         self.inputs = force_at(case, nodes, matrices(case)[3])[0][:,10:].copy()
         self.channels = {}
         self.spectra = {}
+        self.paired_quality = {}
         for key in channels:
-            series = observations.channels[key]
-            stamps = np.asarray(series.time)
-            mask = (stamps >= -1e-9) & (stamps <= self.time[-1]+1e-9)
-            obs = np.asarray(series.values)[mask]
-            if len(obs) < 50:
+            series = paired_series(observations.channels[key], case.duration_s)
+            if len(series.time) < 50:
                 raise ValueError(f"{key} 在配对时窗内至少需要 50 个观测点。")
-            self.channels[key] = (stamps[mask], obs, max(float(np.std(obs)), CHANNELS[key][3]))
+            info = quality(series)
+            dt = info["median_step_s"]
+            # Compare periods so an exact 20 Hz clock rounded to 0.050000000000000044 s passes.
+            if dt > 1/20 + 1e-12 or info["jitter_fraction_p95"] > .35:
+                raise ValueError(f"{key} 在配对时窗内需要至少 20 Hz 的采样率和可复核的时钟质量。")
+            self.paired_quality[key] = info
+            times, obs = np.asarray(series.time), np.asarray(series.values)
+            self.channels[key] = (times, obs, max(float(np.std(obs)), CHANNELS[key][3]))
             if spectral_weight:
-                times = stamps[mask]
-                intervals = np.diff(times)
-                dt = float(np.median(intervals))
-                if np.max(intervals) > 2.5*dt:
+                if info["gaps"]:
                     raise ValueError(f"{key} 的缺测间隔过长，无法可靠匹配频域响应。")
                 grid = np.linspace(times[0], times[-1], max(50, 1+round((times[-1]-times[0])/dt)))
-                self.spectra[key] = (grid, _spectrum(times, obs, grid))
+                step = grid[1] - grid[0]
+                freq = np.fft.rfftfreq(len(grid), step)
+                bins = np.flatnonzero((freq >= .2) & (freq <= min(12., .4/step)))
+                if not bins.size:
+                    raise ValueError(f"{key} 配对时窗过短，频域匹配范围内没有频点。")
+                info["fft_bins"] = int(bins.size)
+                info["fft_range_hz"] = [float(freq[bins[0]]), float(freq[bins[-1]])]
+                self.spectra[key] = (grid, bins, _spectrum(times, obs, grid, bins))
 
     def evaluate(self, values):
         m,c,k,_,secondary = matrices(coefficients(self.case, values))
@@ -89,8 +98,8 @@ class _TransverseExperiment:
         return np.concatenate(residual)
 
     def spectral_residual(self, predictions):
-        return {key: _spectrum(self.channels[key][0], predictions[key], grid)-observed
-                for key,(grid,observed) in self.spectra.items() if len(observed)}
+        return {key: _spectrum(self.channels[key][0], predictions[key], grid, bins)-observed
+                for key,(grid,bins,observed) in self.spectra.items()}
 
     def metrics(self, predictions):
         return {key:residual_metrics(obs, predictions[key]) for key,(_,obs,_) in self.channels.items()}
@@ -122,11 +131,14 @@ def identify(case, observations, validation_case, validation, bounds, *, budget=
     common = [key for key in FIT_CHANNELS if key in observations.channels and key in validation.channels]
     if "body_y_accel" not in common or ("antiroll_k_nm_rad" in bounds and "body_roll" not in common):
         raise ValueError("需要两份车体横向加速度记录，辨识抗侧滚刚度还需要同步的车体侧滚角。")
-    for data in (observations, validation):
-        for key in common:
-            info = quality(data.channels[key])
-            if info["inferred_hz"] < 20 or info["jitter_fraction_p95"] > .35:
-                raise ValueError(f"{key} 需要至少 20 Hz 的采样率和可复核的时钟质量。")
+    training = _TransverseExperiment(case, observations, common,spectral_weight=spectral_weight)
+    testing = _TransverseExperiment(validation_case, validation, common, substeps=10,spectral_weight=spectral_weight)
+    for key in common:
+        train_values, test_values = training.channels[key][1], testing.channels[key][1]
+        # A renamed or reformatted CSV has a different file hash. Compare the
+        # SI waveforms used for fitting, excluding speed (often intentionally constant).
+        if train_values.shape == test_values.shape and np.allclose(train_values, test_values, rtol=1e-12, atol=1e-14):
+            raise ValueError(f"{key} 配对响应重复，请使用独立采集的不同记录进行验证。")
     contact=[]
     # The fit changes only the transverse block; one vertical validity check per input suffices.
     for excitation in (case,validation_case):
@@ -135,10 +147,9 @@ def identify(case, observations, validation_case, validation, bounds, *, budget=
         if reference["min_linear_contact_n"] <= 0:
             raise ValueError("工况包含非正线性接触载荷，超出当前模型的辨识适用范围。")
         contact.append({"evidence_id":reference["evidence_id"],"minimum_n":reference["min_linear_contact_n"]})
-    training = _TransverseExperiment(case, observations, common,spectral_weight=spectral_weight)
-    testing = _TransverseExperiment(validation_case, validation, common, substeps=10,spectral_weight=spectral_weight)
-    if any(np.std(training.channels[key][1]) < CHANNELS[key][3]/4 for key in common):
-        raise ValueError("观测响应缺少足够变化，请核对激励、通道分辨率或安装位置。")
+    for key in common:
+        if any(np.std(run.channels[key][1]) < CHANNELS[key][3]/4 for run in (training,testing)):
+            raise ValueError(f"{key} 观测响应缺少足够变化，请核对激励、通道分辨率或安装位置。")
     keys = tuple(bounds)
     unit = np.array([SCALE[key] for key in keys])
     lower, upper = np.asarray(list(bounds.values())).T/unit
@@ -223,6 +234,7 @@ def identify(case, observations, validation_case, validation, bounds, *, budget=
               "training":observations.evidence(),"validation":validation.evidence(),"case":case_config(case),
               "validation_case":case_config(validation_case),"bounds":bounds,"budget":budget,"evaluations":calls,
               "channels":common,"rank":rank,"condition":condition,"start_spread":angles,"flags":flags,
+              "paired_quality":{"training":training.paired_quality,"validation":testing.paired_quality},
               "linear_contact_screen":contact,
               "fit_normalized_rmse":sigma,"validation_normalized_rmse":test_rms,"baseline_normalized_rmse":original_rms,
               "validation_baseline":testing.metrics(baseline_validation),"validation_fitted":testing.metrics(result_validation),
