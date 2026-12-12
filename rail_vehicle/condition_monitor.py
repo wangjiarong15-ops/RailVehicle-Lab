@@ -120,6 +120,9 @@ def analyze_condition(reference, target, channels, seconds=1.0):
     forest_limit = -float(forest.offset_)
     summary = {"both": 0, "robust_only": 0, "forest_only": 0, "neither": 0}
     settings = {"method": METHOD, "reference": ref, "target": tgt, "channels": list(channels),
+                "reference_channel_metadata": {name: reference["manifest"]["channels"][name] for name in channels},
+                "reference_nominal_hz": reference["manifest"].get("nominal_hz"),
+                "target_nominal_hz": target["manifest"].get("nominal_hz"),
                 "channel_metadata": {name: target["manifest"]["channels"][name] for name in channels},
                 "requested_window_s": seconds, "robust_limit": ROBUST_LIMIT, "forest_contamination": CONTAMINATION,
                 "forest_seed": MODEL_SEED, "forest_trees": TREE_COUNT}

@@ -7,15 +7,16 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from rail_vehicle.measurement_lab import (
-    SOURCE_LABELS, analyze_measurement, load_measurement, measurement_evidence, measurement_pdf, teaching_comparison,
+    SOURCE_LABELS, analyze_measurement, load_measurement, measurement_evidence, measurement_pdf, plot_indices,
+    teaching_comparison,
 )
 from rail_vehicle.ui import COPILOT, navigate, page_title, plot_chart
 from rail_vehicle.vibration import VibrationUnavailableError
 
 
 def _line(x, y, label, x_axis, key):
-    stride = max(1, math.ceil(len(x) / 3000))
-    figure = go.Figure(go.Scatter(x=x[::stride], y=y[::stride], mode="lines", name=label, connectgaps=False))
+    indices = plot_indices(y, 3000)
+    figure = go.Figure(go.Scatter(x=x[indices], y=y[indices], mode="lines", name=label, connectgaps=False))
     figure.update_layout(xaxis_title=x_axis, yaxis_title=label, height=265)
     plot_chart(figure, key=key)
 
@@ -37,6 +38,8 @@ def _render_record(dataset, result, peers):
     for col, label, value in zip(columns, ("RMS（m/s²）", "有符号峰值（m/s²）", "峭度"),
                                  (result["rms"], result["peak"], result["kurtosis"])):
         col.metric(label, "—" if value is None else f"{value:.5g}")
+    if result.get("peak_line") is not None:
+        st.caption(f"绝对值最大点位于 CSV 第 {result['peak_line']} 行 · 记录相对时间 {result['peak_time_s']:.9g} s")
     if result["outliers"] is not None:
         st.caption(f"稳健偏离点 {result['outliers']} 条（6 倍缩放 MAD）。保留原样本，供复核。")
     if peers:
@@ -63,12 +66,15 @@ def _render_record(dataset, result, peers):
     with st.expander("原始记录与分析参数"):
         st.json(fields)
         line_min, line_max = fields["rows"]
-        line = st.number_input("定位 CSV 行号", min_value=line_min, max_value=line_max, value=line_min)
+        line = st.number_input("定位 CSV 行号", min_value=line_min, max_value=line_max, value=result.get("peak_line") or line_min,
+                               key=f"measurement_row_{result['evidence_id']}")
         if line in dataset["source_lines"]:
             offset = int(dataset["source_lines"].searchsorted(line))
             st.text(f"{dataset['time_s'][offset]:.9g} s")
             st.json({key: float(values[offset]) if math.isfinite(values[offset]) else None
                      for key, values in dataset["channels"].items()})
+        else:
+            st.info("所选行没有采样记录，请核对 CSV 空行或跨行字段。")
     st.download_button("下载带图实验报告", measurement_pdf(result), "measurement-lab.pdf", "application/pdf")
     st.button("在 AI 助手中核查实验摘要", on_click=navigate, args=(COPILOT,),
               kwargs={"cp_measurement_evidence": measurement_evidence(result)})

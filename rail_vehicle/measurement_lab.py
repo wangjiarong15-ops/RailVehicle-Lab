@@ -92,6 +92,28 @@ def load_measurement(blob, manifest):
                          for index, (name, metadata) in enumerate(channels.items(), 1)}}
 
 
+def plot_indices(values, budget):
+    """Retain endpoints and both extrema per bin. Never bridge missing samples."""
+    np, _ = signal_libraries()
+    y = np.asarray(values, dtype=float)
+    if len(y) <= budget:
+        return np.arange(len(y))
+    valid = np.isfinite(y)
+    # Keep both sides of every break even if this exceeds the display budget.
+    edges = np.flatnonzero(valid[1:] != valid[:-1])
+    width = math.ceil(len(y) / max(1, (budget - 2) // 2))
+    size = math.ceil(len(y) / width)
+    offsets = np.arange(size) * width
+
+    def extrema(fill, reduce):
+        blocks = np.pad(np.where(valid, y, fill), (0, size * width - len(y)),
+                        constant_values=fill).reshape(size, width)
+        return offsets + reduce(blocks, axis=1)
+
+    return np.unique(np.r_[0, len(y) - 1, edges, edges + 1,
+                           extrema(np.inf, np.argmin), extrema(-np.inf, np.argmax)])
+
+
 def analyze_measurement(dataset, channel, start, stop, *, band=None):
     """Compute one channel on a contiguous source-row window; stop is exclusive."""
     np, welch = signal_libraries()
@@ -119,7 +141,9 @@ def analyze_measurement(dataset, channel, start, stop, *, band=None):
             raise ValueError("滤波要求合格的等间隔窗口，且频带严格处于 0 与奈奎斯特频率之间。")
         sos = butter(4, band, fs=hz, btype="bandpass", output="sos")
         values = sosfiltfilt(sos, original)
-    finite = values[np.isfinite(values)]
+    valid_indices = np.flatnonzero(np.isfinite(values))
+    finite = values[valid_indices]
+    peak_index = int(valid_indices[np.argmax(np.abs(finite))]) if len(finite) else None
     centered = finite - np.mean(finite) if len(finite) else finite
     variance = float(np.mean(centered**2)) if len(finite) else 0
     median = float(np.median(finite)) if len(finite) else 0
@@ -133,7 +157,9 @@ def analyze_measurement(dataset, channel, start, stop, *, band=None):
                   interval_deviation=spread, eligible=eligible,
                   rms=float(np.sqrt(np.mean(finite**2))) if len(finite) else None,
                   dynamic_rms=math.sqrt(variance) if len(finite) else None,
-                  peak=float(finite[np.argmax(np.abs(finite))]) if len(finite) else None,
+                  peak=float(values[peak_index]) if peak_index is not None else None,
+                  peak_line=int(dataset["source_lines"][start + peak_index]) if peak_index is not None else None,
+                  peak_time_s=float(time[peak_index]) if peak_index is not None else None,
                   kurtosis=float(np.mean(centered**4) / variance**2) if variance else None,
                   outliers=int(np.count_nonzero(np.abs(finite - median) > 6 * 1.4826 * mad)) if mad else None)
     if eligible:
@@ -169,6 +195,8 @@ def measurement_evidence(result):
         "rms_m_s2": result["rms"],
         "dynamic_rms_m_s2": result["dynamic_rms"],
         "peak_m_s2": result["peak"],
+        "peak_line": result["peak_line"],
+        "peak_time_s": result["peak_time_s"],
         "kurtosis": result["kurtosis"],
         "welch_peak_hz": result.get("dominant_hz"),
         "frequency_eligible": result["eligible"],
@@ -199,7 +227,7 @@ def teaching_comparison(speed, scale, axis):
 def measurement_pdf(result, *, report_title="RailVehicle-Lab 实测振动实验报告", extra_notes=()):
     """Build a local PDF with a plot from the calculated data and exact input identity."""
     from xml.sax.saxutils import escape
-    from reportlab.graphics.shapes import Drawing, Line, PolyLine, String
+    from reportlab.graphics.shapes import Circle, Drawing, Line, PolyLine, String
     from reportlab.lib.colors import HexColor
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
@@ -225,6 +253,8 @@ def measurement_pdf(result, *, report_title="RailVehicle-Lab 实测振动实验�
         "CSV SHA-256 " + fields["file"], "证据编号 " + result["evidence_id"],
         "来源和工况由导入清单登记。本报告供科研教学和辅助分析，不能用作运营安全决策。",
     ]
+    if result.get("peak_line") is not None:
+        labels.insert(7, f"峰值位置 CSV 第 {result['peak_line']} 行 · 记录相对时间 {result['peak_time_s']:.9g} s")
     if origin := meta.get("original_sha256"):
         labels.insert(-1, "原始发布文件 SHA-256 " + origin)
     doc = [Paragraph(escape(report_title), heading),
@@ -241,15 +271,18 @@ def measurement_pdf(result, *, report_title="RailVehicle-Lab 实测振动实验�
         if np.any(valid):
             lower, upper = float(np.min(y[valid])), float(np.max(y[valid]))
             x0, x1 = float(np.min(x)), float(np.max(x))
-            stride = max(1, math.ceil(len(x) / 650))
+            indices = plot_indices(y, 650)
+            x, y = x[indices], y[indices]
+            valid = np.isfinite(y)
             edges = np.diff(np.r_[False, valid, False].astype(int))
             for start, stop in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1), strict=True):
-                run = np.r_[np.arange(start, stop - 1, stride), stop - 1]
-                if len(run) < 2:
-                    continue
+                run = slice(start, stop)
                 xy = list(zip(40 + 390 * (x[run] - x0) / (x1 - x0 or 1),
                               25 + 67 * (y[run] - lower) / (upper - lower or 1)))
-                plot.add(PolyLine(xy, strokeColor=HexColor("#176BCE")))
+                if len(xy) == 1:
+                    plot.add(Circle(*xy[0], 1, fillColor=HexColor("#176BCE"), strokeColor=None))
+                else:
+                    plot.add(PolyLine(xy, strokeColor=HexColor("#176BCE")))
             plot.add(String(40, 10, f"{x0:.4g}", fontSize=8))
             plot.add(String(376, 10, f"{x1:.4g} {unit}", fontSize=8))
             plot.add(String(0, 25, f"{lower:.3g}", fontSize=8))

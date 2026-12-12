@@ -28,6 +28,25 @@ def _solve(case, *, accuracy="standard"):
     return run_vehicle(case, accuracy=accuracy)
 
 
+def _review_lines(report):
+    review = report.get("review")
+    if not review:
+        return []
+    lines = [f"原模板初筛 {DECISIONS[review['initial_decision']]} · "
+             f"信号强度 {report['signal_level']:.4g} · 检出下限 {report['observability_floor']:.4g}"]
+    if review["margin"] is not None:
+        lines.append(f"前两名残差差值 {review['margin']:.4g} · 最小要求 {report['inputs']['limits']['candidate_margin']:g}")
+    if review["missing_templates"]:
+        lines.append("缺少有效模板 " + "、".join(DECISIONS[k] for k in review["missing_templates"]))
+    check = review.get("mixed_check", {})
+    if "lag_score" in check:
+        lines.append(f"预计时差 {check['expected_delay_s']:.4g} s · 时序一致性 {check['lag_score']:.3f} · "
+                     f"双分量相对残差 {check['relative_residual']:.4f} · 残差改善 {check['gain']:.4f}")
+    if "vertical_rms_corrected_m_s2" in review:
+        lines.append(f"扣除模拟噪声后的车体垂向残差 RMS {review['vertical_rms_corrected_m_s2']:.4g} m/s²")
+    return lines
+
+
 def diagnostic_pdf(report):
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Paragraph, SimpleDocTemplate
@@ -38,7 +57,7 @@ def diagnostic_pdf(report):
     title = ParagraphStyle("diagnostic_title", parent=body, fontName=bold, fontSize=17, leading=24)
     lines = ["合成教学工况。本报告用于比较机理和验证方法。",
              report["evidence_id"], f"筛查结果 {DECISIONS[report['decision']]}",
-             report["reason"], "工程严重度 未验证",
+             report["reason"], *_review_lines(report), "工程严重度 未验证",
              f"名义证据 {report['inputs']['nominal']} · 注入证据 {report['inputs']['scenario']}"]
     for row in report["candidates"]:
         lines.extend((f"{DECISIONS[row['class']]} · 相对残差 {row['relative_residual']:.4f} · {row['template_evidence']}",
@@ -84,6 +103,8 @@ def _input(kind):
 def _render_results(nominal, result, report):
     st.subheader("候选解释")
     st.info(f"{DECISIONS[report['decision']]} · {report['reason']}")
+    for line in _review_lines(report):
+        st.caption(line)
     st.caption(f"工程严重度未验证 · 证据 {report['evidence_id']}")
     st.dataframe([{"候选": DECISIONS[row["class"]], "相对残差": row["relative_residual"], "幅值拟合系数": row["scale"],
                    "一致测点": ", ".join(row["supports"]), "最大偏差测点": ", ".join(row["contradicts"]),
@@ -95,11 +116,11 @@ def _render_results(nominal, result, report):
                                               for item in report["scenario"]))
     channel = st.selectbox("对照信号通道", CHANNELS, index=1)
     data = features(nominal, result, channel)
-    st.caption(f"残差 RMS {data['rms']:.5g} · 峰值 {data['peak']:.5g} · "
+    unit = "mm" if channel.endswith("_mm") else "m/s²"
+    st.caption(f"残差 RMS {data['rms']:.5g} {unit} · 峰值 {data['peak']:.5g} {unit} · "
                f"峭度 {data['kurtosis'] if data['kurtosis'] is not None else '未定义'} · "
                f"后构架相关峰时延 {data['rear_lag_s'] if data['rear_lag_s'] is not None else '未定义'} s")
     view = st.segmented_control("振动特征", ("时域", "FFT", "时频", "包络谱", "阶次", "相干性"), default="时域")
-    unit = "mm" if channel.endswith("_mm") else "m/s²"
     chart = go.Figure()
     if view == "时频":
         chart.add_heatmap(x=data["stft_s"], y=data["stft_hz"], z=data["stft"], colorbar={"title": unit})
@@ -176,4 +197,9 @@ def render():
         except ValueError as error:
             st.error(str(error))
     if saved := st.session_state.get("xiv_result"):
+        previous = saved[2]
+        if set(kinds) != {item["kind"] for item in previous["scenario"]}:
+            st.info("注入类型已更改。请重新批准并运行试验，更新结果和下载文件。")
+            return
+        st.caption(f"上次已运行工况 · 速度 {saved[0]['case']['speed_m_s']:g} m/s · 修改表单后需重新运行")
         _render_results(*saved)
