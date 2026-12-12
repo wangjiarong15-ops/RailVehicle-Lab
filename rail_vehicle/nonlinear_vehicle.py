@@ -224,6 +224,14 @@ class VehicleSystem:
             return acceleration, measured
         return acceleration
 
+    def validity_margin(self, q):
+        """Signed minimum margin to the existing small-displacement limits."""
+        return min(.065-np.max(abs(q[self.indices])),
+                   .22-np.max(abs(q[self.indices+1])),
+                   .15-np.max(abs(q[self.indices+2])),
+                   .15-np.max(abs(q[self.indices[:3]+3])),
+                   .15-np.max(abs(q[self.yaw_index])))
+
     def equilibrium(self):
         from scipy.optimize import root
 
@@ -242,6 +250,8 @@ class VehicleSystem:
         test=float(np.max(abs(self.evaluate(-2.,q,initial))))
         if not np.isfinite(test) or test>2e-6:
             raise ValueError("静力平衡求解失败。请检查左右悬挂范围与预载。")
+        if self.validity_margin(q) <= 0:
+            raise ValueError("静平衡已超出实验模型小位移范围。请复核载荷、刚度和预载。")
         _,load=self.evaluate(-2.,q,initial,metrics=True)
         if np.any(load["wheel"]["normal"]<=0):
             raise ValueError("静载下已有车轮失去接触。")
@@ -254,7 +264,7 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
     settings={"standard":("DOP853",.012,8e-6,2e-8),"refined":("DOP853",.006,3e-7,4e-10),
               "independent":("RK45",.003,1e-6,1e-9)}
     if accuracy not in settings:
-        raise ValueError("请选择常规或精细积分精度。")
+        raise ValueError("请选择常规、精细或独立复算积分精度。")
     method,step,rtol,atol=settings[accuracy]
     if any(fault.kind == "flat" for fault in case.faults):
         step = min(step, .42 * case.contact.radius_m / (8 * case.speed_m_s))
@@ -262,6 +272,8 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
     q0,residual,static_load=system.equilibrium()
     initial=q0.copy()
     initial[system.wheel_indices[0,0]]+=case.disturbance_m
+    if system.validity_margin(initial) <= 0:
+        raise ValueError("初始扰动超出实验模型小位移范围。请减小扰动或复核静平衡。")
     n=len(DOFS)
     ticks=np.arange(round(case.duration_s*VEHICLE_SAMPLE_HZ)+1)/VEHICLE_SAMPLE_HZ
     calls=0
@@ -274,11 +286,7 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
         return np.r_[state[n:],system.evaluate(t,state[:n],state[n:],actuator=actuator)]
 
     def validity(t,state,actuator=None):
-        return min(.065-np.max(abs(state[system.indices])),
-                   .22-np.max(abs(state[system.indices+1])),
-                   .15-np.max(abs(state[system.indices+2])),
-                   .15-np.max(abs(state[system.indices[:3]+3])),
-                   .15-np.max(abs(state[system.yaw_index])))
+        return system.validity_margin(state)
 
     validity.terminal=True
     validity.direction=-1
@@ -288,7 +296,7 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
         solution=solve_ivp(rhs,(a,b),state,args=(actuator,),method=method,
                            t_eval=samples,rtol=rtol,atol=atol,max_step=step,
                            events=validity)
-        if not solution.success or len(solution.t)!=len(samples) or not np.isfinite(solution.y).all():
+        if solution.status != 0 or len(solution.t)!=len(samples) or not np.isfinite(solution.y).all():
             raise ValueError("响应超出实验模型小位移范围，或非线性积分未收敛。")
         return solution.y.T
 
