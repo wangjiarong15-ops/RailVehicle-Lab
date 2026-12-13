@@ -439,6 +439,38 @@ def _progress(running):
         st.rerun()
 
 
+def _recording_check(state):
+    from rail_vehicle.recording_review import verify_recording
+    from rail_vehicle.ml_anomaly import MLUnavailableError
+    from rail_vehicle.vibration import VibrationUnavailableError
+
+    try:
+        state["cp_recording_check"] = verify_recording(state)
+    except (ValueError, MLUnavailableError, VibrationUnavailableError) as exc:
+        state["cp_recording_check"] = str(exc)
+
+
+def _show_check(state, evidence_id, label):
+    if st.button(label, key="cp_condition_inspect"):
+        _recording_check(state)
+    report = state.get("cp_recording_check")
+    if isinstance(report, str):
+        st.warning(report)
+    elif report and report["evidence_id"] == evidence_id:
+        rows = report["rows"]
+        st.success(f"本地复算一致 · CSV 第 {rows[0]}–{rows[1]} 行")
+        title = "去均值 RMS" if "group" in report else "RMS"
+        st.text(title + "（m/s²）　" + " · ".join(
+            f"{name} {value:.5g}" if value is not None else f"{name} 缺测" for name, value in report["rms"].items()))
+        if "group" in report:
+            from rail_vehicle.pages.condition_monitor import GROUPS
+            st.caption(GROUPS[report["group"]] + " · " + " · ".join([*report["limits"], "部件状态未知"]))
+        with st.expander("查看工具结果及依据"):
+            st.json(report)
+        st.download_button("导出复算记录", json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False),
+                           "local-review.json", "application/json", on_click="ignore")
+
+
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
@@ -496,6 +528,9 @@ def render(public):
             if st.button("关闭悬挂研究证据"):
                 s.pop("cp_prognostics", None)
                 st.rerun()
+    if s.get("cp_recording_project") != s.get("x_project"):
+        for key in ("cp_condition_review", "cp_measurement_evidence", "cp_recording_check"):
+            s.pop(key, None)
     if not public and (review := s.get("cp_condition_review")):
         with st.expander("车辆状态监测 · 本地诊断工具", expanded=True):
             window = review["window"]
@@ -503,9 +538,8 @@ def render(public):
 
             st.text(f"{review['settings']['target']['title']} · {window['evidence_id']}")
             st.caption(f"CSV 第 {window['rows'][0]}–{window['rows'][1]} 行 · {GROUPS[window['group']]}")
-            if st.button("复核数据质量与诊断证据", key="cp_condition_inspect"):
-                s["cp_condition_inspection"] = window["evidence_id"]
-            if s.get("cp_condition_inspection") == window["evidence_id"]:
+            _show_check(s, window["evidence_id"], "复核数据质量与诊断证据")
+            with st.expander("查看监测证据与诊断边界"):
                 st.json({"证据": window, "数据质量": review["quality"], "诊断边界": review["hypotheses"]})
             if st.button("关闭状态监测证据", key="cp_close_condition"):
                 s.pop("cp_condition_review", None)
@@ -515,7 +549,9 @@ def render(public):
         with st.expander("实测实验室证据 · 本地核查", expanded=True):
             st.text(f"{measurement['title']} · {measurement['source_kind']}")
             st.caption("实验室计算摘要保留在本地。安装位置、轨道激励或时钟无法核实时，仅可比较统计特征。")
-            st.json(measurement)
+            _show_check(s, measurement["evidence_id"], "复算振动记录")
+            with st.expander("实验摘要与来源"):
+                st.json(measurement)
             if st.button("关闭实验摘要", key="cp_close_measurement"):
                 s.pop("cp_measurement_evidence", None)
                 st.rerun()
@@ -846,6 +882,11 @@ def render(public):
         with control_slot.container():
             copilot_panel(allow_approval=not prompt)
     if prompt:
+        if (not public and (s.get("cp_condition_review") or s.get("cp_measurement_evidence"))
+                and any(word in prompt for word in ("复算", "复核", "重算"))
+                and any(word in prompt for word in ("监测窗口", "振动记录", "监测证据", "实测记录"))):
+            _recording_check(s)
+            st.rerun()
         if not public:
             from rail_vehicle.pages.suspension_control import copilot_draft
 

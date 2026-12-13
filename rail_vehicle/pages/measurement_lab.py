@@ -1,32 +1,34 @@
 """Offline measurement review with source evidence and a separate solver exercise."""
 
-import json
 import math
 
 import plotly.graph_objects as go
 import streamlit as st
 
 from rail_vehicle.measurement_lab import (
-    SOURCE_LABELS, analyze_measurement, load_measurement, measurement_evidence, measurement_pdf, teaching_comparison,
+    SOURCE_LABELS, analyze_measurement, measurement_evidence, measurement_pdf, plot_indices, teaching_comparison,
 )
+from rail_vehicle.pages.recording_picker import select_recording
 from rail_vehicle.ui import COPILOT, navigate, page_title, plot_chart
 from rail_vehicle.vibration import VibrationUnavailableError
 
 
-def _line(x, y, label, x_axis, key):
-    stride = max(1, math.ceil(len(x) / 3000))
-    figure = go.Figure(go.Scatter(x=x[::stride], y=y[::stride], mode="lines", name=label, connectgaps=False))
+def _line(x, y, label, x_axis, key, synthetic):
+    display = plot_indices(y)
+    figure = go.Figure(go.Scatter(x=x[display], y=y[display], mode="lines", name=label, connectgaps=False))
     figure.update_layout(xaxis_title=x_axis, yaxis_title=label, height=265)
-    plot_chart(figure, key=key)
+    plot_chart(figure, key=key, synthetic=synthetic)
 
 
 def _render_record(dataset, result, peers):
     meta = dataset["manifest"]
+    synthetic = meta.get("source_kind") == "synthetic"
     fields = result["settings"]
     channel_metadata = meta["channels"][fields["channel"]]
     title = meta["title"]
     st.subheader(title)
-    st.link_button("数据发布来源", meta["source"])
+    if meta["source"].startswith("https://"):
+        st.link_button("数据发布来源", meta["source"])
     st.text(f"{SOURCE_LABELS[meta.get('source_kind', 'unknown')]} · {meta['license']} · {meta['condition']} · {meta['time_base']}")
     st.caption(f"通道 {fields['channel']} · 文件行 {fields['rows'][0]}–{fields['rows'][1]} · 证据 {result['evidence_id']}")
     st.caption(f"测量方向 {channel_metadata['axis']} · 安装位置 {channel_metadata['position']}")
@@ -45,21 +47,21 @@ def _render_record(dataset, result, peers):
                        "峰值（m/s²）": record["peak"], "证据": record["evidence_id"]} for record in (result, *peers)],
                      hide_index=True)
     st.subheader("时域波形")
-    _line(result["time"], result["values"], "加速度（m/s²）", "记录相对时间（s）", "measurement_time")
+    _line(result["time"], result["values"], "加速度（m/s²）", "记录相对时间（s）", "measurement_time", synthetic)
     if not result["eligible"]:
         st.info("频域结果需要至少 64 条连续、无缺测和无重复的样本，采样间隔及估计频率须通过 1% 校验。")
     else:
         fft, psd, tf = st.tabs(("FFT", "Welch PSD", "短时傅里叶"))
         with fft:
-            _line(result["ff"], result["fft"], "峰值幅值（m/s²）", "Hz", "measurement_fft")
+            _line(result["ff"], result["fft"], "峰值幅值（m/s²）", "Hz", "measurement_fft", synthetic)
         with psd:
-            _line(result["f"], result["psd"], "功率谱密度（(m/s²)²/Hz）", "Hz", "measurement_psd")
+            _line(result["f"], result["psd"], "功率谱密度（(m/s²)²/Hz）", "Hz", "measurement_psd", synthetic)
         with tf:
             hop = max(1, math.ceil(len(result["st"]) / 400))
             figure = go.Figure(go.Heatmap(x=result["st"][::hop], y=result["sf"],
                                          z=result["magnitude"][:, ::hop], colorbar={"title": "m/s²"}))
             figure.update_layout(xaxis_title="记录相对时间（s）", yaxis_title="频率（Hz）", height=280)
-            plot_chart(figure, key="measurement_stft")
+            plot_chart(figure, key="measurement_stft", synthetic=synthetic)
     with st.expander("原始记录与分析参数"):
         st.json(fields)
         line_min, line_max = fields["rows"]
@@ -75,38 +77,27 @@ def _render_record(dataset, result, peers):
 
 
 def render():
-    page_title("实测数据实验室", "来源登记、采样校验和可追溯的车载振动分析。", primary=True)
-    st.caption("可导入同一采集时钟的多通道 CSV。导入和计算在本地会话执行。")
-    with st.form("measurement_upload"):
-        csv_file = st.file_uploader("实测 CSV", type=["csv"])
-        metadata = st.file_uploader("来源清单 JSON", type=["json"])
-        submitted = st.form_submit_button("校验并登记")
-    if submitted:
-        st.session_state.pop("measurement_record", None)
-        st.session_state.pop("measurement_result", None)
-        st.session_state.pop("measurement_model", None)
-        try:
-            if not csv_file or not metadata or metadata.size > 32_768:
-                raise ValueError("请提供 CSV 和不超过 32 KiB 的来源清单。")
-            st.session_state["measurement_record"] = load_measurement(csv_file.getvalue(), json.loads(metadata.getvalue()))
-        except (VibrationUnavailableError, ValueError) as error:
-            st.error(str(error))
-    dataset = st.session_state.get("measurement_record")
+    page_title("实测数据实验室", "检查采样质量，找出振动主频。两段记录可直接对照监测。", primary=True)
+    dataset = select_recording()
     if dataset is None:
-        st.info("上传 CSV 和来源清单开始。来源清单格式见工程验证文档的测量数据示例。")
         return
+    if dataset["manifest"].get("source_kind") == "synthetic":
+        st.warning("合成演示数据 · 非实际测量")
     names = tuple(dataset["channels"])
     all_rows = len(dataset["time_s"])
     st.caption(f"已登记 {dataset['manifest']['title']} · {all_rows:,} 条记录")
     with st.form("measurement_analyze"):
-        channel = st.selectbox("主通道", names)
-        comparisons = st.multiselect("对照通道", names)
+        left, right = st.columns(2)
+        channel = left.selectbox("主通道", names)
+        comparisons = right.multiselect("对照通道", names)
         first, last = st.slider("记录范围（由 1 开始，包含两端）", 1, all_rows, (1, min(10000, all_rows)))
-        filtered = st.checkbox("零相位 Butterworth 带通")
-        low = st.number_input("滤波下限（Hz）", min_value=0.001, value=0.5)
-        high = st.number_input("滤波上限（Hz）", min_value=0.002, value=20.0)
+        with st.expander("滤波设置 · 默认保留原始信号"):
+            filtered = st.checkbox("零相位 Butterworth 带通")
+            low = st.number_input("滤波下限（Hz）", min_value=0.001, value=0.5)
+            high = st.number_input("滤波上限（Hz）", min_value=0.002, value=20.0)
         analyze = st.form_submit_button("计算所选窗口")
     if analyze:
+        st.session_state.pop("cp_measurement_evidence", None)
         st.session_state.pop("measurement_result", None)
         st.session_state.pop("measurement_model", None)
         try:

@@ -22,6 +22,11 @@ SOURCE_LABELS = {
 
 
 def load_measurement(blob, manifest):
+    """Register a public-data manifest. Never infer a public origin from a local filename."""
+    return _parse_measurement(blob, manifest, local=False)
+
+
+def _parse_measurement(blob, manifest, *, local):
     """Keep row order and missing readings. Time is elapsed seconds on one recorded clock."""
     np, _ = signal_libraries()
     if not blob or len(blob) > MAX_BYTES:
@@ -35,8 +40,11 @@ def load_measurement(blob, manifest):
     if not isinstance(source_kind, str) or source_kind not in SOURCE_LABELS:
         raise ValueError("来源类型须为 measurement、test、synthetic 或 unknown。")
     source = urlsplit(manifest["source"])
-    if source.scheme != "https" or not source.hostname or source.username or source.password:
+    if not local and (source.scheme != "https" or not source.hostname or source.username or source.password):
         raise ValueError("公开来源须为 HTTPS 链接。")
+    time_unit = manifest.get("time_unit", "s")
+    if time_unit not in ("s", "ms"):
+        raise ValueError("时间单位须为秒或毫秒。")
     rate = manifest.get("nominal_hz")
     if rate is not None and (type(rate) not in (int, float) or not 0 < rate <= 1_000_000):
         raise ValueError("声明采样率须为正数，未发布时可留空。")
@@ -76,7 +84,7 @@ def load_measurement(blob, manifest):
                 record = [float(values[0]), *(float(raw) if raw else math.nan for raw in values[1:])]
             except ValueError:
                 raise ValueError(f"CSV 第 {reader.line_num} 行存在非数字。") from None
-            if not abs(record[0]) <= 1e12 or any(raw and (not math.isfinite(val) or abs(val) > 1e6)
+            if not abs(record[0]) <= (1e15 if time_unit == "ms" else 1e12) or any(raw and (not math.isfinite(val) or abs(val) > 1e6)
                                                 for raw, val in zip(values[1:], record[1:])):
                 raise ValueError(f"CSV 第 {reader.line_num} 行的时间或加速度数值无效。")
             records.append(record)
@@ -87,7 +95,7 @@ def load_measurement(blob, manifest):
         raise ValueError("至少需要两条记录。")
     values = np.asarray(records)
     return {"manifest": manifest, "sha256": digest, "source_lines": np.asarray(source_lines),
-            "time_s": values[:, 0] - values[0, 0],
+            "time_s": (values[:, 0] - values[0, 0]) / (1000 if time_unit == "ms" else 1),
             "channels": {name: values[:, index] * UNITS[metadata["unit"]]
                          for index, (name, metadata) in enumerate(channels.items(), 1)}}
 
@@ -196,6 +204,23 @@ def teaching_comparison(speed, scale, axis):
     return curves
 
 
+
+def plot_indices(values, budget=3000):
+    """Preserve both extrema per bin, endpoints and gaps without changing the analysis series."""
+    np, _ = signal_libraries()
+    if len(values) <= budget:
+        return slice(None)
+    valid = np.isfinite(values)
+    indices = {0, len(values)-1}
+    indices.update((np.flatnonzero(valid[1:] != valid[:-1])+1).tolist())
+    step = (2*len(values)+budget-1)//budget
+    for start in range(0, len(values), step):
+        good = np.flatnonzero(valid[start:start+step])+start
+        if good.size:
+            indices.update((good[values[good].argmin()], good[values[good].argmax()]))
+    return sorted(indices)
+
+
 def measurement_pdf(result, *, report_title="RailVehicle-Lab 实测振动实验报告", extra_notes=()):
     """Build a local PDF with a plot from the calculated data and exact input identity."""
     from xml.sax.saxutils import escape
@@ -227,6 +252,8 @@ def measurement_pdf(result, *, report_title="RailVehicle-Lab 实测振动实验�
     ]
     if origin := meta.get("original_sha256"):
         labels.insert(-1, "原始发布文件 SHA-256 " + origin)
+    if meta.get("source_kind") == "synthetic":
+        labels.insert(0, "合成演示数据 · 非实际测量")
     doc = [Paragraph(escape(report_title), heading),
            *(Paragraph(escape(item), paragraph) for item in (*labels, *extra_notes)), Spacer(1, 10)]
     charts = [("时域加速度 m/s^2", result["time"], result["values"], "s")]
@@ -241,11 +268,12 @@ def measurement_pdf(result, *, report_title="RailVehicle-Lab 实测振动实验�
         if np.any(valid):
             lower, upper = float(np.min(y[valid])), float(np.max(y[valid]))
             x0, x1 = float(np.min(x)), float(np.max(x))
-            stride = max(1, math.ceil(len(x) / 650))
+            display = plot_indices(y, 650)
+            x, y, valid = x[display], y[display], valid[display]
             edges = np.diff(np.r_[False, valid, False].astype(int))
             for start, stop in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1), strict=True):
-                run = np.r_[np.arange(start, stop - 1, stride), stop - 1]
-                if len(run) < 2:
+                run = slice(start, stop)
+                if stop-start < 2:
                     continue
                 xy = list(zip(40 + 390 * (x[run] - x0) / (x1 - x0 or 1),
                               25 + 67 * (y[run] - lower) / (upper - lower or 1)))

@@ -19,6 +19,7 @@ async function main() {
     await require("./workspace_navigation.cjs").reveal(page, "车辆状态监测");
     await page.getByRole("button", { name: /车辆状态监测$/ }).click();
     await page.getByRole("heading", { name: "车辆状态监测", exact: true }).waitFor();
+    await page.getByText("直接登记两组公开数据",{exact:true}).click();
     const inputs = page.getByTestId("stFileUploader");
     for (const [i, file] of ["journey_01.csv", "journey_01.json", "journey_00.csv", "journey_00.json"].entries()) {
       await inputs.nth(i).locator("input").setInputFiles(path.join(fixtures, file));
@@ -56,7 +57,7 @@ async function main() {
     await page.getByRole("button", { name: "复核数据质量与诊断证据" }).click();
     await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     await page.getByText("车辆状态监测 · 本地诊断工具", { exact: true }).waitFor();
-    await page.getByText(new RegExp(`CSV 第 ${first.rows[0]}–${first.rows[1]} 行`)).waitFor();
+    await page.getByText(new RegExp(`本地复算一致 · CSV 第 ${first.rows[0]}–${first.rows[1]} 行`)).waitFor();
     const comparisonPanel = page.locator(".st-key-cp_condition_run").locator("xpath=ancestor::details[1]");
     await comparisonPanel.locator(":scope > summary").click();
     await page.getByRole("button", { name: "运行六组受控仿真" }).click();

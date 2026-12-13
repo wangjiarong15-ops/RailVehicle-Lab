@@ -8,7 +8,9 @@ import streamlit as st
 from rail_vehicle.condition_monitor import analyze_condition, evaluate_labels, simulation_cases
 from rail_vehicle.measurement_lab import SOURCE_LABELS, analyze_measurement, load_measurement, measurement_pdf
 from rail_vehicle.ml_anomaly import MLUnavailableError
-from rail_vehicle.ui import COPILOT, TWIN, navigate, page_title, plot_chart
+from rail_vehicle.pages.recording_picker import select_pair
+from rail_vehicle.recordings import remember
+from rail_vehicle.ui import COPILOT, navigate, page_title, plot_chart
 from rail_vehicle.vibration import VibrationUnavailableError
 
 
@@ -27,17 +29,15 @@ def _load_pair():
                           col.file_uploader(f"{label}来源 JSON", type="json", max_upload_size=1)))
         submitted = st.form_submit_button("登记两个独立批次")
     if submitted:
-        for key in ("condition_pair", "condition_result", "cp_condition_review"):
-            st.session_state.pop(key, None)
         try:
             if any(not csv_file or not meta or meta.size > 32_768 for csv_file, meta in files):
                 raise ValueError("请提供两份 CSV 和各自的来源清单（每份 JSON 至多 32 KiB）。")
-            st.session_state["condition_pair"] = tuple(
+            remember(st.session_state, *(
                 load_measurement(csv_file.getvalue(), json.loads(meta.getvalue())) for csv_file, meta in files
-            )
+            ))
         except (ValueError, VibrationUnavailableError) as error:
             st.error(str(error))
-    return st.session_state.get("condition_pair")
+
 
 
 def _review_window(target, result, window):
@@ -53,14 +53,14 @@ def _review_window(target, result, window):
     figure.add_vrect(x0=window["time_s"][0], x1=window["time_s"][1], opacity=0.16, line_width=0, fillcolor="#f59e0b")
     figure.add_vline(x=float(time[sample]), line_dash="dot", line_color="#14b8a6")
     figure.update_layout(xaxis_title="记录相对时间（s）", yaxis_title="原始加速度（m/s²）", height=315)
-    plot_chart(figure, key="condition_wave")
+    plot_chart(figure, key="condition_wave", synthetic=target["manifest"].get("source_kind") == "synthetic")
     st.caption(f"原始 CSV 第 {target['source_lines'][sample]} 行 · {time[sample]:.6f} s")
     if st.toggle("观察转向架结构", key="condition_structure"):
         from rail_vehicle.bogie import PARTS
         from rail_vehicle.bogie_viewer import render_webgl, webgl_available
         from rail_vehicle.replay import ReplayState
 
-        st.info("波形使用实测时钟。当前模型提供静态结构参考，来源清单没有可核验的实车安装坐标。")
+        st.info("波形使用文件时钟。当前模型提供静态结构参考，来源清单没有可核验的实车安装坐标。")
         focus = st.selectbox("手动查看结构", ("完整转向架", "轴箱", "构架", "一系悬挂", "二系悬挂"))
         if webgl_available():
             render_webgl(mode="正常运行", phase=0, state=ReplayState(), visible=PARTS,
@@ -72,6 +72,7 @@ def _review_window(target, result, window):
     channel = st.selectbox("报告波形通道", channels)
     state = {"window": window, "settings": result["settings"], "quality": result["quality"],
              "hypotheses": result["hypotheses"], "summary": result["summary"]}
+    st.session_state["condition_review"] = state
     st.button("交给 AI 助手复核", on_click=navigate, args=(COPILOT,), kwargs={"cp_condition_review": state})
     notes = (
         f"监测窗口证据 {window['evidence_id']} · {GROUPS[window['group']]}",
@@ -80,6 +81,7 @@ def _review_window(target, result, window):
         f"参考有效窗 {result['reference_quality']['valid']} · 目标有效窗 {result['quality']['valid']}"
         f" · 目标剔除窗 {result['quality']['excluded']}",
         f"稳健分数 {window['robust_score']:.6g} · Isolation Forest 分数 {window['forest_score']:.6g}",
+        *result["comparability"],
         *result["hypotheses"].values(),
     )
     record = analyze_measurement(target, channel, window["start"], window["stop"])
@@ -91,11 +93,12 @@ def _result(target, result):
     columns = st.columns(4)
     for column, (group, label) in zip(columns, GROUPS.items(), strict=True):
         column.metric(label, result["summary"][group])
-    for label, quality in (("参考", result["reference_quality"]), ("目标", result["quality"])):
-        st.caption(f"{label} · {quality['hz']:.5g} Hz · 有效 {quality['valid']} 窗 · 剔除 {quality['excluded']} 窗"
+    for col, label, quality in zip(st.columns(2), ("参考", "目标"), (result["reference_quality"], result["quality"])):
+        col.caption(f"{label} · {quality['hz']:.5g} Hz · 有效 {quality['valid']} 窗 · 剔除 {quality['excluded']} 窗"
                    f" · 未成窗尾部 {quality['tail_rows']} 行 · 重复时刻 {quality['duplicate_times']}"
                    f" · 倒序 {quality['reversals']} · 缺测 {sum(quality['missing_by_channel'].values())} 项")
-    st.caption("工况来自来源清单。缺少速度、线路和载荷标签时，当前流程采用整批比较。")
+    if result["comparability"]:
+        st.warning(" · ".join(result["comparability"]) + "。仅比较振动特征，部件状态未知。")
     st.text(f"参考工况 {result['settings']['reference']['condition']}\n待监测工况 {result['settings']['target']['condition']}")
     windows = result["windows"]
     valid = [row for row in windows if "group" in row]
@@ -109,7 +112,7 @@ def _result(target, result):
         figure.add_scatter(x=[row["time_s"][0] for row in flagged], y=[max(row["rms"]) for row in flagged],
                            mode="markers", name="标记窗口的通道最大值", marker={"symbol": "diamond-open", "color": "#f59e0b"})
     figure.update_layout(height=300, yaxis_title="去均值 RMS（m/s²）", xaxis_title="记录相对时间（s）")
-    plot_chart(figure, key="condition_trend")
+    plot_chart(figure, key="condition_trend", synthetic=target["manifest"].get("source_kind") == "synthetic")
     if result["correlations"]:
         with st.expander("窗口 RMS 通道相关性"):
             st.write(result["correlations"])
@@ -135,8 +138,9 @@ def _result(target, result):
     event = st.selectbox("证据时间轴", tuple(by_id), format_func=lambda item: (
         f"{by_id[item]['time_s'][0]:.3f}–{by_id[item]['time_s'][1]:.3f} s · "
         f"CSV {by_id[item]['rows'][0]}–{by_id[item]['rows'][1]} 行 · {GROUPS[by_id[item]['group']]}"))
-    for statement in result["hypotheses"].values():
-        st.caption(statement)
+    with st.expander("可能解释与复核建议"):
+        for statement in result["hypotheses"].values():
+            st.caption(statement)
     _review_window(target, result, by_id[event])
 
 
@@ -172,22 +176,25 @@ def render_simulation(prefix):
 
 def render():
     page_title("车辆状态监测", "在独立参考行程上建立振动基线，核查目标行程的偏离窗口。", primary=True)
-    st.button("打开在线采集与状态估计", on_click=navigate, args=(TWIN,),
-              kwargs={"twin_section": "在线采集与状态估计"})
-    st.caption("当前模式为历史记录。在线采集入口单独管理设备、模拟流和状态估计。")
-    if not (pair := _load_pair()):
+    st.session_state.pop("condition_review", None)
+    if not (pair := select_pair(_load_pair)):
         return
     reference, target = pair
-    for label, data in (("参考", reference), ("待监测", target)):
-        metadata = data["manifest"]
-        st.text(f"{label}　{metadata['title']} · {SOURCE_LABELS[metadata.get('source_kind', 'unknown')]}")
+    kinds = [row["manifest"].get("source_kind", "unknown") for row in pair]
+    if "synthetic" in kinds:
+        st.warning("含合成演示数据 · 非实际测量")
+    else:
+        st.caption("离线对照 · 参考 / 目标来源　" + " / ".join(SOURCE_LABELS[k] for k in kinds))
     common = [channel for channel in target["channels"] if channel in reference["channels"]]
-    with st.form("condition_settings"):
-        channels = st.multiselect("同步监测通道", common, default=common)
-        seconds = st.number_input("窗口长度（秒）", 0.5, 8.0, 1.0, step=0.5)
-        analyze = st.form_submit_button("运行状态筛查")
+    with st.form("condition_settings", border=False):
+        left, right, run = st.columns([3, 1, 1], vertical_alignment="bottom")
+        channels = left.multiselect("同步监测通道", common, default=common)
+        seconds = right.number_input("窗口长度（秒）", 0.5, 8.0, 1.0, step=0.5)
+        with run:
+            analyze = st.form_submit_button("运行状态筛查", type="primary", width="stretch")
     if analyze:
-        st.session_state.pop("condition_result", None)
+        for key in ("condition_result", "condition_review", "cp_condition_review", "cp_condition_inspection"):
+            st.session_state.pop(key, None)
         try:
             st.session_state["condition_result"] = analyze_condition(reference, target, channels, seconds)
         except (MLUnavailableError, ValueError) as error:

@@ -26,7 +26,7 @@ HYPOTHESES = {
 
 def _identity(dataset):
     meta = dataset["manifest"]
-    return {key: meta.get(key) for key in ("title", "source", "license", "source_kind", "source_dataset",
+    return {key: meta.get(key) for key in ("speed_kmh", "route", "time_unit", "title", "source", "license", "source_kind", "source_dataset",
                                             "original_sha256", "condition", "time_base")} | {"sha256": dataset["sha256"]}
 
 
@@ -123,6 +123,16 @@ def analyze_condition(reference, target, channels, seconds=1.0):
                 "channel_metadata": {name: target["manifest"]["channels"][name] for name in channels},
                 "requested_window_s": seconds, "robust_limit": ROBUST_LIMIT, "forest_contamination": CONTAMINATION,
                 "forest_seed": MODEL_SEED, "forest_trees": TREE_COUNT}
+    comparison = []
+    for key, label in (("speed_kmh", "速度"), ("route", "线路"), ("condition", "工况")):
+        if any(record[key] in (None, "", "未知", "未填") for record in (ref, tgt)):
+            comparison.append(label + "未核实")
+        elif ref[key] != tgt[key]:
+            comparison.append(label + "不一致")
+    if any(settings["channel_metadata"][name][field].strip() in ("未知", "未填") for name in channels
+           for field in ("position", "axis")):
+        comparison.append("安装或方向未核实")
+    settings["reference_channels"] = {name: reference["manifest"]["channels"][name] for name in channels}
     identity = sha256(json.dumps(settings, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     for row, scores, robust, ml in zip(valid_windows, z, robust_score, forest_score, strict=True):
         flags = (bool(robust > ROBUST_LIMIT), bool(ml > forest_limit))
@@ -138,7 +148,7 @@ def analyze_condition(reference, target, channels, seconds=1.0):
             a, b = values[:, i], values[:, j]
             if len(a) > 2 and np.std(a) > 1e-12 and np.std(b) > 1e-12:
                 correlations[f"{first} / {channels[j]}"] = float(np.corrcoef(a, b)[0, 1])
-    return dict(settings=settings, quality=quality, reference_quality=ref_quality, windows=windows, summary=summary,
+    return dict(settings=settings, comparability=comparison, quality=quality, reference_quality=ref_quality, windows=windows, summary=summary,
                 median_rms=median.tolist(), mad_scale=scale.tolist(), forest_limit=forest_limit,
                 correlations=correlations, prepare_fit_s=fit_seconds,
                 score_s=perf_counter() - predict_start, hypotheses=HYPOTHESES)

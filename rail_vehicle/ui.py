@@ -236,6 +236,9 @@ def action_button(label, **kwargs):
 def navigate(page, **settings):
     current = st.session_state.get("navigation_page")
     if current != page:
+        if page == COPILOT:
+            from rail_vehicle.recording_review import bind_review
+            bind_review(st.session_state, current, settings)
         if current in BATCH_VIEWS:
             st.session_state["rail_analysis_inputs"] = analysis_inputs()
         if page in BATCH_VIEWS:

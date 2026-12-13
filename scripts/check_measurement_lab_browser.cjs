@@ -16,7 +16,9 @@ async function main() {
     await page.getByTestId("stSidebar").getByRole("button", { name: /实测数据实验室$/ }).click();
     await page.getByRole("heading", { name: "实测数据实验室" }).waitFor();
     const run = async (journey) => {
-      const files = page.getByTestId("stFileUploader");
+      const group = page.locator("details").filter({hasText:"公开数据 · CSV 与来源清单"}).first();
+      if (await group.getAttribute("open") === null) await group.locator("summary").first().click();
+      const files = group.getByTestId("stFileUploader");
       await files.nth(0).locator("input").setInputFiles(path.join(fixtures, `${journey}.csv`));
       await files.nth(0).getByText(`${journey}.csv`, { exact: true }).waitFor();
       await files.nth(1).locator("input").setInputFiles(path.join(fixtures, `${journey}.json`));
