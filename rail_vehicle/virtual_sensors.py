@@ -173,19 +173,24 @@ class Filter:
                 q[:-1, :-1] *= .01
             self.models[group] = (_transition(dimension), q)
         self.last_anchor, self.events, self.rows, self.timings = {}, [], [], []
+        self.event_count = 0
         self.expired, self.innovation_rejected = set(), Counter()
 
     def _event(self, kind, name, tick):
+        self.event_count += 1
         if len(self.events) < 2000:
             self.events.append({"kind": kind, "channel": name, "tick": tick})
 
     def ingest(self, arrival, packets, *, end_tick):
-        if arrival < self.arrival or not 0 <= end_tick <= MAX_TICK:
+        if (type(arrival) is not int or arrival < self.arrival or type(end_tick) is not int
+                or not 0 <= end_tick <= MAX_TICK or end_tick < self.last_processed):
             raise ValueError("接收时钟必须单调，记录长度须在模型时限内。")
+        packets = tuple(packets)
+        if any(not isinstance(p, Packet) or p.name not in self.sensors
+               or p.arrival_tick > arrival or p.sample_tick > end_tick for p in packets):
+            raise ValueError("观测通道未登记、超出记录范围或在当前时刻尚未到达。")
         self.arrival = arrival
         for packet in packets:
-            if packet.name not in self.sensors or packet.arrival_tick > arrival:
-                raise ValueError("观测通道未登记或在当前时刻尚未到达。")
             if packet.sample_tick <= self.last_processed or packet.arrival_tick - packet.sample_tick > self.lag:
                 self._event("late", packet.name, packet.sample_tick)
                 continue
@@ -261,6 +266,8 @@ class Replay:
         return self.filter.last_processed == self.end_tick
 
     def poll(self, ticks):
+        if type(ticks) is not int or ticks < 0:
+            raise ValueError("回放步进须为非负整数。")
         self.clock = min(self.clock + ticks, self.end_tick + self.filter.lag)
         end = self.cursor
         while end < len(self.packets) and self.packets[end].arrival_tick <= self.clock:
@@ -287,7 +294,8 @@ def read_recording(content):
     try:
         lines = iter(content.decode("utf-8-sig").splitlines())
         header = json.loads(next(lines))
-        if (header["schema"] != SCHEMA or header["hz"] != HZ
+        if (not isinstance(header, dict) or set(header) - {"schema","estimator","source","hz","end_tick","sensors"}
+                or header["schema"] != SCHEMA or header.get("estimator", ESTIMATOR) != ESTIMATOR or header["hz"] != HZ
                 or header["source"] not in ("simulated", "declared_field", "declared_test", "unknown")
                 or type(header["end_tick"]) is not int or not 1 <= header["end_tick"] <= MAX_TICK):
             raise ValueError
@@ -301,7 +309,7 @@ def read_recording(content):
             if item.sample_tick > header["end_tick"] or item.name not in names or len(packets) >= 16_000:
                 raise ValueError
             packets.append(item)
-    except (ValueError, TypeError, KeyError, AttributeError, StopIteration, RecursionError):
+    except (ValueError, TypeError, KeyError, AttributeError, StopIteration, RecursionError, OverflowError):
         raise ValueError("JSONL 声明或数据包不符合传感器协议。") from None
     return sensors, packets, header["end_tick"], header["source"]
 

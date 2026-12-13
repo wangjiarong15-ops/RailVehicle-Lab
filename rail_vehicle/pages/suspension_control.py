@@ -4,6 +4,7 @@ from dataclasses import replace
 from io import BytesIO
 import json
 import re
+from uuid import uuid4
 from xml.sax.saxutils import escape
 
 import numpy as np
@@ -159,7 +160,7 @@ def _show_comparison(item):
                             "suspension-control.json","application/json",on_click="ignore")
     cols[1].download_button("下载控制试验 PDF",control_pdf(report),"suspension-control.pdf","application/pdf",on_click="ignore")
     cols[2].button("在 AI 助手中复核控制试验",on_click=navigate,args=(COPILOT,),
-                   kwargs={"cp_control_result":report})
+                   kwargs={"cp_control_review":report,"cp_mode_ix":"对话"})
 
 
 def render():
@@ -245,12 +246,24 @@ def _run(case,control):
     _publish(st.session_state,case,control,result)
 
 
+def _control_context(state):
+    # Copilot resolves cp_active against the full dataset / attachment fingerprints.
+    return tuple(state.get(key) for key in ("cp_active","x_project","cp_source","cp_bound_batch"))
+
+
+def _discard_draft(state):
+    for key in ("cp_control_plan","cp_control_approval"):
+        state.pop(key,None)
+
+
 def _publish(state,case,control,result,*,copilot=False):
     state.update(xvi_result=result,xvi_plan=plan_json(case,control))
-    for key in ("xvi_optimum","xvi_matrix","cp_control_result","cp_control_plan"):
+    _discard_draft(state)
+    for key in ("xvi_optimum","xvi_matrix","cp_control_result","cp_control_review","cp_control_context"):
         state.pop(key,None)
     if copilot:
         state["cp_control_result"] = result[2]
+        state["cp_control_context"] = _control_context(state)
 
 
 def _show_optimization(case,control):
@@ -289,6 +302,9 @@ def _show_optimization(case,control):
 def copilot_draft(prompt):
     if not any(word in prompt for word in ("悬挂控制","半主动","天棚阻尼")):
         return False
+    # Even a rejected replacement invalidates the previous approval button.
+    s = st.session_state
+    _discard_draft(s)
     methods = {name for name in METHODS if name in prompt.lower()}
     if "半主动" in prompt or "天棚阻尼" in prompt:
         methods.add("skyhook")
@@ -307,13 +323,27 @@ def copilot_draft(prompt):
     speed = float(speeds[0][0].replace("−","-"))/(3.6 if speeds[0][1] in ("km/h","公里/小时") else 1) if speeds else 20.
     case = scenario(speed,radius,"impact" if "冲击" in prompt else "random" if "随机" in prompt else "rough",stage=stage)
     control = Control(method=method,stage=stage,feedback="ideal" if "全状态" in prompt else "estimated")
-    st.session_state["cp_control_plan"] = (plan_json(case,control),"优化" in prompt,"验证" in prompt or "优化" in prompt)
+    s["cp_control_plan"] = (plan_json(case,control),"优化" in prompt,"验证" in prompt or "优化" in prompt)
+    s["cp_control_context"] = _control_context(s)
+    s["cp_control_approval"] = uuid4().hex
     return True
 
 
-def copilot_panel():
+def copilot_panel(*, allow_approval=True):
     s = st.session_state
-    if plan := s.get("cp_control_plan"):
+    context = _control_context(s)
+    if review := s.pop("cp_control_review",None):
+        _discard_draft(s)
+        s["cp_control_result"] = review
+        s["cp_control_context"] = context
+    elif s.get("cp_control_context") != context:
+        if s.get("cp_control_plan"):
+            st.warning("会话、项目或数据范围已改变，原控制试验计划已失效。请重新提交。")
+        _discard_draft(s)
+        s.pop("cp_control_context",None)
+        s.pop("cp_control_result",None)
+        return
+    if allow_approval and (plan := s.get("cp_control_plan")):
         config,tune,validate = plan
         case,control = read_plan(config)
         with st.expander("悬挂控制 · 待审批",expanded=True):
@@ -323,7 +353,7 @@ def copilot_panel():
             st.json(json.loads(config),expanded=False)
             if tune:
                 st.caption("筛选上限固定为行程 15 mm、减载比 0.4。自定义约束请使用悬挂控制实验室。")
-            if st.button("批准并执行控制试验"):
+            if st.button("批准并执行控制试验",key="cp_approve_control_" + s["cp_control_approval"]):
                 try:
                     with st.spinner("正在执行计算计划"):
                         search = _optimize(case,control,15.,.4) if tune else None
@@ -345,7 +375,7 @@ def copilot_panel():
                 except (ValueError,np.linalg.LinAlgError) as exc:
                     st.error(str(exc))
             if st.button("取消控制试验计划"):
-                s.pop("cp_control_plan",None)
+                _discard_draft(s)
                 st.rerun()
     if report := s.get("cp_control_result"):
         with st.expander("悬挂控制 · 计算证据",expanded=True):

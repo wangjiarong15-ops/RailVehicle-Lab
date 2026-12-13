@@ -110,6 +110,12 @@ def read_case(content):
         raise ValueError("无法读取该版本的轮轨工况。") from None
 
 
+def station_offsets(vehicle):
+    """Body, frames and wheelsets, measured aft of the first axle in metres."""
+    a, b = vehicle.bogie_half_spacing_m, DIMENSIONS["wheelbase"] / 2
+    return np.r_[a+b, b, 2*a+b, axle_distances(vehicle)]
+
+
 class VehicleSystem:
     """Small-angle mount geometry, evaluated against separate local track frames."""
 
@@ -120,7 +126,7 @@ class VehicleSystem:
         self.wheel_faults = tuple(fault for fault in case.faults if fault.kind in WHEEL)
         v=case.vehicle
         a,b=v.bogie_half_spacing_m,DIMENSIONS["wheelbase"]/2
-        self.distances=np.r_[a+b,b,2*a+b,axle_distances(v)]
+        self.distances=station_offsets(v)
         self.indices=np.array([0,5,10,15,19,23,27])
         self.mass=np.array([v.body_mass_kg,v.body_mass_kg,65_000.,v.body_inertia_kg_m2,1_500_000.,
                             *([v.bogie_mass_kg,v.bogie_mass_kg,2200.,v.bogie_inertia_kg_m2,3600.]*2),

@@ -4,7 +4,7 @@ import numpy as np
 
 from rail_vehicle.bogie_model_spec import DIMENSIONS
 from rail_vehicle.fault_injection import TRACK
-from rail_vehicle.nonlinear_vehicle import MODEL, VEHICLE_SAMPLE_HZ, case_config, read_case
+from rail_vehicle.nonlinear_vehicle import DOFS, MODEL, VEHICLE_SAMPLE_HZ, read_case, station_offsets
 from rail_vehicle.virtual_trials import json_text
 from rail_vehicle.wheel_track import SpatialTrack
 
@@ -13,7 +13,26 @@ def _payload(result):
     if result.get("model")!=MODEL:
         raise ValueError("高级三维回放需要轮轨模型的计算响应。")
     case=read_case(json_text({key:result[key] for key in ("schema","model","source","case")}))
-    q,a,station,mount=np.asarray(result["q"]),np.asarray(result["ddq"]),np.asarray(result["station_m"]),np.asarray(result["mount_z_m"])
+    frames = round(case.duration_s*VEHICLE_SAMPLE_HZ) + 1
+    if (tuple(result["dofs"]) != DOFS or result["solver"]["sample_hz"] != VEHICLE_SAMPLE_HZ
+            or not np.array_equal(result["time_s"], np.arange(frames)/VEHICLE_SAMPLE_HZ)):
+        raise ValueError("轮轨回放的自由度顺序或采样时刻与求解器不符。")
+
+    def checked(values, shape):
+        data = np.asarray(values, dtype=float)
+        if data.shape != shape or not np.isfinite(data).all():
+            raise ValueError("轮轨回放含缺帧、非有限值或不匹配的通道。")
+        return data
+
+    q, velocity, a = (checked(result[k], (frames,len(DOFS))) for k in ("q","dq","ddq"))
+    station = checked(result["station_m"], (frames,7))
+    expected = case.speed_m_s * np.asarray(result["time_s"])[:, None] - station_offsets(case.vehicle)
+    if not np.allclose(station, expected, rtol=0., atol=1e-8):
+        raise ValueError("七个刚体的里程与速度、时钟或装配定距不匹配。")
+    mount = checked(result["mount_z_m"], (frames,12))
+    static = checked(result["static_q"], (len(DOFS),))
+    for key in ("normal","fx","fy"):
+        checked(result["contact"][key], (frames,4,2))
     track_faults=tuple(fault for fault in case.faults if fault.kind in TRACK)
     track=SpatialTrack(case.route,track_faults)
     half=case.contact.half_gauge_m
@@ -41,7 +60,7 @@ def _payload(result):
                          state[:,[4,9,14,18,22,26,30]]+heading),axis=-1)
 
     pose=world_pose(q)
-    reference=world_pose(np.broadcast_to(result["static_q"],q.shape))
+    reference=world_pose(np.broadcast_to(static,q.shape))
     outputs=result["contact"]
     wheels_heading,theta=heading[:,3:],bank[:,3:]
     signed=np.array([1.,-1.])
@@ -50,19 +69,24 @@ def _payload(result):
     contact_positions=np.stack((x0[:,3:,None]-contact_y*np.sin(wheels_heading[...,None]),
                                y0[:,3:,None]+contact_y*np.cos(wheels_heading[...,None]),contact_z),axis=-1)
     travel=mount-mount[0]
-    initial_normal=np.asarray(result["static_wheel_n"])
+    initial_normal=checked(result["static_wheel_n"], (4,2))
+    if np.any(initial_normal <= 0):
+        raise ValueError("静态轮重必须为正，无法计算相对减载。")
     normal=np.asarray(outputs["normal"])
     channels={"travel_m":travel[:,0].tolist(),"support_side_l_m":travel[:,0].tolist(),
+              "front_primary_m":travel[:,4].tolist(),
+              "front_left_normal_kn":(normal[:,0,0]/1000).tolist(),
+              "front_left_lateral_kn":(np.asarray(outputs["fy"])[:,0,0]/1000).tolist(),
               "support_side_r_m":travel[:,1].tolist(),"roll_rad":q[:,2].tolist(),"accel_m_s2":a[:,0].tolist(),
               "body_z_accel_m_s2":a[:,1].tolist(),"body_y_m":q[:,0].tolist(),"body_z_m":q[:,1].tolist(),
               "contact_q_min_kn":(np.min(normal,axis=(1,2))/1000).tolist(),
               "wheel_unloading_percent":(100*np.maximum(0,np.max(1-normal/initial_normal,axis=(1,2)))).tolist(),
               "front_wheel_y_m":q[:,15].tolist(),"front_frame_yaw_rad":q[:,9].tolist(),
-              "body_y_velocity_m_s":np.asarray(result["dq"])[:,0].tolist(),
-              "body_z_velocity_m_s":np.asarray(result["dq"])[:,1].tolist(),
+              "body_y_velocity_m_s":velocity[:,0].tolist(),
+              "body_z_velocity_m_s":velocity[:,1].tolist(),
               "wheel_rad":(np.asarray(result["time_s"])*case.speed_m_s/case.contact.radius_m).tolist()}
     if "actuator_force_n" in result:
-        channels["actuator_peak_n"]=np.max(abs(np.asarray(result["actuator_force_n"])),axis=1).tolist()
+        channels["actuator_peak_n"]=np.max(abs(checked(result["actuator_force_n"], (frames,12))),axis=1).tolist()
     return case,{"vehicle_model":MODEL,"sample_hz":VEHICLE_SAMPLE_HZ,
                  "parameters":{"id":result["evidence_id"]},"channels":channels,
                  "advanced":{"track":line,"pose":pose.tolist(),"reference_pose":reference.tolist(),

@@ -5,6 +5,8 @@ const {resolve} = require("node:path");
 const {chromium} = require(process.env.RAIL_PLAYWRIGHT_MODULE || "playwright");
 const [address, output, revision] = process.argv.slice(2);
 const baseline = revision === "baseline";
+// The internal route and existing deep links still use 异常检测.
+const reviewTitle = baseline ? "异常检测" : "阈值超限复核";
 const routes = [
   ["home","平台首页"], ["vehicles","车辆参数"], ["data","CSV 数据导入"],
   ["analysis","运行分析"], ["events","异常检测"], ["compare","批次对比"],
@@ -63,7 +65,7 @@ async function capture(browser,width,height,theme) {
     assert.equal(url.hostname,"127.0.0.1");
     url.searchParams.set("embed_options",theme+"_theme");
     await page.goto(url.href);
-    const names = {"平台首页":"工作台","车辆参数":"车辆管理","CSV 数据导入":"数据管理",
+    const names = {"平台首页":"工作台","车辆参数":"车辆管理","CSV 数据导入":"数据管理","异常检测":reviewTitle,
       "三维转向架仿真":"三维可视化","RailVehicle Copilot":"工程 Copilot","AI 智能分析中心":"AI 智能分析",
       "统计与异常演示":"虚构数据分析","振动与平稳性分析":"振动与频谱"};
     const sidebar = page.getByTestId("stSidebar");
@@ -84,7 +86,7 @@ async function capture(browser,width,height,theme) {
       }
       await nav.click();
       await nav.and(page.getByTestId("stBaseButton-primary")).waitFor();
-      const titles={home:"工程工作台",studio:"三维诊断工作台",evidence:"AI 分析中心",copilot:baseline?"RailVehicle Copilot":"AI 助手","demo-analysis":"虚构数据分析"};
+      const titles={home:"工程工作台",events:reviewTitle,studio:"三维诊断工作台",evidence:"AI 分析中心",copilot:baseline?"RailVehicle Copilot":"AI 助手","demo-analysis":"虚构数据分析"};
       await main.getByRole("heading",{name:oldMode?"三维诊断工作台":titles[name] || route,exact:true}).first().waitFor();
       if (oldMode) await main.getByText(name==="linked"?"历史运行批次":"简化动力学计算",{exact:true}).first().click();
       if (name==="copilot") {
@@ -135,7 +137,7 @@ async function checkMobile(browser, theme) {
   url.searchParams.set("embed_options",theme+"_theme");
   const expected = new Map([
     ["home","工程工作台"],["vehicles","车辆参数"],["data","CSV 数据导入"],
-    ["analysis","运行分析"],["events","异常检测"],["studio","三维诊断工作台"],
+    ["analysis","运行分析"],["events",reviewTitle],["studio","三维诊断工作台"],
     ["simulation","动力学仿真"],["copilot","AI 助手"],["report","分析报告"],
   ]);
   let current = "home";

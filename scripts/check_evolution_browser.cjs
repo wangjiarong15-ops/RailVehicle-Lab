@@ -270,9 +270,15 @@ async function audit(browser, width, height) {
     await capture("observations");
     await page.getByTestId("stSidebar").getByRole("button",{name:/振动与频谱$/}).click();
     await page.locator(".st-key-vibration_source").getByText("内置高频虚构信号",{exact:true}).click();
+    await page.getByText(/100 Hz、30 秒虚构数据/).waitFor();
     await page.locator(".st-key-vibration_calculate button").click();
+    await page.getByText("3000",{exact:true}).waitFor();
+    await page.locator(".st-key-vibration_psd .js-plotly-plot").first().waitFor();
     await page.locator(".st-key-vibration_spectrum").getByText("单边 FFT 幅值谱",{exact:true}).click();
     await page.locator(".st-key-vibration_fft .main-svg").first().evaluate(node => node.scrollIntoView({block:"center"}));
+    const frequencies = await page.locator(".st-key-vibration_fft .js-plotly-plot").first().evaluate(node =>
+      node.data.map(row => row.x[row.y.indexOf(Math.max(...row.y))]));
+    assert.deepEqual(frequencies,[1.5,6]);
     await capture("fft");
     assert.equal(await page.getByTestId("stException").count(),0);
     assert.deepEqual(errors,[]);

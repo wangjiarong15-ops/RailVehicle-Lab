@@ -240,7 +240,17 @@ export async function mount(sendValue, lifetime) {
       const [left,right]=sampleAt(data.tread_normal_n,i)[0];
       const unloading=data.static_normal_n?.[0].map((stat,j)=>Math.max(0,100*(1-[left,right][j]/stat)));
       const frame=data.front_frame_state_si&&sampleAt(data.front_frame_state_si,i);
-      return [label,`里程 ${sampleAt(data.station,i)[0].toFixed(2)} m`,
+      const sources = [];
+      if (data.estimated) {
+        const names = {body_y_m:"横移", roll_rad:"侧滚", front_wheel_y_m:"轮移", front_primary_m:"一系",
+          support_side_l_m:"二系", front_left_normal_kn:"法向力", front_left_lateral_kn:"横向力"};
+        const active = Object.entries(names).filter(([key]) => {
+          const series = data.estimated[key];
+          return Number.isFinite(series[Math.floor(i)]) && Number.isFinite(series[Math.ceil(i)]);
+        }).map(([,name]) => name);
+        sources.push("有效估计 " + (active.join("、") || "无") + "（其余名义参考）");
+      }
+      return [label,...sources,`里程 ${sampleAt(data.station,i)[0].toFixed(2)} m`,
         `横移 / 垂移 ${(y*1000).toFixed(2)} / ${(z*1000).toFixed(2)} mm`,
         `侧滚 / 点头 / 摇头 ${[roll,pitch,yaw].map(x=>(1000*x).toFixed(2)).join(" / ")} mrad`,
         `前轴左 / 右轮重 ${(left/1000).toFixed(2)} / ${(right/1000).toFixed(2)} kN`,

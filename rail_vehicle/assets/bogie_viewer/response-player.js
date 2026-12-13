@@ -50,6 +50,13 @@ export function responsePlayer(invalidate) {
   const limitTravel = value => Math.max(-.04, Math.min(.04, value));
   let result, index = 0, position = 0, last = null, running = false;
   const signalKey = () => result?.coupled && lateralSignal.value === "travel_m" ? "secondary_y_m" : lateralSignal.value;
+  const estimates = () => result.alternative?.advanced?.estimated;
+  function signalUnit() {
+    const key = signalKey();
+    return key.endsWith("_kn") ? "kN" : key.endsWith("_percent") ? "%" :
+      key.endsWith("_rad") ? "mrad" : key.includes("accel") ? "m/s²" : key.includes("velocity") ? "m/s" : "mm";
+  }
+  const multiplier = unit => unit === "mm" || unit === "mrad" ? 1000 : 1;
   function pause() {
     running = false;
     last = null;
@@ -76,7 +83,17 @@ export function responsePlayer(invalidate) {
       const mounts=sampleAt(a.mount_travel,position);
       const observed=focus==="front_primary"?"前一系左/右 "+mounts.slice(4,6).map(mm).join("/")+" mm":
         "前架二系左/右 "+mounts.slice(0,2).map(mm).join("/")+" mm";
-      get("sim-values").textContent = (position/result.sample_hz).toFixed(3) + " s　车体里程 " +
+      const series = estimates()?.[signalKey()];
+      const time = (position/result.sample_hz).toFixed(3) + " s　";
+      if (series) {
+        const available = Number.isFinite(series[Math.floor(position)]) && Number.isFinite(series[Math.ceil(position)]);
+        const unit = signalUnit(), factor = multiplier(unit);
+        const reading = values => formatTwinReading(sampleAt(values, position) * factor) + " " + unit;
+        get("sim-values").textContent = time + lateralSignal.selectedOptions[0].textContent +
+          "　仿真 " + reading(c[signalKey()]) + "　" + (available ? "估计 " + reading(series) : "无估计 · 右窗名义参考");
+        return;
+      }
+      get("sim-values").textContent = time + "车体里程 " +
         sampleAt(a.station,position)[0].toFixed(2) + " m　前轴左/右法向 " +
         n[0].map(v=>(v/1000).toFixed(2)).join("/") + " kN　" + observed;
       return;
@@ -140,13 +157,14 @@ export function responsePlayer(invalidate) {
     const dual = Boolean(c.front_travel_m) && !result.coupled;
     const key = axleSignal.value === "support" ? "support_m" : "travel_m";
     const series = lateral ? c[signalKey()] : dual ? c["front_" + key] : c.travel_m;
-    const rear = result.alternative?.channels[signalKey()] ?? (dual ? c["rear_" + key] : []);
+    const estimate = estimates()?.[signalKey()];
+    const rear = estimate ?? result.alternative?.channels[signalKey()] ?? (dual ? c["rear_" + key] : []);
     const nominal = result.nominal_travel_m ?? [];
     const observations = result.observed?.[signalKey()] ?? [];
     const scale = Math.max(.001, ...series.map(Math.abs), ...nominal.map(Math.abs), ...rear.map(Math.abs),
       ...observations.map(point => point ? Math.abs(point.value) : 0));
-    const path = values => values.map((v,i) =>
-      (i ? "L" : "M") + (i*1000/(values.length-1)).toFixed(2) + " " + (32-v*32/scale).toFixed(2)).join("");
+    const path = values => values.map((v,i) => !Number.isFinite(v) ? "" :
+      (Number.isFinite(values[i-1]) ? "L" : "M") + (i*1000/(values.length-1)).toFixed(2) + " " + (32-v*32/scale).toFixed(2)).join("");
     get("response-path").setAttribute("d", path(series));
     get("nominal-path").setAttribute("d", path(nominal));
     get("rear-path").setAttribute("d", path(rear));
@@ -157,13 +175,13 @@ export function responsePlayer(invalidate) {
     }).join(""));
     const label = lateral ? lateralSignal.selectedOptions[0].textContent :
       dual && key === "support_m" ? "轨面输入" : "悬挂行程";
-    const unit = lateralSignal.value === "contact_q_min_kn" ? "kN" :
-      lateralSignal.value.endsWith("_percent") ? "%" : lateral && lateralSignal.value.endsWith("_rad") ? "mrad" :
-      lateral && lateralSignal.value.includes("accel") ? "m/s²" :
-      lateral && lateralSignal.value.includes("velocity") ? "m/s" : "mm";
+    const unit = lateral ? signalUnit() : "mm";
+    const guide = estimate ? (estimate.some(Number.isFinite) ? "虚线估计" : "无可用估计") :
+      ["contact_q_min_kn", "wheel_unloading_percent"].includes(signalKey()) ? "虚线混合参考" : "虚线名义参考";
     svg.setAttribute("aria-label", label + "曲线，点击定位");
     get("response-scale").textContent = label +
-      " ±" + (scale*(unit.startsWith("m/") || unit === "kN" || unit === "%" ? 1 : 1000)).toFixed(2) + " " + unit + (dual ? "　实线 B 前轴 · 虚线 A 后轴" :
+      " ±" + (scale*multiplier(unit)).toFixed(2) + " " + unit + (dual ? "　实线 B 前轴 · 虚线 A 后轴" :
+        estimates() ? "　实线仿真 · " + guide :
         result.alternative ? "　实线基准 · 虚线方案" : nominal.length ? "　虚线：名义刚度" : "") +
         (observations.length ? "　蓝点为对齐观测" : "");
   }
@@ -251,7 +269,8 @@ export function responsePlayer(invalidate) {
       lateralSignal.querySelectorAll("[data-wheelrail]").forEach(option => {
         option.hidden = !result.advanced || !Object.hasOwn(result.channels, option.value);
       });
-      if (result.coupled || result.advanced) lateralSignal.value = "accel_m_s2";
+      if (estimates()) lateralSignal.value = "body_y_m";
+      else if (result.coupled || result.advanced) lateralSignal.value = "accel_m_s2";
       else if (lateralSignal.selectedOptions[0]?.hidden) lateralSignal.value = "body_y_m";
       get("front-crest").hidden = get("rear-crest").hidden = Boolean(result.vehicle_model);
       get("response-duration").textContent = "0 – " + Number(slider.max)/result.sample_hz + " s";

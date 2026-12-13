@@ -9,7 +9,10 @@ const address = new URL(process.argv[2]);
 assert.equal(address.origin, `http://127.0.0.1:${address.port}`);
 address.searchParams.set("embed_options", "dark_theme");
 const output = resolve(process.argv[3]);
-const heading = (page, name) => page.getByRole("heading", { name, exact: true });
+const reviewTitle = "阈值超限复核";
+const heading = (page, name) => page.getByRole("heading", {
+  name, exact: true, level: name === reviewTitle ? 1 : undefined,
+});
 const sidebar = (page) => page.getByTestId("stSidebar");
 const button = (page, key) => page.locator(`[class~="st-key-${key}"] button:visible`);
 const nav = (page, name) => sidebar(page).getByRole("button", { name: new RegExp(`${name}$`) });
@@ -45,7 +48,7 @@ async function audit(browser, width, height) {
   try {
     await page.goto(address.href);
     await heading(page, "工程工作台").waitFor();
-    for (const label of ["工作台首页", "车辆管理", "数据导入", "运行分析", "异常检测", "批次对比", "AI 证据解读", "三维转向架", "分析报告"])
+    for (const label of ["工作台首页", "车辆管理", "数据导入", "运行分析", reviewTitle, "批次对比", "AI 证据解读", "三维转向架", "分析报告"])
       await nav(page, label).waitFor();
     await page.getByText("DEMO-001", { exact: false }).first().waitFor();
     await page.getByTestId("stMetricValue").first().waitFor();
@@ -65,7 +68,7 @@ async function audit(browser, width, height) {
     await threshold.press("Enter");
     await expectThreshold();
     await save("04-analysis");
-    await open("异常检测", "异常检测");
+    await open(reviewTitle, reviewTitle);
     await page.locator(".st-key-anomaly_review_event").waitFor();
     await expectThreshold();
     await save("05-anomalies");
@@ -93,7 +96,7 @@ async function audit(browser, width, height) {
       .some((node) => node.getBoundingClientRect().width > 0 && node.disabled));
     await button(page, "bogie_reset").click();
     await button(page, "bogie_return_analysis").click();
-    await heading(page, "异常检测").waitFor();
+    await heading(page, reviewTitle).waitFor();
     await expectThreshold();
 
     await open("AI 证据解读", "AI 分析中心");
@@ -101,16 +104,21 @@ async function audit(browser, width, height) {
     assert(await button(page, "ai_center_generate").isDisabled(), "AI must be disabled on the fixture server");
     await save("08-ai");
     await page.getByRole("button", { name: "返回分析页面", exact: true }).click();
-    await heading(page, "异常检测").waitFor();
-    await page.getByText("分析时间范围（UTC） · 调整筛选", { exact: true }).click();
+    await heading(page, reviewTitle).waitFor();
+    const timeRange = page.locator(".st-key-threshold-review-time");
+    await timeRange.getByText(/2026-10-09 17:30:00 UTC\+8/).waitFor();
+    await timeRange.getByRole("radio", {name:"UTC", exact:true}).click({force:true});
+    await timeRange.getByText(/2026-10-09 09:30:00 UTC /).waitFor();
+    const adjustTime = page.getByText("调整筛选（UTC）", { exact: true });
+    await adjustTime.click();
     const seconds = page.locator('[class*="st-key-analysis_end_time_"]')
       .getByRole("spinbutton", { name: /second|秒/i });
     await seconds.press("1");
     await seconds.press("5");
     await seconds.press("Tab");
-    await page.getByText(/分析样本数：.*76 条/).waitFor();
+    await page.getByText("分析样本数：76 行", { exact:true }).waitFor();
     await waitForRender();
-    await page.getByText("分析时间范围（UTC） · 调整筛选", { exact: true }).click();
+    await adjustTime.click();
     const eventWidget = page.locator(".st-key-anomaly_review_event");
     await eventWidget.evaluate((node) => node.scrollIntoView({ block: "center" }));
     const verticalOption = page.getByRole("option", { name: /2\.\s*垂向/ });
@@ -126,17 +134,18 @@ async function audit(browser, width, height) {
         if (attempt === 2) throw error;
       }
     }
-    await page.getByText("2026-10-09 09:31:10+00:00", { exact: true }).waitFor();
+    const reviewRow = page.getByRole("row").filter({ hasText:"垂向超阈区段" });
+    await reviewRow.getByText("2026-10-09 09:31:10 UTC", { exact: true }).waitFor();
     await waitForRender();
     await open("联动分析", "联动分析");
     await readings.getByText(/第 71\/120 条/).waitFor();
     await viewer.waitFor();
     await button(page, "bogie_return_analysis").click();
-    await heading(page, "异常检测").waitFor();
+    await heading(page, reviewTitle).waitFor();
     await expectThreshold();
     await button(page, "ai_center_link_single").click();
     await heading(page, "AI 分析中心").waitFor();
-    const verticalEvidence = page.locator('.st-key-ai_center_evidence_single input[value="event.vertical.001"]');
+    const verticalEvidence = page.getByText("证据 ID · event.vertical.001", { exact:true });
     await verticalEvidence.waitFor();
     await save("08b-ai-selected");
     await button(page, "ai_center_evidence_jump").click();
@@ -153,8 +162,8 @@ async function audit(browser, width, height) {
     await button(page, "ai_center_original_report").click();
     await heading(page, "分析报告").waitFor();
     await expectThreshold();
-    await page.getByText(/76 条观测.*2 个规则异常区段/).waitFor();
-    await page.getByText("异常规则：加速度绝对值大于 1.1 m/s²。", { exact: true }).waitFor();
+    await page.getByText("76 行观测 · 2 段超阈区段", { exact: true }).waitFor();
+    await page.getByText("超阈规则：加速度绝对值大于 1.1 m/s²。", { exact: true }).waitFor();
     await button(page, "generate_analysis_report").click();
     const [pdf] = await Promise.all([page.waitForEvent("download"),
       page.getByRole("button", { name: "下载 PDF 报告", exact: true }).click()]);

@@ -1,6 +1,5 @@
 """Local virtual-sensor lab with recoverable simulated capture and measured-file replay."""
 
-from copy import deepcopy
 from dataclasses import asdict, replace
 from hashlib import sha256
 import json
@@ -91,6 +90,12 @@ def _bind(replay, **reference):
     state["xv_session"] = {"replay": replay, **reference}
     for key in ("xv_running", "xv_layouts", "xv_scene"):
         state.pop(key, None)
+    _invalidate_binding()
+
+
+def _invalidate_binding():
+    for key in ("cp_virtual_sensors", "cp_virtual_result"):
+        st.session_state.pop(key, None)
 
 
 def _chart(rows, group):
@@ -152,7 +157,9 @@ def _dashboard(replay):
                                 "updated": "时刻有锚点观测", "predicted": "锚点间预测"}[last["estimates"][name]["status"]]}
                   for name, (label, unit, _) in OUTPUTS.items()], hide_index=True)
     if replay.filter.events:
-        with st.expander(f"事件记录 · {len(replay.filter.events)} 条"):
+        with st.expander(f"事件记录 · 共 {replay.filter.event_count} 条"):
+            if replay.filter.event_count > len(replay.filter.events):
+                st.caption("明细仅保留最早 2,000 条，以下为所存记录的最后 50 条。")
             st.dataframe(replay.filter.events[-50:], hide_index=True)
 
 
@@ -172,41 +179,68 @@ def _live():
     _dashboard(replay)
 
 
-def _preview(session, evidence_id):
-    if not webgl_available():
-        st.info("当前环境缺少 WebGL 资源。")
-        return
-    observed = session["solution"]
-    replay = session["replay"]
-    nominal = deepcopy(_solve(session["base"], "standard"))
-    q = np.asarray(nominal["q"])
-    flags = {}
+def _estimate_payload(observed, nominal, replay, evidence_id):
+    """Project available estimates onto a nominal guide without changing either solution."""
+    rows = replay.filter.rows
+    if (not replay.done or len(rows) != len(nominal["time_s"])
+            or not np.array_equal(nominal["time_s"], np.arange(len(rows)) / HZ)
+            or any(row["tick"] != i for i, row in enumerate(rows))):
+        raise ValueError("估计记录与回放时钟不一致，请完成同一工况的接收后再回放。")
+    estimates = {key: [row["estimates"][key]["value"] for row in rows] for key in OUTPUTS}
+    q = np.array(nominal["q"], dtype=float, copy=True)
+    contact = dict(nominal["contact"])
     for group, column in (("body_y", 0), ("body_roll", 2), ("wheel_y", 15)):
-        known = [row["estimates"][group]["value"] is not None for row in replay.filter.rows]
-        flags[group] = sum(known)
-        for row in replay.filter.rows:
-            estimate = row["estimates"][group]["value"]
-            if estimate is not None:
-                q[row["tick"], column] = estimate
-    nominal["q"] = q.tolist()
-    payload = playback(observed, nominal)
-    # Estimated-side vector values for the two tracked force components use
-    # observations-backed state outputs. Missing estimates retain the nominal guide.
-    alternate = payload["alternative"]["advanced"]
-    for group, key in (("normal_force", "tread_normal_n"), ("lateral_force", "tread_lateral_n")):
-        for item in replay.filter.rows:
-            estimate = item["estimates"][group]["value"]
-            if estimate is not None:
-                alternate[key][item["tick"]][0][0] = estimate
+        for i, value in enumerate(estimates[group]):
+            if value is not None:
+                q[i, column] = value
+    # Derive minimum load and unloading from the same forces used by the vector layer.
+    for group, key in (("normal_force", "normal"), ("lateral_force", "fy")):
+        forces = np.array(contact[key], dtype=float, copy=True)
+        for i, value in enumerate(estimates[group]):
+            if value is not None:
+                forces[i, 0, 0] = value
+        contact[key] = forces.tolist()
+    payload = playback(observed, {**nominal, "q": q.tolist(), "contact": contact, "evidence_id": evidence_id})
+    other = payload["alternative"]
+    other["parameters"]["nominal_id"] = nominal["evidence_id"]
+    alternate = other["advanced"]
+    # These sensors report increments already. Do not subtract another t=0 reading.
+    for group, column, channel in (("primary_z", 4, "front_primary_m"), ("secondary_z", 0, "support_side_l_m")):
+        for i, value in enumerate(estimates[group]):
+            if value is not None:
+                alternate["mount_travel"][i][column] = value
+                other["channels"][channel][i] = value
+    other["channels"]["travel_m"] = other["channels"]["support_side_l_m"]
+    # Null samples remain gaps on the estimated trace. Only the model uses a nominal fallback.
+    alternate["estimated"] = {
+        "body_y_m": estimates["body_y"], "roll_rad": estimates["body_roll"],
+        "front_wheel_y_m": estimates["wheel_y"], "front_primary_m": estimates["primary_z"],
+        "support_side_l_m": estimates["secondary_z"], "travel_m": estimates["secondary_z"],
+        **{channel: [None if value is None else value / 1000 for value in estimates[group]]
+           for group, channel in (("normal_force", "front_left_normal_kn"), ("lateral_force", "front_left_lateral_kn"))},
+    }
     mounts = {SENSORS[spec.name][0] for spec in replay.filter.sensors.values()}
     placement = [PLACEMENTS[name] for name in PLACEMENTS if name in mounts]
     payload["advanced"]["virtual_sensors"] = placement
     alternate["virtual_sensors"] = placement
-    payload["parameters"]["alternative"] = evidence_id
     payload["pane_labels"] = ["独立仿真真值", "估计与名义参考"]
-    st.caption("左侧为独立仿真真值，右侧为估计与名义几何参考。缺少估计的自由度使用名义参考，覆盖帧数见下表。")
-    st.caption("紫色标记为可穿透车体显示的虚拟布置位置。两侧共用时间轴，右侧第一轴左轮力矢量优先使用估计值。")
-    st.caption("有效估计帧 · " + "　".join(f"{OUTPUTS[key][0]} {count}/{len(q)}" for key, count in flags.items()))
+    return payload, {key: sum(v is not None for v in values) for key, values in estimates.items()}
+
+
+def _preview(session, evidence_id):
+    if not webgl_available():
+        st.info("当前环境缺少 WebGL 资源。")
+        return
+    replay = session["replay"]
+    try:
+        payload, counts = _estimate_payload(session["solution"], _solve(session["base"], "standard"), replay, evidence_id)
+    except ValueError as exc:
+        st.error(str(exc))
+        return
+    st.caption("左窗为独立仿真，右窗用有效估计更新姿态和首轴左轮力。缺测时模型回到名义参考，估计曲线留空。")
+    st.caption("紫色为虚拟测点。悬挂行程读数来自位移估计，几何仍由刚体姿态驱动。其余轮重采用名义计算。")
+    with st.expander("查看七个通道的估计覆盖率"):
+        st.table([{"通道": OUTPUTS[k][0], "有效估计帧": f"{n} / {len(replay.filter.rows)}"} for k, n in counts.items()])
     render_webgl(mode="正常运行", phase=0, state=ReplayState(), visible=PARTS, highlight=(),
                  view="整体视图", focus=None, labels=False, rails=True, exploded=False, spread=0,
                  camera_revision=0, continuous=False, height=650, key="xv_compare", simulation=payload, synthetic=True)
@@ -222,6 +256,7 @@ def _evidence(session):
               "seed": session.get("seed")}
     return {"evidence_id": digest(inputs), "inputs": inputs, "sensors": [asdict(spec) for spec in specs],
             "rank": observability(specs), "events": replay.filter.events, "history": replay.filter.rows,
+            "event_count": replay.filter.event_count, "events_truncated": replay.filter.event_count > len(replay.filter.events),
             "metrics": score(replay.filter.rows, session["truth"]) if "truth" in session else None}, log
 
 
@@ -241,9 +276,11 @@ def render():
         return
     a, b = st.columns(2)
     if a.button("接收或恢复实时播放", disabled=replay.done):
+        _invalidate_binding()
         state.update(xv_running=True, xv_origin=monotonic()-replay.clock/HZ)
         st.rerun()
     if b.button("推进 0.25 秒", disabled=replay.done):
+        _invalidate_binding()
         replay.poll(25)
     _dashboard(replay)
     if replay.filter.rows:
@@ -307,7 +344,7 @@ def copilot_run(session, bound, prompt):
         layouts = _compare_layouts(session)
         output = {"layouts": layouts, "lowest_sampling_cost": cheapest_teaching_layout(layouts)}
     elif "异常" in prompt:
-        output = {"events": current["events"], "count": len(current["events"])}
+        output = {"events": current["events"], "count": current["event_count"], "truncated": current["events_truncated"]}
     else:
         replay = Replay(specs, original.packets, original.end_tick, original.source, original.filter.lag)
         replay.poll(original.clock + 1)

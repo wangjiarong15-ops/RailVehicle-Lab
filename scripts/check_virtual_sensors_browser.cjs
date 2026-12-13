@@ -49,6 +49,25 @@ async function main() {
     await frame.locator("#sim-next").click();
     assert.equal(await frame.locator("#sim-time").inputValue(), "1");
     assert.deepEqual(await frame.locator("#twin-panes span").allTextContents(), ["独立仿真真值", "估计与名义参考"]);
+    const select = frame.locator("#lateral-signal");
+    assert.equal(await select.inputValue(), "body_y_m");
+    const options = await select.locator("option:not([hidden])").evaluateAll(items => items.map(x => x.value));
+    assert.equal(new Set(options).size, options.length);
+    for (const [key, group, factor] of [
+      ["body_y_m","body_y",1000], ["roll_rad","body_roll",1000], ["front_wheel_y_m","wheel_y",1000],
+      ["front_primary_m","primary_z",1000], ["support_side_l_m","secondary_z",1000],
+      ["front_left_lateral_kn","lateral_force",.001], ["front_left_normal_kn","normal_force",.001],
+    ]) {
+      await select.selectOption(key);
+      const expected = evidence.history[1].estimates[group].value * factor;
+      const reading = (await frame.locator("#sim-values").innerText()).match(/估计 ([^ ]+)/);
+      assert.ok(reading, key);
+      assert.equal(Number(reading[1]), Number(expected.toPrecision(4)), key);
+      assert.match(await frame.locator("#response-scale").innerText(), /实线仿真 · 虚线估计/);
+    }
+    await select.selectOption("wheel_unloading_percent");
+    assert.match(await frame.locator("#response-scale").innerText(), /虚线混合参考/);
+    await select.selectOption("front_left_normal_kn");
     await frame.locator("canvas").first().scrollIntoViewIfNeeded();
     await capture("sensor-twin");
     await button("在 Copilot 中分析本次状态").click();

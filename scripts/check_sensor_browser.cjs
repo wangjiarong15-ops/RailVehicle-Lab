@@ -114,7 +114,7 @@ base.searchParams.set("embed_options","dark_theme");
     const receipt=page.getByText(/导入成功：批次 #\d+，共保存 120 行。/);
     await receipt.waitFor();
     batch=Number((await receipt.textContent()).match(/#(\d+)/)[1]);
-    batchLabel=`#${batch} · fictional-integrated.csv`;
+    batchLabel=`#${batch} · fictional-integrated.csv · 120 行`;
     await page.locator(".st-key-import_analyze_latest button").click();
     await openSensors("analysis");
     await page.getByText("用独立参考数据复核标定",{exact:true}).click();
@@ -152,9 +152,15 @@ base.searchParams.set("embed_options","dark_theme");
     assert(Math.hypot(Number(await arrow.getAttribute("x2")),Number(await arrow.getAttribute("y2")))>1);
     await model.locator("#workbench").scrollIntoViewIfNeeded();
     await page.screenshot({path:resolve(out,"sensor-mount.png")});
-    await model.locator("#hide").click();
+    const partAction = async selector => {
+      const more = model.locator("#more-tools");
+      if (await more.isVisible() && await more.getAttribute("open") === null)
+        await more.locator("summary").click();
+      await model.locator(selector).click();
+    };
+    await partAction("#hide");
     await model.locator("#sensor-overlay").waitFor({state:"hidden"});
-    await model.locator("#restore").click();
+    await partAction("#restore");
     await model.locator("#sensor-overlay text").waitFor();
     const plot=page.locator(".st-key-bogie_curves .js-plotly-plot");
     await plot.waitFor();

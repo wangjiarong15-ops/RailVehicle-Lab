@@ -36,13 +36,14 @@ async function restoreRecording(browser,width,height,theme,raw) {
       name:"restored-acquisition.jsonl",mimeType:"application/json",buffer:raw,
     });
     await button(page,"读取离线设备记录").click();
-    await page.getByText(/6\.38 s · 滤波位移/).waitFor();
+    await page.getByText(/^6\.38 s · 滤波位移/).waitFor();
     assert.equal(await page.getByTestId("stMetricValue").first().innerText(),"953");
     assert.equal(await page.getByText("虚构真值",{exact:true}).count(),0);
     const rerecorded=await download(page,"导出原始 JSONL");
     assert.deepEqual(rerecorded,raw);
     await page.getByRole("slider",{name:"回放采样点"}).press("Home");
-    await page.getByText(/0\.00 s · 滤波位移/).waitFor();
+    await page.getByText(/^0 s · 滤波位移/).waitFor();
+    assert.equal(await page.getByRole("slider",{name:"回放采样点"}).inputValue(),"0");
     assert.equal(await page.getByTestId("stException").count(),0);
     await page.getByTestId("stPlotlyChart").first().scrollIntoViewIfNeeded();
     await page.screenshot({path:resolve(output,`${width}-${theme}-recording-restored.png`)});
@@ -127,9 +128,11 @@ async function audit(browser,width,height,theme) {
       const seek=page.getByRole("slider",{name:"回放采样点"});
       await seek.focus();
       await seek.press("Home");
-      await page.getByText(/0.00 s · 滤波位移/).waitFor();
+      await page.getByText(/^0 s · 滤波位移/).waitFor();
+      assert.equal(await seek.inputValue(),"0");
       await seek.press("End");
-      await page.getByText(/6.38 s · 滤波位移/).waitFor();
+      await page.getByText(/^6\.38 s · 滤波位移/).waitFor();
+      assert.equal(await seek.inputValue(),"319");
       await page.getByTestId("stPlotlyChart").first().scrollIntoViewIfNeeded();
       await capture("live-state");
       const raw=await download(page,"导出原始 JSONL");

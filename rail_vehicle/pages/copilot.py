@@ -442,10 +442,11 @@ def _progress(running):
 def render(public):
     page_title(AI_ASSISTANT_LABEL)
     s = st.session_state
-    if not public and (s.get("cp_control_plan") or s.get("cp_control_result")):
-        from rail_vehicle.pages.suspension_control import copilot_panel
-
-        copilot_panel()
+    # Keep approvals at the top, but only process clicks after resolving this run's
+    # data, conversation and any replacement request.
+    control_slot = st.empty() if not public and (
+        s.get("cp_control_plan") or s.get("cp_control_result") or s.get("cp_control_review")
+    ) else None
     if not public and (virtual := s.get("cp_virtual_sensors")):
         from rail_vehicle.ui import VIRTUAL_SENSORS
 
@@ -839,6 +840,11 @@ def render(public):
     if active.turns:
         typed = st.chat_input(placeholder, key="cp_input", max_chars=1200)
     prompt = typed or prompt
+    if control_slot is not None:
+        from rail_vehicle.pages.suspension_control import copilot_panel
+
+        with control_slot.container():
+            copilot_panel(allow_approval=not prompt)
     if prompt:
         if not public:
             from rail_vehicle.pages.suspension_control import copilot_draft

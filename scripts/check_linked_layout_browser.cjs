@@ -115,13 +115,27 @@ async function audit(browser, width, height) {
     await page.getByText(/已记录第 2 条检查/).waitFor();
     const [download] = await Promise.all([page.waitForEvent("download"),frame.locator("#export-inspection").click()]);
     assert.equal(download.suggestedFilename(), "railvehicle-bogie-inspection.png");
+    // The initial row also appears during playback. Confirm each rerun reached
+    // the viewer and the readings before sending the next transport command.
+    const status = widget(page, "status_card");
+    const idle = page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]');
     await widget(page,"play").getByRole("button").click();
+    await frame.locator('#workbench[data-playing="true"]').waitFor();
+    await status.getByText(/第 (?:[2-9]|\d{2,})\/120 条/).waitFor();
     await widget(page,"pause").getByRole("button").click();
+    await frame.locator('#workbench[data-playing="false"]').waitFor();
+    await idle.waitFor();
     await widget(page,"reset").getByRole("button").click();
-    await widget(page,"status_card").getByText(/第 1\/120 条/).waitFor();
+    await status.getByText(/第 1\/120 条/).waitFor();
+    await widget(page,"playback_progress").getByText(/^0\.00 \//).waitFor();
+    await idle.waitFor();
     await page.getByText(/^定位超阈值区段（/).click();
     await page.getByRole("button",{name:"下一异常起点",exact:true}).click();
-    await widget(page,"status_card").getByText("横向加速度超阈值",{exact:true}).waitFor();
+    await status.getByText("横向加速度超阈值",{exact:true}).waitFor();
+    await status.getByText(/第 31\/120 条/).waitFor();
+    await widget(page,"playback_progress").getByText(/^30\.00 \//).waitFor();
+    await frame.locator('#workbench[data-playing="false"][data-highlighted]:not([data-highlighted=""])').waitFor();
+    await idle.waitFor();
     await widget(page,"compare").getByText("对照未超阈值样本",{exact:true}).click();
     const comparison = page.locator("iframe[title*=bogie_viewer]").nth(1).contentFrame();
     await comparison.locator('#workbench[data-model="glb"][data-compact-toolbar]').waitFor({timeout:45000});
