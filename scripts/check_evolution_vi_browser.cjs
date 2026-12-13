@@ -110,6 +110,7 @@ async function audit(browser,width,height,theme) {
         await page.getByText(/切线刚度相对差/).scrollIntoViewIfNeeded();
         await capture("loaded-compliance");
       }
+      await require("./workspace_navigation.cjs").reveal(page, "数字孪生");
       await button(page,"数字孪生").click();
       await page.getByTestId("stRadio").getByText("在线采集与状态估计",{exact:true}).click();
       await button(page,"建立本地模拟采集").click();

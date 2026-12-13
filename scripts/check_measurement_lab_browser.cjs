@@ -12,6 +12,7 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1080 } });
     await page.goto(url);
+    await require("./workspace_navigation.cjs").reveal(page, "实测数据实验室");
     await page.getByTestId("stSidebar").getByRole("button", { name: /实测数据实验室$/ }).click();
     await page.getByRole("heading", { name: "实测数据实验室" }).waitFor();
     const run = async (journey) => {
@@ -49,6 +50,7 @@ async function main() {
     await page.getByText("实测实验室证据 · 本地核查", { exact: true }).waitFor();
     await page.getByText("OnboardEU 1.0.0 · journey_00 · 实测（清单登记）", { exact: true }).waitFor();
     await page.screenshot({ path: path.join(output, "onboardeu-copilot-evidence.png") });
+    await require("./workspace_navigation.cjs").reveal(page, "实测数据实验室");
     await page.getByTestId("stSidebar").getByRole("button", { name: /实测数据实验室$/ }).click();
     await run("journey_03");
     await page.getByText(/频域结果需要至少 64 条/).waitFor();

@@ -20,6 +20,7 @@ async function main() {
   };
   try {
     await page.goto(url);
+    await require("./workspace_navigation.cjs").reveal(page, "悬挂健康研究");
     await page.getByTestId("stSidebar").getByRole("button", { name: /悬挂健康研究$/ }).click();
     await button("运行整车对照").click();
     await page.getByText("打开双视窗同步回放", { exact: true }).waitFor({ timeout: 150_000 });

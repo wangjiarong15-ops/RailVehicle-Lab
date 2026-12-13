@@ -25,6 +25,7 @@ async function main() {
   };
   try {
     await page.goto(url);
+    await require("./workspace_navigation.cjs").reveal(page, "振动与频谱");
     await page.getByTestId("stSidebar").getByRole("button",{name:/振动与频谱$/}).click();
     await page.locator(".st-key-vibration_source").getByText("内置高频虚构信号",{exact:true}).click();
     await page.getByText(/100 Hz、30 秒虚构数据/).waitFor();

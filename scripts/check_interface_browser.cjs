@@ -84,6 +84,7 @@ async function capture(browser,width,height,theme) {
         await sidebar.getByRole("button",{name:new RegExp(names["平台首页"]+"$")}).click();
         await main.getByRole("heading",{name:"工程工作台",exact:true}).waitFor();
       }
+      if (!baseline) await require("./workspace_navigation.cjs").reveal(page, label);
       await nav.click();
       await nav.and(page.getByTestId("stBaseButton-primary")).waitFor();
       const titles={home:"工程工作台",events:reviewTitle,studio:"三维诊断工作台",evidence:"AI 分析中心",copilot:baseline?"RailVehicle Copilot":"AI 助手","demo-analysis":"虚构数据分析"};

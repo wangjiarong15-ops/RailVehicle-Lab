@@ -142,11 +142,13 @@ async function main() {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(url.href);
+    await require("./workspace_navigation.cjs").reveal(page, "运行分析");
     await nav(page, "运行分析").click();
     await page.getByTestId("stPlotlyChart").first().waitFor();
     await checkViewport(page);
     await capture(page, "01-analysis-workbench");
 
+    await require("./workspace_navigation.cjs").reveal(page, "异常检测");
     await nav(page, "异常检测").click();
     await button(page, "在三维回放中查看此区段").click();
     await page.getByText("已定位到所选统计证据的异常样本。", { exact: true }).waitFor();
@@ -210,6 +212,7 @@ async function main() {
     await button(page, "下载 PDF 报告").waitFor({state: "hidden"});
 
     await page.setViewportSize({ width: 1366, height: 768 });
+    await require("./workspace_navigation.cjs").reveal(page, "运行分析");
     await nav(page, "运行分析").click();
     await page.getByTestId("stPlotlyChart").first().waitFor();
     await checkViewport(page);

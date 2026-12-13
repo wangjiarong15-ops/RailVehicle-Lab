@@ -30,7 +30,7 @@ from rail_vehicle.ui import (
 
 def main() -> None:
     st.set_page_config(
-        page_title="轨道车辆异常分析与三维可视化平台",
+        page_title="RailVehicle-Lab · 车辆工程虚拟实验与智能分析",
         page_icon="🚆",
         layout="wide",
         initial_sidebar_state="auto",
@@ -44,10 +44,7 @@ def main() -> None:
     restore_workspace(resume_slot, public=public_demo)
     page = render_navigation(public_demo, on_select=select_workspace_page)
     if not public_demo:
-        if page in (BOGIE, LINKED, SIMULATION):
-            with st.sidebar:
-                engineering_platform.project_bar()
-        else:
+        with st.sidebar:
             engineering_platform.project_bar()
     if page != COPILOT:
         copilot.interrupt()

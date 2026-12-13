@@ -21,6 +21,7 @@ from rail_vehicle.vehicle_data import add_vehicle, list_vehicles
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = {
+    "renaissance": "check_renaissance_browser.cjs",
     "copilot": "check_copilot_browser.cjs",
     "copilot-stream": "check_copilot_stream_browser.cjs",
     "model": "check_bogie_browser.cjs",

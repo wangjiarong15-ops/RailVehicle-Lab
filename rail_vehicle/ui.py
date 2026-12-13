@@ -62,7 +62,7 @@ def apply_design():
        React Aria can retain each disconnected details tree in its transition map.
        Disclosures still expand via their native height animation. */
     [data-testid="stExpander"] > details {transition-property:none !important}
-    [data-testid="stMainBlockContainer"] {padding:3.35rem clamp(1rem,2.1vw,2.6rem) 2.25rem;max-width:1840px}
+    [data-testid="stMainBlockContainer"] {padding:2.9rem clamp(1rem,2.1vw,2.6rem) 2.25rem;max-width:1840px}
     [data-testid="stSidebarUserContent"] {padding-top:0}
     [data-testid="stHeading"] :is(h1,h2,h3) {letter-spacing:-.025em;line-height:1.28}
     [data-testid="stHeading"] h3 {font-size:1.12rem}
@@ -79,8 +79,8 @@ def apply_design():
     .rv-legend b {color:#ce5c64}
     .rv-themes a,.rv-status {border:1px solid var(--rv-line);padding:.3rem .7rem;border-radius:5px;color:inherit}
     .rv-brand {display:flex;align-items:center;gap:.72rem;padding:.2rem .45rem .85rem;border-bottom:1px solid var(--rv-line)}
-    .rv-brand-icon {display:flex;align-items:center;justify-content:center;gap:3px;background:#1c484c;
-      width:34px;height:36px;border-radius:7px;color:#86e2d4}
+    .rv-brand-icon {display:flex;align-items:center;justify-content:center;gap:3px;background:#194678;
+      width:34px;height:36px;border-radius:7px;color:#f0f6ff}
     .rv-brand-icon i {width:3px;height:12px;border-radius:1px;background:currentColor;transform:skew(-13deg)}
     .rv-brand-icon i:nth-child(2){height:22px}.rv-brand-icon i:last-child{height:16px}
     .rv-brand-name {font-size:1.07rem;font-weight:730}.rv-brand-subtitle,.rv-nav-label {font-size:.75rem;color:var(--rv-muted)}
@@ -91,10 +91,10 @@ def apply_design():
     [class*="st-key-nav_"] button[data-testid="stBaseButton-primary"]{background:var(--rv-surface);
       border:1px solid var(--rv-line);border-left:3px solid var(--rv-accent);color:inherit}
     [class*="st-key-nav_"] button:focus-visible,.rv-themes a:focus-visible{outline:2px solid var(--rv-accent)}
-    [class*="st-key-rv-kpi-"] {border-left:2px solid var(--rv-line);padding:.2rem 1rem}
+    [class*="st-key-rv-kpi-"] {padding:.3rem .8rem}
     [data-testid="stMetricValue"] {font-variant-numeric:tabular-nums;letter-spacing:-.035em}
     [class*="st-key-rv-panel-"] {border-top:1px solid var(--rv-line);padding-top:.65rem}
-    .st-key-rv-panel-actions {background:var(--rv-surface);border-radius:6px;padding:.65rem 1rem}
+    .st-key-rv-panel-actions {border:0;padding:.15rem 0}
     .st-key-cp_composer {padding:1.15rem clamp(.8rem,2vw,2rem);background:var(--rv-surface);
       border-left:3px solid var(--rv-accent);border-radius:6px}
     .st-key-cp_composer [data-testid="stChatInput"] {border:1px solid var(--rv-muted);
@@ -103,6 +103,23 @@ def apply_design():
       outline-offset:1px}
     [data-testid="stChatInput"] textarea {font-size:1.05rem}
     @media(max-height:800px){.rv-nav-label{padding-top:.22rem}[class*="st-key-nav_"] button{min-height:1.7rem}}
+    .st-key-rv-navigation details {border:0;background:transparent}
+    .st-key-rv-navigation summary {min-height:2.6rem;padding-inline:.62rem;border-radius:6px}
+    .st-key-rv-navigation summary p {font-weight:580}
+    .st-key-rv-navigation details[open] summary {color:var(--rv-accent)}
+    .st-key-rv-navigation details [data-testid="stExpanderDetails"] {padding:.12rem 0 .35rem .9rem}
+    .st-key-rv-navigation details [class*="st-key-nav_"] button {min-height:2.12rem}
+    .st-key-rv-navigation details [class*="st-key-nav_"] button p {font-size:.94rem}
+    .st-key-rv-navigation :is(button,summary):hover {background-color:var(--rv-surface)}
+    .st-key-rv-navigation [data-testid="stBaseButton-primary"] {color:var(--rv-accent)!important}
+    .st-key-x_project_bar {border-top:1px solid var(--rv-line);padding-top:.75rem}
+    [data-testid="stMainBlockContainer"] :is(h1,h2) {padding-block:.25rem .5rem;font-weight:650}
+    .st-key-rv-home-kpis {border-block:1px solid var(--rv-line);padding:.4rem 0}
+    .st-key-rv-home-kpis [data-testid="stMetricValue"] {font-size:1.7rem}
+    .st-key-rv-home-kpis [data-testid="stColumn"] + [data-testid="stColumn"] {border-left:1px solid var(--rv-line)}
+    @media(prefers-reduced-motion:no-preference){
+      [data-testid="stButton"] button, .st-key-rv-navigation summary {transition:background-color .14s ease,color .14s ease}
+    }
     @media(max-width:640px){
       [data-testid="stMainBlockContainer"] {padding-inline:1rem}
       [data-testid="stHeading"] h1 {font-size:1.6rem}
@@ -306,12 +323,21 @@ def render_navigation(public, on_select=navigate):
                                     (VIRTUAL_SENSORS, VIRTUAL_SENSORS, "sensors"),
                                     (SUSPENSION_CONTROL, SUSPENSION_CONTROL, "experiment"),
                                     (VALIDATION, VALIDATION, "verified"))
-    groups = (("工作空间", _WORKSPACE[:1] if public else _WORKSPACE),
-              ("工程分析", (analysis, *_ENGINEERING, *validation)),
-              ("专项复核", tuple(row for row in _REVIEW if not public or row[0] != COMPARISON)))
+    catalog = (*_WORKSPACE, analysis, *_ENGINEERING, *validation, *_REVIEW)
+    items = {row[0]: row for row in catalog}
+    if public:
+        for private in (*DATA_PAGES, COMPARISON):
+            items.pop(private, None)
+    groups = (
+        ("数据中心", "database", (*DATA_PAGES, MEASUREMENTS)),
+        ("运行与复核", "monitoring", (analysis[0], ANOMALIES, COMPARISON, "振动与平稳性分析", LINKED)),
+        ("三维实验室", "view_in_ar", (BOGIE, SIMULATION, SUSPENSION_CONTROL)),
+        ("智能运维", "monitor_heart", (CONDITION, TWIN, VIRTUAL_SENSORS, PROGNOSTICS, FAULT_DIAGNOSTICS)),
+        ("成果中心", "folder_open", (REPORT, AI, VALIDATION)),
+    )
     specialty = _SPECIALTY[1:] if public else _SPECIALTY
-    allowed = {route for _, rows in groups for route, _, _ in rows} | {row[0] for row in specialty}
-    aliases = {label: route for _, rows in groups for route, label, _ in rows}
+    allowed = set(items) | {row[0] for row in specialty}
+    aliases = {label: route for route, label, _ in items.values()}
     aliases.update({"分析工作台": DEMO_DATA if public else ANALYSIS, "高级工具": HOME,
                     "车辆与数据": DEMO_DATA if public else DATA_PAGES[0],
                     "综合工作台": HOME, "三维诊断工作台": BOGIE, "AI 分析中心": AI,
@@ -335,15 +361,18 @@ def render_navigation(public, on_select=navigate):
     with st.sidebar:
         st.html('<div class="rv-brand"><div class="rv-brand-icon" aria-hidden="true"><i></i><i></i><i></i></div>'
                 '<div><div class="rv-brand-name">RailVehicle-Lab</div>'
-                '<div class="rv-brand-subtitle">车辆工程工作空间</div></div></div>')
-        with st.container(gap="xxsmall"):
-            for label, rows in groups:
-                st.html(f'<div class="rv-nav-label">{label}</div>')
-                render_rows(rows)
+                '<div class="rv-brand-subtitle">车辆工程虚拟实验与智能分析</div></div></div>')
+        with st.container(gap="xxsmall", key="rv-navigation"):
+            render_rows((items[HOME], items[COPILOT]))
+            for label, icon, routes in groups:
+                rows = [items[route] for route in routes if route in items]
+                if rows:
+                    with st.expander(label, icon=f":material/{icon}:", expanded=selected in routes):
+                        with st.container(gap="xxsmall"):
+                            render_rows(rows)
             with st.expander("专项工具", icon=":material/tune:", expanded=selected in {r[0] for r in specialty}):
                 with st.container(gap="xxsmall"):
                     render_rows(specialty)
-            st.html('<div class="rv-nav-label">系统管理</div>')
             with st.container(horizontal=True, gap="xsmall"):
                 with st.popover("系统设置", icon=":material/settings:"):
                     st.markdown("**系统设置 · 工作空间外观**")
@@ -352,7 +381,7 @@ def render_navigation(public, on_select=navigate):
                         for mode, label in (("dark", "◐ 深色"), ("light", "◑ 浅色"))) + '</div>')
                     st.caption("切换外观会重载页面。本标签页可恢复单批次筛选；未保存的 AI 解读和未下载的报告需要重新生成。")
                 with st.popover("关于", icon=":material/info:"):
-                    st.markdown("**RailVehicle-Lab** · 轨道车辆异常分析与三维可视化")
+                    st.markdown("**RailVehicle-Lab** · 车辆工程虚拟实验与智能分析")
                     st.caption("规则异常、三维结构示意和 AI 辅助解释不能作为故障确诊或运营安全结论。")
             st.caption("● 公开虚构数据演示" if public else "● 本地工作空间")
     return selected

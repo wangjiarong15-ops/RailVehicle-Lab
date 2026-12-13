@@ -16,6 +16,7 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1080 } });
   try {
     await page.goto(url);
+    await require("./workspace_navigation.cjs").reveal(page, "车辆状态监测");
     await page.getByRole("button", { name: /车辆状态监测$/ }).click();
     await page.getByRole("heading", { name: "车辆状态监测", exact: true }).waitFor();
     const inputs = page.getByTestId("stFileUploader");

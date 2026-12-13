@@ -103,6 +103,7 @@ assert.equal(address.hostname,"127.0.0.1");
     await seconds.press("5");
     await seconds.press("Tab");
     await page.getByText(/分析样本数：.*76\s*行/).waitFor();
+    await require("./workspace_navigation.cjs").reveal(page, "动力学仿真");
     await nav("动力学仿真");
     await page.getByRole("heading",{name:"动力学仿真",exact:true}).waitFor();
     await page.locator(".st-key-simulation_return_analysis button").click();

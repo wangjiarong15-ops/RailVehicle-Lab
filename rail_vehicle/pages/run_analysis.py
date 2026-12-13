@@ -1099,10 +1099,12 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
                         selected_end, result, anomaly_result, sampling_review, replay_rows, comparison, threshold,
                         ai_payload, ai_selection, *, demo):
     from rail_vehicle.engineering_intake import report_provenance
-    with st.container(border=True):
+    with st.container(key="rv-panel-report", gap="small"):
         st.subheader("导出分析报告")
-        st.caption("PDF 报告包含当前车辆、批次、时间范围、统计、超阈区段、采样质量检查与规则及曲线。"
-                   "调整采样检查规则后需重新生成 PDF。")
+        metrics = st.columns(3)
+        metrics[0].metric("平均速度", f"{result['speed']['mean']:.2f} km/h")
+        for column, axis, name in zip(metrics[1:], ("lateral_accel", "vertical_accel"), ("横向", "垂向")):
+            column.metric(f"{name}加速度 RMS", f"{result[axis]['rms']:.4g} m/s²")
         comparison_section = asdict(comparison) if comparison is not None else None
         if comparison is not None:
             st.caption("报告将附上这两条原始观测与对照条件；三维模型姿态不会写入报告。")
@@ -1127,9 +1129,8 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
         declaration = source_kind(selected_batch.get("source_kind"), selected_batch.get("engineering_json"))
         provenance = report_provenance(snapshot, fallback="内置虚构演示" if demo else SOURCES[declaration],
                                        source_sha256=selected_batch.get("source_sha256"))
-        st.markdown("**报告内容预览**")
         st.write(f"{'虚构演示' if demo else '历史导入'} · 车辆 {selected_vehicle['vehicle_code']} · 批次 #{batch_id}")
-        st.text(selected_batch["file_name"])
+        st.caption(selected_batch["file_name"])
         st.caption(f"工程证据 · {provenance['source']} · 独立实测验收待完成")
         if replay_rows:
             st.write(f"报告范围：批次第 {replay_rows[0]:,}–{replay_rows[1]:,} 行观测（按样本行）")
@@ -1148,7 +1149,7 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
         st.caption(f"超阈值观测 {result['threshold']['either']['count']:,} 行（按行去重） · "
                    f"通道超阈 {len(anomaly_result['points']):,} 次。")
         st.caption(f"超阈规则：加速度绝对值大于 {threshold:g} m/s²。")
-        st.caption("包含运行统计、曲线、超阈区段和采样质量。AI 解读仅在与本报告证据及范围完全匹配时附入。")
+        st.caption("仅附入范围与证据均匹配的 AI 解读。规则变化后请重新生成。")
         report_state_key = "demo_analysis_report_key" if demo else "analysis_report_key"
         report_pdf_key = "demo_analysis_report_pdf" if demo else "analysis_report_pdf"
         current_ai_pdf_fingerprint = (

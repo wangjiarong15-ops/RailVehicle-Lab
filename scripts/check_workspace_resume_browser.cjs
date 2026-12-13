@@ -54,6 +54,7 @@ async function audit(browser, width, height) {
   };
   try {
     await page.goto(address.href);
+    await require("./workspace_navigation.cjs").reveal(page, reviewTitle);
     await nav(page, reviewTitle).click();
     await heading(page, reviewTitle).first().waitFor();
     await page.locator(".st-key-threshold-review-time").getByRole("radio", { name:"UTC", exact:true }).click({force:true});
@@ -104,6 +105,7 @@ async function audit(browser, width, height) {
     await saved(page, "异常检测", 1);
     await capture("anomaly-light-restored");
 
+    await require("./workspace_navigation.cjs").reveal(page, "AI 证据解读");
     await nav(page, "AI 证据解读").click();
     await heading(page, "AI 分析中心").waitFor();
     await page.getByText("证据 ID · event.vertical.001", { exact:true }).waitFor();
@@ -130,6 +132,7 @@ async function audit(browser, width, height) {
     await capture("bogie-dark-restored");
     await button(page, "bogie_return_analysis").click();
     await sameEvent();
+    await require("./workspace_navigation.cjs").reveal(page, "分析报告");
     await nav(page, "分析报告").click();
     await heading(page, "分析报告").waitFor();
     await saved(page, "分析报告", 1);
@@ -141,6 +144,7 @@ async function audit(browser, width, height) {
     await saved(page, "分析报告", 1);
     await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     await capture("report-restored");
+    await require("./workspace_navigation.cjs").reveal(page, reviewTitle);
     await nav(page, reviewTitle).click();
     await sameEvent();
     await saved(page, "异常检测", 1);

@@ -57,6 +57,7 @@ async function approve(page) {
     await page.goto(url.href);
     await heading(page, "工程工作台").waitFor();
     if (process.argv.includes("--verify-solver")) {
+      await require("./workspace_navigation.cjs").reveal(page, "动力学仿真");
       await nav(page, "动力学仿真").click();
       await page.getByRole("combobox", {name:"计算工况"}).click();
       await page.getByText("高级轮轨动力学（31 自由度）", {exact:true}).click();
@@ -142,6 +143,7 @@ async function approve(page) {
     await light.screenshot({path:resolve(output, "1920-project-light-115.png")});
     await light.keyboard.press("Escape");
     await cdp.send("Emulation.setPageScaleFactor",{pageScaleFactor:1});
+    await require("./workspace_navigation.cjs").reveal(light, "数字孪生");
     await nav(light, "数字孪生").click();
     await light.getByTestId("stRadio").getByText("在线采集与状态估计",{exact:true}).click();
     await heading(light, "在线采集与状态估计").waitFor();
@@ -153,6 +155,7 @@ async function approve(page) {
     await button(light, "将当前原始记录保存为新档案").click();
     await light.getByText("原始包已写入独立采集档案。",{exact:true}).waitFor();
     await light.reload();
+    await require("./workspace_navigation.cjs").reveal(light, "数字孪生");
     await nav(light, "数字孪生").click();
     await light.getByTestId("stRadio").getByText("在线采集与状态估计",{exact:true}).click();
     await heading(light, "在线采集与状态估计").waitFor();

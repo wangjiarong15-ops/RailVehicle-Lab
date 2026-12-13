@@ -20,6 +20,7 @@ async function main() {
   }
   try {
     await page.goto(url);
+    await require("./workspace_navigation.cjs").reveal(page, "悬挂控制实验室");
     await page.getByTestId("stSidebar").getByRole("button",{name:/悬挂控制实验室$/}).click();
     await button("运行被动与控制对照").click();
     await page.getByRole("heading",{name:"被动与控制方案"}).waitFor({timeout:120_000});

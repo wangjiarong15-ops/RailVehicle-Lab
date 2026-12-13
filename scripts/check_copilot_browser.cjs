@@ -128,6 +128,7 @@ async function audit(browser,width,height) {
     await download.waitFor();
     const [pdf] = await Promise.all([page.waitForEvent("download"),download.click()]);
     assert((await readFile(await pdf.path())).subarray(0,5).equals(Buffer.from("%PDF-")));
+    await require("./workspace_navigation.cjs").reveal(page, "运行分析");
     await nav("运行分析").click();
     await page.getByRole("button",{name:"在 AI 助手中分析"}).click();
     await page.getByText(/历史导入数据.*DEMO-001/).first().waitFor();

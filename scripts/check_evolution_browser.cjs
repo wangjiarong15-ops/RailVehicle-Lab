@@ -36,6 +36,7 @@ async function audit(browser, width, height) {
   try {
     await page.goto(url.href);
     const sidebar = page.getByTestId("stSidebar");
+    await require("./workspace_navigation.cjs").reveal(page, "三维转向架");
     await sidebar.getByRole("button",{name:/三维转向架$/}).click();
     const source = page.locator(".st-key-bogie_source");
     await source.waitFor();
@@ -218,6 +219,7 @@ async function audit(browser, width, height) {
     assert.equal(rearOffsets.length,2);
     // The still-unexcited rear bogie can receive a tiny load through the carbody.
     assert(rearOffsets.every(value=>Number.isFinite(value) && Math.abs(value)<1e-9));
+    await require("./workspace_navigation.cjs").reveal(page, "联动分析");
     await sidebar.getByRole("button",{name:/联动分析$/}).click();
     const linkedSource = source.getByRole("combobox");
     if (await linkedSource.inputValue() !== "内置虚构演示") {
@@ -268,6 +270,7 @@ async function audit(browser, width, height) {
     }, plotSelector);
     await plot.evaluate(node => node.scrollIntoView({block:"center"}));
     await capture("observations");
+    await require("./workspace_navigation.cjs").reveal(page, "振动与频谱");
     await page.getByTestId("stSidebar").getByRole("button",{name:/振动与频谱$/}).click();
     await page.locator(".st-key-vibration_source").getByText("内置高频虚构信号",{exact:true}).click();
     await page.getByText(/100 Hz、30 秒虚构数据/).waitFor();

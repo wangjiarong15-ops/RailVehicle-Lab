@@ -266,12 +266,14 @@ base.searchParams.set("embed_options","dark_theme");
     await page.frameLocator("iframe[title*=bogie_viewer]").last().locator("#sensor-overlay text")
       .filter({hasText:"LAB-A-01"}).waitFor();
     // A revised fictional frame mount enables only applicable rigid-frame projections.
+    await require("./workspace_navigation.cjs").reveal(page, "运行分析");
     await nav("运行分析");
     await openSensors("analysis");
     if (!await input("独立参考记录编号").isVisible())
       await page.getByText("用独立参考数据复核标定",{exact:true}).click();
     await submitReference();
     await page.getByText(/所选参考点在设定误差内/).waitFor();
+    await require("./workspace_navigation.cjs").reveal(page, "数据导入");
     await nav("数据导入");
     await choose("打开历史批次",batchLabel);
     await openSensors("history");
@@ -285,6 +287,7 @@ base.searchParams.set("embed_options","dark_theme");
     await page.getByText(/最近一次标定复核与当前批次、范围或配置版本不一致/).waitFor();
     assert.equal(await page.getByText(/标定复核将附入 PDF/).count(),0);
     assert.equal(await page.getByRole("button",{name:"下载 PDF 报告",exact:true}).count(),0);
+    await require("./workspace_navigation.cjs").reveal(page, "运行分析");
     await nav("运行分析");
     await openSensors("analysis");
     await click("按此测量轴查看仿真响应");

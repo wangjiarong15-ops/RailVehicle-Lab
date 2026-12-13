@@ -162,6 +162,7 @@ async function lightRun(browser, cloud=false){
       await heading(page,"工程研究工作台").waitFor();
       await page.screenshot({path:resolve(output,"1920-archive-115percent.png")});
       await desktop.send("Emulation.setPageScaleFactor",{pageScaleFactor:1});
+      await require("./workspace_navigation.cjs").reveal(page, "三维转向架");
       await nav(page,"三维转向架").click();
       await heading(page,"三维诊断工作台").waitFor();
       await page.screenshot({path:resolve(output,"1920-studio.png")});

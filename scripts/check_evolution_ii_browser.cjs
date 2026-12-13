@@ -75,6 +75,7 @@ async function audit(browser, width, height) {
     await page.getByRole("button",{name:"返回横移与侧滚实验",exact:true}).click();
     await page.getByRole("heading",{name:"车体横移与侧滚试验",exact:true}).waitFor();
     const sidebar = page.getByTestId("stSidebar");
+    await require("./workspace_navigation.cjs").reveal(page, "三维转向架");
     await sidebar.getByRole("button",{name:/三维转向架$/}).click();
     await page.getByRole("heading",{name:"三维诊断工作台",exact:true}).waitFor();
     const studio = page.frameLocator("iframe[title*=bogie_viewer]").first();

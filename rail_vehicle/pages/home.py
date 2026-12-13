@@ -63,19 +63,12 @@ def render():
             timezone_name = "UTC"
             st.warning("该批次时间超出北京时间可显示范围，暂按 UTC 显示。")
     _render_next_step(data, preview, threshold)
-    with st.container(horizontal=True,key="ix_home_actions",vertical_alignment="center"):
-        st.button("工程研究",icon=":material/hub:",on_click=navigate,args=(COPILOT,),
-                  kwargs={"cp_mode_ix":"工程研究"})
-        st.button("31 自由度仿真",icon=":material/experiment:",on_click=navigate,args=(SIMULATION,),
-                  kwargs={"sim_case":"wheelrail"})
-        st.button("物理校准",icon=":material/verified:",on_click=navigate,args=(VALIDATION,),
-                  kwargs={"ix_validation_entry":"物理校准"})
     with st.container(key="rv-home-kpis", gap=None):
         columns = st.columns(4, gap="small")
     for column, title, key, detail in zip(columns[:3], ("登记车辆", "导入批次", "采样点总数"),
             ("vehicle_count", "batch_count", "sample_count"), ("数据库车辆档案", "已成功导入", "数据库完整计数")):
         value = f"{data[key]:,}{' 点' if key == 'sample_count' else ''}" if data else "—"
-        kpi(column, title, value, detail if data else "无可用数据库统计")
+        column.metric(title, value, help=detail if data else "无可用数据库统计")
     kpi(columns[3], "统计异常区段", len(anomalies["events"]) if anomalies else "—",
         f"最近车辆/批次 · {threshold_label(threshold)} · |a| > {threshold:g} m/s²")
     left, right = st.columns([3, 1])
@@ -187,6 +180,14 @@ def _research_status():
 
     with chart_container("ix-research-monitor"):
         st.subheader("研究与仿真")
+        with st.container(horizontal=True,key="ix_home_actions",vertical_alignment="center"):
+            st.button("工程研究",icon=":material/hub:",on_click=navigate,args=(COPILOT,),
+                      kwargs={"cp_mode_ix":"工程研究"})
+            st.button("31 自由度仿真",icon=":material/experiment:",on_click=navigate,args=(SIMULATION,),
+                      kwargs={"sim_case":"wheelrail"})
+            st.button("物理校准",icon=":material/verified:",on_click=navigate,args=(VALIDATION,),
+                      kwargs={"ix_validation_entry":"物理校准"})
+
         try:
             tasks = listing()
         except (sqlite3.Error,OSError):
@@ -209,7 +210,8 @@ def _render_next_step(data, preview, threshold):
     if data is None:
         return
     with chart_container("rv-panel-actions"):
-        st.subheader("继续最近批次" if preview else "开始工作")
+        if not preview:
+            st.subheader("开始工作")
         with st.container(horizontal=True, vertical_alignment="center"):
             if data["vehicle_count"] == 0:
                 st.caption("登记车辆 → 导入 CSV → 查看运行分析。")

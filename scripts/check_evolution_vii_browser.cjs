@@ -108,6 +108,7 @@ async function historyAndMatrix(browser) {
     await heading(page,"参数对照结果").waitFor();
     await page.getByText(/event.lateral.001.*样本 31–33/).waitFor();
     await page.screenshot({path:resolve(output,"1920-history.png")});
+    await require("./workspace_navigation.cjs").reveal(page, "动力学仿真");
     await button(page,"动力学仿真").click();
     await page.getByRole("combobox",{name:"计算工况"}).click();
     await page.getByText("高级轮轨动力学（31 自由度）",{exact:true}).click();

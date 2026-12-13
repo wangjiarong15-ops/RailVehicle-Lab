@@ -39,6 +39,7 @@ async function audit(browser, width, height) {
     captures.push(name);
   }
   async function open(label, title) {
+    await require("./workspace_navigation.cjs").reveal(page, label);
     await nav(page, label).click();
     await heading(page, title).waitFor();
     await nav(page, label).and(page.getByTestId("stBaseButton-primary")).waitFor();
@@ -48,8 +49,10 @@ async function audit(browser, width, height) {
   try {
     await page.goto(address.href);
     await heading(page, "工程工作台").waitFor();
-    for (const label of ["工作台首页", "车辆管理", "数据导入", "运行分析", reviewTitle, "批次对比", "AI 证据解读", "三维转向架", "分析报告"])
+    for (const label of ["工作台首页", "车辆管理", "数据导入", "运行分析", reviewTitle, "批次对比", "AI 证据解读", "三维转向架", "分析报告"]) {
+      await require("./workspace_navigation.cjs").reveal(page, label);
       await nav(page, label).waitFor();
+    }
     await page.getByText("DEMO-001", { exact: false }).first().waitFor();
     await page.getByTestId("stMetricValue").first().waitFor();
     await page.getByTestId("stPlotlyChart").first().locator(".main-svg").first().waitFor();

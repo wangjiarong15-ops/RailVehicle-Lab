@@ -20,6 +20,7 @@ async function main() {
   }
   try {
     await page.goto(url);
+    await require("./workspace_navigation.cjs").reveal(page, "车辆—轨道故障诊断");
     await page.getByTestId("stSidebar").getByRole("button", {name: /车辆—轨道故障诊断$/}).click();
     await button("批准并运行溯源试验").click();
     await page.getByRole("heading", {name: "候选解释"}).waitFor({timeout: 150_000});
