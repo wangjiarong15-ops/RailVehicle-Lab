@@ -70,6 +70,8 @@ async function main() {
     assert.match(await frame.locator("#response-scale").innerText(), /虚线混合参考/);
     await select.selectOption("front_left_normal_kn");
     await frame.locator("canvas").first().scrollIntoViewIfNeeded();
+    assert.match(await frame.locator("#response-scale").innerText(), /静载 .* kN/);
+    assert.ok(await frame.locator("#response-path").evaluate(path => path.getBBox().height > 10));
     await capture("sensor-twin");
     await button("在 Copilot 中分析本次状态").click();
     await page.getByText(evidence.evidence_id, {exact: true}).waitFor();

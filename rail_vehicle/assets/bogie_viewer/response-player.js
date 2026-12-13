@@ -161,17 +161,27 @@ export function responsePlayer(invalidate) {
     const rear = estimate ?? result.alternative?.channels[signalKey()] ?? (dual ? c["rear_" + key] : []);
     const nominal = result.nominal_travel_m ?? [];
     const observations = result.observed?.[signalKey()] ?? [];
-    const scale = Math.max(.001, ...series.map(Math.abs), ...nominal.map(Math.abs), ...rear.map(Math.abs),
-      ...observations.map(point => point ? Math.abs(point.value) : 0));
+    // Both panes and observations share an axis. Keep the readings and peak search absolute.
+    const loads = result.advanced?.static_normal_n;
+    const staticKN = !loads ? null : signalKey() === "front_left_normal_kn" ? loads[0][0]/1000 :
+      signalKey() === "contact_q_min_kn" ? Math.min(...loads.flat())/1000 : null;
+    const center = staticKN ?? 0;
+    let scale = staticKN === null ? .001 : .01;
+    function include(value) {
+      if (Number.isFinite(value)) scale = Math.max(scale, Math.abs(value - center));
+    }
+    for (const values of [series, nominal, rear]) values.forEach(include);
+    observations.forEach(point => include(point?.value));
+    const ordinate = v => (32 - (v-center)*32/scale).toFixed(2);
     const path = values => values.map((v,i) => !Number.isFinite(v) ? "" :
-      (Number.isFinite(values[i-1]) ? "L" : "M") + (i*1000/(values.length-1)).toFixed(2) + " " + (32-v*32/scale).toFixed(2)).join("");
+      (Number.isFinite(values[i-1]) ? "L" : "M") + (i*1000/(values.length-1)).toFixed(2) + " " + ordinate(v)).join("");
     get("response-path").setAttribute("d", path(series));
     get("nominal-path").setAttribute("d", path(nominal));
     get("rear-path").setAttribute("d", path(rear));
     get("observation-path").setAttribute("d", observations.map((point,i)=>{
       if (!point || point.csv_line===observations[i-1]?.csv_line) return "";
       const x=1000*point.observed_time_s/((series.length-1)/result.sample_hz);
-      return "M"+x.toFixed(2)+" "+(32-point.value*32/scale).toFixed(2)+"h.15";
+      return "M"+x.toFixed(2)+" "+ordinate(point.value)+"h.15";
     }).join(""));
     const label = lateral ? lateralSignal.selectedOptions[0].textContent :
       dual && key === "support_m" ? "轨面输入" : "悬挂行程";
@@ -180,7 +190,8 @@ export function responsePlayer(invalidate) {
       ["contact_q_min_kn", "wheel_unloading_percent"].includes(signalKey()) ? "虚线混合参考" : "虚线名义参考";
     svg.setAttribute("aria-label", label + "曲线，点击定位");
     get("response-scale").textContent = label +
-      " ±" + (scale*multiplier(unit)).toFixed(2) + " " + unit + (dual ? "　实线 B 前轴 · 虚线 A 后轴" :
+      (staticKN === null ? "" : " · 静载 " + staticKN.toFixed(3)) +
+      " ±" + formatTwinReading(scale*multiplier(unit)) + " " + unit + (dual ? "　实线 B 前轴 · 虚线 A 后轴" :
         estimates() ? "　实线仿真 · " + guide :
         result.alternative ? "　实线基准 · 虚线方案" : nominal.length ? "　虚线：名义刚度" : "") +
         (observations.length ? "　蓝点为对齐观测" : "");
@@ -191,6 +202,19 @@ export function responsePlayer(invalidate) {
     const values = result.channels[signalKey()];
     const peak = values.reduce((best, value, i) => Math.abs(value) > Math.abs(values[best]) ? i : best, 0);
     pause(); seek(peak);
+  };
+  get("inspect-travel").onclick = () => {
+    const target = get("wheelrail-target");
+    const primary = target.value === "front_primary" || target.value === "front_wheel";
+    target.value = primary ? "front_primary" : "front_secondary";
+    target.dispatchEvent(new Event("change"));
+    lateralSignal.value = primary ? "front_primary_m" : "support_side_l_m";
+    mode.value = "amplified";
+    gains.forEach(select => {select.value = "5";});
+    changePresentation();
+    get("sim-rate").value = ".25";
+    drawSeries();
+    get("lateral-peak").click();
   };
   function seekCrest(rear) {
     const frontTime = result.bump_start_s + result.bump_length_m/(2*result.parameters.speed_m_s);
@@ -257,6 +281,8 @@ export function responsePlayer(invalidate) {
       panel.hidden = false;
       pause();
       get("wheelrail-display").hidden=!result.advanced;
+      get("inspect-travel").hidden = !result.advanced || !result.channels.front_primary_m ||
+        !result.channels.support_side_l_m;
       changePresentation();
       slider.max = result.channels.travel_m.length-1;
       get("axle-controls").hidden = !result.channels.front_travel_m || Boolean(result.coupled);
