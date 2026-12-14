@@ -86,8 +86,9 @@ def remember(state, *records):
         catalogue[identity(record)] = record
     if len(catalogue) > 6:
         raise ValueError("本会话已有多份记录，上限为 6 份。请另开标签页进行新的实验。")
+    if len(records) == 2:
+        set_pair(state, records)
     state["session_recordings"] = catalogue
     activate(state, records[-1])
     if len(records) == 2:
-        set_pair(state, records)
         state.update(monitor_reference=identity(records[0]), monitor_target=identity(records[1]))

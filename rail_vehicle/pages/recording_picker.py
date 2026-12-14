@@ -22,24 +22,25 @@ def _local_file():
         return
     blob = upload.getvalue()
     fields, clock, axes = suggest_columns(blob)
-    with st.container(key="mapping_" + sha256(blob).hexdigest()):
+    scope = "mapping_" + sha256(blob).hexdigest()
+    with st.container(key=scope):
         a, b, c = st.columns([2, 1, 3])
-        time = a.selectbox("时间列", fields, index=fields.index(clock))
-        unit = b.selectbox("时间单位", ["s", "ms"], index=int(bool(re.search("ms|毫秒", time, re.I))))
+        time = a.selectbox("时间列", fields, index=fields.index(clock), key=f"{scope}_time")
+        unit = b.selectbox("时间单位", ["s", "ms"], index=int(bool(re.search("ms|毫秒", time, re.I))), key=f"{scope}_unit_{time}")
         names = c.multiselect("加速度列", [f for f in fields if f != time],
-                              default=[f for f in axes if f != time], max_selections=16)
+                              default=[f for f in axes if f != time], max_selections=16, key=f"{scope}_names_{time}")
         mapping = {}
         for name in names:
             a, b, c = st.columns(3)
-            label = a.selectbox(f"{name} · 单位", ["待确认", "m/s²", "g"])
-            position = b.text_input(f"{name} · 测点", max_chars=100)
-            axis = c.text_input(f"{name} · 正方向", max_chars=100)
+            label = a.selectbox(f"{name} · 单位", ["待确认", "m/s²", "g"], key=f"{scope}_unit_a_{name}")
+            position = b.text_input(f"{name} · 测点", max_chars=100, key=f"{scope}_pos_{name}")
+            axis = c.text_input(f"{name} · 正方向", max_chars=100, key=f"{scope}_axis_{name}")
             mapping[name] = dict(unit=label, position=position.strip() or "未知", axis=axis.strip() or "未知")
         a, b, c = st.columns(3)
-        kind = a.selectbox("来源声明", ["unknown", "test", "measurement", "synthetic"], format_func=SOURCE_LABELS.get)
-        speed = b.text_input("运行速度（km/h）", placeholder="未知留空")
-        route = c.text_input("线路或试验位置", max_chars=100)
-        condition = st.text_input("工况与载荷", max_chars=300)
+        kind = a.selectbox("来源声明", ["unknown", "test", "measurement", "synthetic"], format_func=SOURCE_LABELS.get, key=f"{scope}_source")
+        speed = b.text_input("运行速度（km/h）", placeholder="未知留空", key=f"{scope}_speed")
+        route = c.text_input("线路或试验位置", max_chars=100, key=f"{scope}_route")
+        condition = st.text_input("工况与载荷", max_chars=300, key=f"{scope}_condition")
         if st.button("确认映射并登记", type="primary", disabled=not names):
             if any(item["unit"] == "待确认" for item in mapping.values()):
                 raise ValueError("请先核实每个加速度通道的原始单位。")

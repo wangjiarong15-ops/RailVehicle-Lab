@@ -92,3 +92,14 @@ def test_independent_windows_and_stale_screening():
     assert "condition_result" not in state and "cp_condition_review" not in state
     with pytest.raises(ValueError, match="不同"):
         set_pair(state, [a, a])
+
+
+def test_rejected_pair_does_not_replace_current_record():
+    a, b = demo_pair()
+    state = {}
+    remember(state, a)
+    with pytest.raises(ValueError, match="不同"):
+        remember(state, b, b)
+    assert state["measurement_record"] is a
+    assert list(state["session_recordings"].values()) == [a]
+    assert "condition_pair" not in state
