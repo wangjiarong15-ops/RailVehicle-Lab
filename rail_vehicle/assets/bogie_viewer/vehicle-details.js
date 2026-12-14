@@ -4,10 +4,13 @@ import * as THREE from "three";
 export const vehicleAssembly = Object.freeze({
   shell: {width:2.92,roof:1.16,floor:-.84},
   secondarySeat: {lateral:1.16,vertical:-.90},
+  // Schematic metres. Keep the vertical damper outside the bellows envelope
+  // and inside the transverse underframe support (half-length .34 m).
+  secondaryDamper: {upperX:.285, lowerX:.30, barrelRadius:.041, rodRadius:.022},
   links: [
     {id:"traction_link",kind:"traction",upper:[.58,0,-.90],lower:[-.42,0,.17],radius:.044},
     {id:"lateral_damper",kind:"damper",upper:[.35,.56,-.90],lower:[.35,-.54,.21],radius:.048},
-    {id:"yaw_damper",kind:"damper",upper:[.82,1.38,-.78],lower:[-.80,1.19,.21],radius:.051},
+    {id:"yaw_damper",kind:"damper",upper:[.82,1.46,-.78],lower:[-.80,1.46,.21],radius:.051},
     {id:"antiroll_link",kind:"bar",upper:[-.58,1.04,-.86],lower:[-.53,1.00,.22],radius:.027},
   ],
 });

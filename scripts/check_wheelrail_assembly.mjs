@@ -49,6 +49,23 @@ const instance=(id,i)=>{
   return matrix;
 };
 display.draw(renderer,data,0,0,true);
+// Bounding cylinders in the neutral pose, not wheel/rail manufacturing tolerances.
+for(let i=0;i<4;i++){
+  const spring=scene.getObjectByName("suspension-"+i);
+  const barrel=scene.getObjectByName("damper-"+i);
+  const rod=scene.getObjectByName("rod-"+i);
+  const radius=spring.scale.x*Math.max(...spring.geometry.parameters.points.map(point=>point.x));
+  for(const mesh of [barrel,rod]){
+    for(const end of [-.5,.5]){
+      const tip=mesh.localToWorld(new THREE.Vector3(0,end,0));
+      assert(Math.hypot(tip.x-spring.position.x,tip.y-spring.position.y) > radius+mesh.scale.x,
+        "secondary damper intersects bellows envelope");
+    }
+  }
+  const top=rod.localToWorld(new THREE.Vector3(0,.5,0));
+  const bottom=barrel.localToWorld(new THREE.Vector3(0,-.5,0));
+  assert(Math.abs(top.z-(2.45-.88))<1e-6 && Math.abs(bottom.z-(.95+.17))<1e-6);
+}
 const left=instance("wheel_a_l",0), caliper=instance("caliper_a_l",0);
 assert(Math.abs(left.elements[13]-dims.half_gauge)<1e-5);
 assert(Math.abs(left.elements[12]-8.8)<1e-5);

@@ -186,20 +186,37 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   for(const [high,low,station,secondary] of [[0,1,dims.bogie_half_spacing,true],[0,2,-dims.bogie_half_spacing,true],
       [1,3,dims.half_wheelbase,false],[1,4,-dims.half_wheelbase,false],[2,5,dims.half_wheelbase,false],[2,6,-dims.half_wheelbase,false]]){
     for(const sign of [1,-1]){
-      links.push({high,low,station,sign,secondary,
+      const spec=vehicleAssembly.secondaryDamper;
+      const upper=new THREE.Vector3(station+(secondary?spec.upperX:.17),sign*1.16,secondary?-.88:-.08);
+      const lower=new THREE.Vector3(secondary?spec.lowerX:.20,sign*(secondary?1.16:1.20),secondary?.17:.14);
+      links.push({high,low,station,sign,secondary,upper,lower,
         spring:put(scene,secondary?bellows:springWire(),secondary?"bellows":"coil"),damper:put(scene,tube,"frame"),
         rod:put(scene,tube,"steel")});
     }
   }
+  links.forEach(({spring,damper,rod},i)=>{
+    spring.name="suspension-"+i;
+    damper.name="damper-"+i;
+    rod.name="rod-"+i;
+  });
   const actuatorArrows=actuated ? links.map(()=>{
     const arrow=new THREE.ArrowHelper(UP,new THREE.Vector3(),.4,0xd093ff);
     scene.add(arrow);
     return own(arrow);
   }) : [];
+  // The yaw link is outboard of the air spring. Its lower lug follows the
+  // frame and its upper end follows the body, even in a curve.
   const connections = [1,2].flatMap((bogie,i)=>vehicleAssembly.links.flatMap(spec=>{
     const sides = spec.id==="yaw_damper"||spec.id==="antiroll_link"?[-1,1]:[1];
-    return sides.map(sign=>({spec,bogie,station:(1-2*i)*dims.bogie_half_spacing,sign,
-      link:put(scene,tube,"steel")}));
+    const station=(1-2*i)*dims.bogie_half_spacing;
+    return sides.map(sign=>{
+      if(spec.id==="yaw_damper"){
+        const [lx,ly,lz]=spec.lower, [ux,uy,uz]=spec.upper;
+        put(roots[bogie],cube,"frame",[lx,sign*(ly-.15),lz-.045],[.15,.38,.13]);
+        put(roots[0],cube,"frame",[station+ux,sign*(uy-.08),uz],[.17,.24,.13]);
+      }
+      return {spec,bogie,station,sign,link:put(scene,tube,"steel")};
+    });
   }));
   const contactRing=own(new THREE.RingGeometry(.03,.047,16));
   const marks=Array.from({length:8},()=>{
@@ -336,8 +353,8 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
           item.span=length;
         }
       }
-      roots[high].localToWorld(to.set(station+.17,sign*1.16,secondary?-.88:-.08));
-      roots[low].localToWorld(from.set(.20,sign*(secondary?1.16:1.20),secondary?.17:.14));
+      roots[high].localToWorld(to.copy(item.upper));
+      roots[low].localToWorld(from.copy(item.lower));
       pistonEnd.copy(to);pistonBegin.copy(from);
       const lengthNow=pistonEnd.distanceTo(pistonBegin);
       if(item.damperSpan===undefined){
@@ -346,17 +363,17 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
           const [x,y,z,roll,pitch,yaw]=neutral[root];
           return point.applyEuler(new THREE.Euler(roll,-pitch,yaw,"ZYX")).add(new THREE.Vector3(x,y,z));
         }
-        item.damperSpan=mount(high,to.set(station+.17,sign*1.16,secondary?-.88:-.08))
-          .distanceTo(mount(low,from.set(.20,sign*(secondary?1.16:1.20),secondary?.17:.14)));
+        item.damperSpan=mount(high,to.copy(item.upper))
+          .distanceTo(mount(low,from.copy(item.lower)));
       }
       direction.subVectors(pistonEnd,pistonBegin).divideScalar(Math.max(lengthNow,.001));
       from.copy(pistonBegin);
       to.copy(from).addScaledVector(direction,damperBodyRatio*item.damperSpan);
-      link(damper,secondary ? .041 : .037);
+      link(damper,secondary ? vehicleAssembly.secondaryDamper.barrelRadius : .037);
       direction.subVectors(pistonEnd,pistonBegin).divideScalar(Math.max(lengthNow,.001));
       from.copy(pistonEnd).addScaledVector(direction,-pistonRodRatio*item.damperSpan);
       to.copy(pistonEnd);
-      link(rod,secondary ? .022 : .019);
+      link(rod,secondary ? vehicleAssembly.secondaryDamper.rodRadius : .019);
     }
     for(const {spec,bogie,station,sign,link:part} of connections){
       part.visible=!shellHidden;

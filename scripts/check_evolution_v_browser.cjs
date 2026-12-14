@@ -191,6 +191,8 @@ async function audit(browser,width,height,theme) {
     const peakTime = await frame.locator("#sim-time").inputValue();
     assert(+peakTime > 0);
     const reading = await frame.locator("#sim-values").innerText();
+    await frame.locator("#surface").evaluate(el=>el.scrollIntoView({block:"center"}));
+    await frame.locator("#surface").evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     await capture("travel-peak");
     await frame.locator("#wheelrail-scale").selectOption("true");
     assert.equal(await frame.locator("#sim-values").innerText(),reading);
