@@ -31,6 +31,7 @@ async function trial(mode) {
     await page.goto(address.href);
     await page.getByRole("heading",{name:"工程工作台",exact:true}).waitFor();
     const before=await heap(session);
+    await require("./workspace_navigation.cjs").reveal(page, "三维转向架");
     await nav(page,"三维转向架").click();
     const frame=page.frameLocator(viewer).first();
     const root=frame.locator("#workbench");
@@ -83,6 +84,7 @@ async function trial(mode) {
       await page.getByRole("heading",{name:"工程工作台",exact:true}).waitFor();
       observed.push(await heap(session));
       if(index+1<cycles){
+        await require("./workspace_navigation.cjs").reveal(page, "三维转向架");
         await nav(page,"三维转向架").click();
         await frame.locator("#workbench[data-status=ready]").waitFor();
       }

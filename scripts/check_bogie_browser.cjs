@@ -648,6 +648,8 @@ async function audit(browser, width, height, complete = true) {
     ]) {
       await option(page, "bogie_teaching", scenario);
       await until(data, (d) => d.mode === mode, "Scene did not update");
+      await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
+      await play.evaluate(el => el.scrollIntoView({block:"center", behavior:"instant"}));
       await play.click();
       const running = await until(data, (d) => d.playing === "true" && Math.abs(Number(d.phase)) > .02,
         "Illustration did not play");

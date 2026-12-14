@@ -238,8 +238,9 @@ async function audit(browser, width, height) {
     for (let attempt = 0; attempt < 2; attempt++) {
       // Streamlit can scroll the new page during its first layout pass. Resolve the
       // actual Plotly point at click time, then require a visible sample transition.
-      await point.click({force:true});
       try {
+        await point.scrollIntoViewIfNeeded();
+        await point.click({force:true});
         await selected.waitFor({timeout:5000});
         break;
       } catch (error) {
@@ -274,9 +275,11 @@ async function audit(browser, width, height) {
     await page.getByTestId("stSidebar").getByRole("button",{name:/振动与频谱$/}).click();
     await page.locator(".st-key-vibration_source").getByText("内置高频虚构信号",{exact:true}).click();
     await page.getByText(/100 Hz、30 秒虚构数据/).waitFor();
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     await page.locator(".st-key-vibration_calculate button").click();
     await page.getByText("3000",{exact:true}).waitFor();
     await page.locator(".st-key-vibration_psd .js-plotly-plot").first().waitFor();
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
     await page.locator(".st-key-vibration_spectrum").getByText("单边 FFT 幅值谱",{exact:true}).click();
     await page.locator(".st-key-vibration_fft .main-svg").first().evaluate(node => node.scrollIntoView({block:"center"}));
     const frequencies = await page.locator(".st-key-vibration_fft .js-plotly-plot").first().evaluate(node =>

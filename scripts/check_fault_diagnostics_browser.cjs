@@ -26,7 +26,7 @@ async function main() {
     await page.getByRole("heading", {name: "候选解释"}).waitFor({timeout: 150_000});
     await page.getByText("时频", {exact: true}).click();
     await page.locator(".st-key-xiv_features .heatmaplayer").first().waitFor();
-    await page.locator(".st-key-xiv_features").scrollIntoViewIfNeeded();
+    await page.locator('.st-key-xiv_features:not([data-stale="true"])').scrollIntoViewIfNeeded();
     await capture("features");
     await page.getByText("显示名义与注入双视窗", {exact: true}).click();
     const frame = page.frameLocator('iframe[title*="bogie_viewer"]').first();

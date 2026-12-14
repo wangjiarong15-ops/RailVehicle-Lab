@@ -128,7 +128,10 @@ async function audit(browser, width, height, theme) {
     assert.equal(+await child.locator("#sim-time").inputValue(),Math.round(evidence.recommendation.metrics.peak_y_time_s*200));
     await child.locator("#workbench").scrollIntoViewIfNeeded();
     await capture("copilot-refined");
-    await page.getByRole("button",{name:"在试验台打开复算工况",exact:true}).click();
+    const reopen = page.getByRole("button",{name:"在试验台打开复算工况",exact:true});
+    await reopen.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
+    await reopen.click();
     await page.getByRole("heading",{name:"整车虚拟试验台",exact:true}).waitFor();
     await page.getByText(/19 自由度线性教学计算 · 积分步长 0.5 ms/).waitFor();
     assert.equal(await page.getByTestId("stException").count(),0);

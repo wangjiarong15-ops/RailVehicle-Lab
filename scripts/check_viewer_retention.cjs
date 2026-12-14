@@ -17,6 +17,7 @@ async function run(browser,start,away){
   await session.send("Performance.enable");
   await session.send("DOM.enable");
   async function visit(name){
+    await require("./workspace_navigation.cjs").reveal(page,name);
     await page.getByTestId("stSidebar").getByRole("button",{name,exact:true}).click();
     if(name==="三维转向架")await page.frameLocator("iframe[title*=bogie_viewer]").first().locator("#workbench[data-status=ready]").waitFor();
     else await page.locator("iframe[title*=bogie_viewer]").waitFor({state:"detached"});
