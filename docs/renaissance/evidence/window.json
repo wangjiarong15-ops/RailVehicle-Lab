@@ -1,0 +1,32 @@
+{
+  "tool": "analyze_condition",
+  "evidence_id": "condition.d7fef4e655a3d1741c021c71dee414fadefe76cf9559d499e12d11d47cde59b4.1802",
+  "rows": [
+    1802,
+    1901
+  ],
+  "rms": {
+    "ay": 0.18619086268263388
+  },
+  "group": "both",
+  "limits": [
+    "速度未核实",
+    "线路未核实"
+  ],
+  "quality": {
+    "hz": 100.00000000000213,
+    "window_samples": 100,
+    "tail_rows": 0,
+    "valid": 32,
+    "excluded": 0,
+    "duplicate_times": 0,
+    "reversals": 0,
+    "missing_by_channel": {
+      "ay": 0
+    }
+  },
+  "scores": {
+    "robust": 111.37489390771992,
+    "forest": 0.6673840694914013
+  }
+}

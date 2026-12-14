@@ -1,0 +1,115 @@
+{
+  "settings": {
+    "method": "rail.condition.rms.v1",
+    "reference": {
+      "speed_kmh": null,
+      "route": null,
+      "time_unit": null,
+      "title": "OnboardEU 1.0.0 · journey_01",
+      "source": "https://doi.org/10.5281/zenodo.16368240",
+      "license": "CC BY 4.0 · DLR、AIT、i4M；Heusel 等，2025",
+      "source_kind": "measurement",
+      "source_dataset": "journey_01/IMU",
+      "original_sha256": "3ed11194813ed77e0ff1b3cab72dbbcc9a8d2cc35f1701f9d54b326ffde9216b",
+      "condition": "Braunschweig 港区铁路，发布行程；具体安装坐标、载荷和线路激励未核实",
+      "time_base": "原始 IMU 秒时钟减去该行程第一条记录，保留实测时距",
+      "sha256": "416e2682e6bd9b8ee53476fa6f9169052caefa644a2398721fef3c1781179309"
+    },
+    "target": {
+      "speed_kmh": null,
+      "route": null,
+      "time_unit": null,
+      "title": "OnboardEU 1.0.0 · journey_00",
+      "source": "https://doi.org/10.5281/zenodo.16368240",
+      "license": "CC BY 4.0 · DLR、AIT、i4M；Heusel 等，2025",
+      "source_kind": "measurement",
+      "source_dataset": "journey_00/IMU",
+      "original_sha256": "3ed11194813ed77e0ff1b3cab72dbbcc9a8d2cc35f1701f9d54b326ffde9216b",
+      "condition": "Braunschweig 港区铁路，发布行程；具体安装坐标、载荷和线路激励未核实",
+      "time_base": "原始 IMU 秒时钟减去该行程第一条记录，保留实测时距",
+      "sha256": "42cdb0485de9beb4729a9db7c38b6beda5210280f777ac30711cf32228f21e13"
+    },
+    "channels": [
+      "acc_x",
+      "acc_y",
+      "acc_z"
+    ],
+    "channel_metadata": {
+      "acc_x": {
+        "unit": "m/s^2",
+        "position": "车载 IMU，安装坐标未核实",
+        "axis": "longitudinal"
+      },
+      "acc_y": {
+        "unit": "m/s^2",
+        "position": "车载 IMU，安装坐标未核实",
+        "axis": "lateral"
+      },
+      "acc_z": {
+        "unit": "m/s^2",
+        "position": "车载 IMU，安装坐标未核实",
+        "axis": "vertical"
+      }
+    },
+    "requested_window_s": 1.0,
+    "robust_limit": 3.5,
+    "forest_contamination": 0.05,
+    "forest_seed": 42,
+    "forest_trees": 100,
+    "reference_channels": {
+      "acc_x": {
+        "unit": "m/s^2",
+        "position": "车载 IMU，安装坐标未核实",
+        "axis": "longitudinal"
+      },
+      "acc_y": {
+        "unit": "m/s^2",
+        "position": "车载 IMU，安装坐标未核实",
+        "axis": "lateral"
+      },
+      "acc_z": {
+        "unit": "m/s^2",
+        "position": "车载 IMU，安装坐标未核实",
+        "axis": "vertical"
+      }
+    }
+  },
+  "quality": {
+    "hz": 98.56890392931003,
+    "window_samples": 99,
+    "tail_rows": 78,
+    "valid": 48,
+    "excluded": 0,
+    "duplicate_times": 0,
+    "reversals": 0,
+    "missing_by_channel": {
+      "acc_x": 0,
+      "acc_y": 0,
+      "acc_z": 0
+    }
+  },
+  "reference_quality": {
+    "hz": 98.56890392931003,
+    "window_samples": 99,
+    "tail_rows": 48,
+    "valid": 117,
+    "excluded": 0,
+    "duplicate_times": 0,
+    "reversals": 0,
+    "missing_by_channel": {
+      "acc_x": 0,
+      "acc_y": 0,
+      "acc_z": 0
+    }
+  },
+  "summary": {
+    "both": 0,
+    "robust_only": 0,
+    "forest_only": 9,
+    "neither": 39
+  },
+  "comparability": [
+    "速度未核实",
+    "线路未核实"
+  ]
+}

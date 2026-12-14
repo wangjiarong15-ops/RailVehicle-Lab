@@ -1,0 +1,162 @@
+[
+  {
+    "width": 1366,
+    "name": "home",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1722,
+    "captions": 242
+  },
+  {
+    "width": 1366,
+    "name": "data",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 790,
+    "captions": 34
+  },
+  {
+    "width": 1366,
+    "name": "analysis",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 2396,
+    "captions": 235
+  },
+  {
+    "width": 1366,
+    "name": "report",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1421,
+    "captions": 417
+  },
+  {
+    "width": 1366,
+    "name": "lab",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 768,
+    "captions": 57
+  },
+  {
+    "width": 1366,
+    "name": "condition",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 768,
+    "captions": 64
+  },
+  {
+    "width": 1366,
+    "name": "simulation",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 969,
+    "captions": 134
+  },
+  {
+    "width": 1366,
+    "name": "ai",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 768,
+    "captions": 44
+  },
+  {
+    "width": 1366,
+    "name": "twin",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1626,
+    "captions": 131
+  },
+  {
+    "width": 1366,
+    "name": "bogie",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 842,
+    "captions": 30
+  },
+  {
+    "width": 1920,
+    "name": "home",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1708,
+    "captions": 290
+  },
+  {
+    "width": 1920,
+    "name": "data",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1080,
+    "captions": 34
+  },
+  {
+    "width": 1920,
+    "name": "analysis",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 2377,
+    "captions": 235
+  },
+  {
+    "width": 1920,
+    "name": "report",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1401,
+    "captions": 417
+  },
+  {
+    "width": 1920,
+    "name": "lab",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1080,
+    "captions": 57
+  },
+  {
+    "width": 1920,
+    "name": "condition",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1080,
+    "captions": 64
+  },
+  {
+    "width": 1920,
+    "name": "simulation",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1195,
+    "captions": 134
+  },
+  {
+    "width": 1920,
+    "name": "ai",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1080,
+    "captions": 44
+  },
+  {
+    "width": 1920,
+    "name": "twin",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1626,
+    "captions": 131
+  },
+  {
+    "width": 1920,
+    "name": "bogie",
+    "buttons": 21,
+    "overflow": 0,
+    "height": 1094,
+    "captions": 30
+  }
+]

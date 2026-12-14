@@ -1,0 +1,110 @@
+[
+  {
+    "start": "车辆管理",
+    "away": "三维转向架",
+    "samples": [
+      {
+        "documents": 3,
+        "nodes": 2280,
+        "jsEventListeners": 608,
+        "heap": 29915060
+      },
+      {
+        "documents": 3,
+        "nodes": 1151,
+        "jsEventListeners": 402,
+        "heap": 30647436
+      },
+      {
+        "documents": 3,
+        "nodes": 1151,
+        "jsEventListeners": 403,
+        "heap": 31478828
+      },
+      {
+        "documents": 3,
+        "nodes": 1151,
+        "jsEventListeners": 402,
+        "heap": 31988200
+      },
+      {
+        "documents": 3,
+        "nodes": 1151,
+        "jsEventListeners": 403,
+        "heap": 32294536
+      },
+      {
+        "documents": 3,
+        "nodes": 1151,
+        "jsEventListeners": 401,
+        "heap": 32630472
+      },
+      {
+        "documents": 3,
+        "nodes": 1151,
+        "jsEventListeners": 402,
+        "heap": 33054012
+      },
+      {
+        "documents": 3,
+        "nodes": 1188,
+        "jsEventListeners": 408,
+        "heap": 32989912
+      }
+    ]
+  },
+  {
+    "start": "车辆管理",
+    "away": "工作台首页",
+    "samples": [
+      {
+        "documents": 3,
+        "nodes": 1062,
+        "jsEventListeners": 399,
+        "heap": 27874580
+      },
+      {
+        "documents": 3,
+        "nodes": 2371,
+        "jsEventListeners": 630,
+        "heap": 33219072
+      },
+      {
+        "documents": 3,
+        "nodes": 2371,
+        "jsEventListeners": 630,
+        "heap": 34460100
+      },
+      {
+        "documents": 3,
+        "nodes": 2393,
+        "jsEventListeners": 624,
+        "heap": 35539452
+      },
+      {
+        "documents": 3,
+        "nodes": 1473,
+        "jsEventListeners": 451,
+        "heap": 33409092
+      },
+      {
+        "documents": 3,
+        "nodes": 2393,
+        "jsEventListeners": 632,
+        "heap": 37063400
+      },
+      {
+        "documents": 3,
+        "nodes": 1138,
+        "jsEventListeners": 399,
+        "heap": 34711652
+      },
+      {
+        "documents": 3,
+        "nodes": 1175,
+        "jsEventListeners": 406,
+        "heap": 34621244
+      }
+    ]
+  }
+]

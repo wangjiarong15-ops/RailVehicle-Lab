@@ -1,0 +1,176 @@
+{
+  "source": "Edge · 隔离合成案例",
+  "task": {
+    "status": "review",
+    "input_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+    "cloud_calls": 0,
+    "spent": 7.624844100035261
+  },
+  "tools": {
+    "r0_baseline": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "9c9a7a03975c733fa9999b92a559be2e9377e61eb8d59108e998fc7ee66a51cb",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 2218,
+      "proof": "c3b6f9a68097190c39c6f2f15645f74c3c821167bc57b005df6804e1d77c1caa",
+      "metrics": {
+        "body_y_rms_m_s2": 0.05459581194303757,
+        "body_z_rms_m_s2": 0.01415340164119259,
+        "flange_proxy_peak_kn": 0,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.25,
+        "primary_travel_peak_mm": 7.819997733645082,
+        "roll_peak_mrad": 9.156192142214286,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 19.835338945038213,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 1.9624893132127639,
+        "tread_y_over_q": 0.03716357266078763,
+        "uncompensated_body_peak_m_s2": 0.10974622004942625,
+        "wheel_normal_max_kn": 61.21297907370332,
+        "wheel_normal_min_kn": 45.96901060851201,
+        "wheel_unloading": 0.14382930754239132
+      }
+    },
+    "r0_candidate": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "722a9508f1e96721823305d6d3a513e22f9e0c45bf62fc741c621721bd56a550",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 1768,
+      "proof": "825d0e57fde720f6581b5f5449248ae12795ca88bf17501b1b58d1048cbf13c8",
+      "metrics": {
+        "body_y_rms_m_s2": 0.04483393193006355,
+        "body_z_rms_m_s2": 0.014153399490502736,
+        "flange_proxy_peak_kn": 0,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.25,
+        "primary_travel_peak_mm": 7.564919377804441,
+        "roll_peak_mrad": 9.463135979144793,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 20.29876107726325,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 1.8197472224451887,
+        "tread_y_over_q": 0.034619721554851005,
+        "uncompensated_body_peak_m_s2": 0.10974622004942625,
+        "wheel_normal_max_kn": 60.982570389271935,
+        "wheel_normal_min_kn": 46.20757248946123,
+        "wheel_unloading": 0.13938610356426473
+      }
+    },
+    "r0_event": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "b4979f39fc7e4d34e20c256a80d893914ee112978d4c7ebd690f090ecc6ce95b",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 2,
+      "proof": "bc3dc508b437535fac2a1571ce6a79f2105f7862cc79a1544a0a71e4dcdc337a"
+    },
+    "r0_pareto": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "74bb6fbbca6fc8bcf25daa05fc2ea9ad72bc46ec768aea283d862dd11053c357",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 2,
+      "proof": "e7d0bb7fbb41f62596e9afc032e1a1836dabb8db26bec34aea5f15bdc2d93541"
+    },
+    "r0_quality": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "e5539ab3e058b9f245af88d53b04bf69e4e26706f284d2d503d36a31b2a7275b",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 1,
+      "proof": "96972121f8e235c39def8aead4ff6891c5771e8de2e0783cd2c2a995fbcbbe71"
+    },
+    "r0_report": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "8521502aaf68fef3d94919fbbd804a888cf7c903206cfcba1fb6927aaa79af94",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 0,
+      "proof": "d4a5422de3444ada1810e2837989d65036a5ce45500a61b8628a92464eca6532"
+    },
+    "r6_report": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "c2479e91bef3e107fc255be5e7c9b7b21861fc108a547b8078eee26ed75728ce",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 0,
+      "proof": "2ef135c7bf7af7c71f9b891ceb6d81a8623a9d035794048257b75b51bd18646c"
+    },
+    "r6_tolerances": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "c6d5ba3c3137bbcf77d5a9f2be25979c6e396b4bd0cc1947daeb3166d6797e95",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 0,
+      "proof": "e4d1696621422ede3393f52b56e4515d86d91a6c5373d92861b13f5a89bf8d99",
+      "metrics": {
+        "body_y_rms_m_s2": 4.815012069614433e-10,
+        "body_z_rms_m_s2": 3.5102695403188555e-10,
+        "passed": true,
+        "secondary_travel_peak_mm": 2.2858870352138183e-10,
+        "tolerances": {
+          "rms_tolerance_m_s2": 0.0001,
+          "travel_tolerance_mm": 0.02,
+          "unloading_tolerance": 0.001
+        },
+        "wheel_unloading": 1.4156491987549202e-06
+      }
+    },
+    "r6_verify": {
+      "status": "done",
+      "execution": {
+        "context_sha256": "5fcffa3ee1aab29fcd7d962d0cd3ec610269a644f834b7addfa9d3de41dbcbc0",
+        "input_sha256": "2285ac21b15b4cd534f9f8a4b1adc3c30ca57dd69b0c176d700e71c30e9601ee",
+        "protocol": "rail.workbench.v1",
+        "python": "3.13.15"
+      },
+      "elapsed_ms": 3293,
+      "proof": "0bd8c93bbcb4b253fe382b45f8eb2419218e2660bc18c8e4b348fea93482e5d5",
+      "metrics": {
+        "body_y_rms_m_s2": 0.04483393144856234,
+        "body_z_rms_m_s2": 0.014153399139475782,
+        "flange_proxy_peak_kn": 0,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.25,
+        "primary_travel_peak_mm": 7.564919296475557,
+        "roll_peak_mrad": 9.46313597904561,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 20.298761077034662,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 1.8197472798726835,
+        "tread_y_over_q": 0.034619370512613455,
+        "uncompensated_body_peak_m_s2": 0.10974622004942625,
+        "wheel_normal_max_kn": 60.98263740541551,
+        "wheel_normal_min_kn": 46.207648497661,
+        "wheel_unloading": 0.13938468791506597
+      }
+    }
+  }
+}

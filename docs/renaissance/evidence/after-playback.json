@@ -1,0 +1,150 @@
+{
+  "scope": "headless Edge, 1366x768 teaching playback; captured canvas frames and post-GC page metrics",
+  "cycles": 6,
+  "tests": [
+    {
+      "mode": "native",
+      "before": {
+        "heap_used_bytes": 29099080,
+        "cpu_task_seconds": 1.411907,
+        "documents": 3,
+        "nodes": 2631,
+        "jsEventListeners": 720
+      },
+      "samples": {
+        "renderer": "default",
+        "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "seconds": 12.002399999976157,
+        "submitted": 2059,
+        "captured": 1824,
+        "p50_ms": 5.599999999999909,
+        "p95_ms": 11.199999999999818,
+        "p99_ms": 16.699999999999818,
+        "triangles": 44644,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 171,
+          "textures": 3
+        },
+        "draw_calls": 171,
+        "load_ms": 265
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31445020,
+          "cpu_task_seconds": 9.140733,
+          "documents": 3,
+          "nodes": 2386,
+          "jsEventListeners": 581
+        },
+        {
+          "heap_used_bytes": 32352464,
+          "cpu_task_seconds": 9.832162,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 32640716,
+          "cpu_task_seconds": 10.602078,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 33277400,
+          "cpu_task_seconds": 11.360461,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 33317584,
+          "cpu_task_seconds": 12.057448,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 33604432,
+          "cpu_task_seconds": 12.825426,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        }
+      ]
+    },
+    {
+      "mode": "software",
+      "before": {
+        "heap_used_bytes": 27817988,
+        "cpu_task_seconds": 1.721988,
+        "documents": 3,
+        "nodes": 2358,
+        "jsEventListeners": 578
+      },
+      "samples": {
+        "renderer": "software",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "seconds": 12.006199999988079,
+        "submitted": 343,
+        "captured": 342,
+        "p50_ms": 33.40000000000009,
+        "p95_ms": 50.099999999999454,
+        "p99_ms": 50.100000000000364,
+        "triangles": 44644,
+        "checkpoints": [],
+        "renderer_resources": {
+          "geometries": 200,
+          "textures": 3
+        },
+        "draw_calls": 32,
+        "load_ms": 270
+      },
+      "after_each_unmount": [
+        {
+          "heap_used_bytes": 31561864,
+          "cpu_task_seconds": 7.788847,
+          "documents": 3,
+          "nodes": 2386,
+          "jsEventListeners": 581
+        },
+        {
+          "heap_used_bytes": 32225800,
+          "cpu_task_seconds": 8.786904,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 32512464,
+          "cpu_task_seconds": 10.073472,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 32970708,
+          "cpu_task_seconds": 11.295587,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 33161516,
+          "cpu_task_seconds": 12.499509,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        },
+        {
+          "heap_used_bytes": 33342932,
+          "cpu_task_seconds": 13.711889,
+          "documents": 3,
+          "nodes": 2279,
+          "jsEventListeners": 545
+        }
+      ]
+    }
+  ]
+}
