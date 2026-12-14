@@ -85,7 +85,6 @@ def render():
         st.session_state["vibration_source"] = "历史运行批次"
     clear_context(st.session_state, "vibration")
     page_title("振动与平稳性分析")
-    st.caption("智能分析工作台 / 数据与参数 → 计算结果 → 证据与报告")
     st.info("探索性振动分析 · 提供未加权指标，不输出标准舒适等级、故障诊断或运行安全结论。")
     try:
         signal_libraries()

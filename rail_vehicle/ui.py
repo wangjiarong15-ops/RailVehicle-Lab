@@ -116,10 +116,7 @@ def apply_design():
     [data-testid="stMainBlockContainer"] :is(h1,h2) {padding-block:.25rem .5rem;font-weight:650}
     .st-key-rv-home-kpis {border-block:1px solid var(--rv-line);padding:.4rem 0}
     .st-key-rv-home-kpis [data-testid="stMetricValue"] {font-size:1.7rem}
-    .st-key-rv-home-kpis [data-testid="stColumn"] + [data-testid="stColumn"] {border-left:1px solid var(--rv-line)}
-    @media(prefers-reduced-motion:no-preference){
-      [data-testid="stButton"] button, .st-key-rv-navigation summary {transition:background-color .14s ease,color .14s ease}
-    }
+    .st-key-rv-home-kpis [data-testid="stColumn"] + [data-testid="stColumn"] {border-left:1px solid var(--rv-line);padding-left:.85rem}
     @media(max-width:640px){
       [data-testid="stMainBlockContainer"] {padding-inline:1rem}
       [data-testid="stHeading"] h1 {font-size:1.6rem}

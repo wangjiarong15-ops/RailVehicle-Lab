@@ -12,7 +12,7 @@ from rail_vehicle.analysis_history import SOURCES, source_kind, threshold_label,
 from rail_vehicle.pages.bogie_link import batch_replay_button, event_replay_button
 from rail_vehicle.pages.data_workflow import WORKBENCH_SOURCE, analysis_button, import_button, open_analysis
 from rail_vehicle.pages.demo_center import render_walkthrough
-from rail_vehicle.ui import (ANALYSIS, ANOMALIES, REPORT, COPILOT, SIMULATION, VALIDATION, ANALYSIS_MODE, navigate, plot_chart, page_title, kpi,
+from rail_vehicle.ui import (ANALYSIS, ANOMALIES, REPORT, COPILOT, SIMULATION, VALIDATION, ANALYSIS_MODE, navigate, plot_chart, page_title,
                              chart_container, empty_state, data_table, source_caption, light_theme_active)
 from rail_vehicle.dashboard_chart import (dashboard_chart, dashboard_events, display_timestamp, sample_label,
                                          DASHBOARD_POINT_LIMIT, DISPLAY_TIMEZONES, EVENTS_PER_PAGE, HOME_PLOT_CONFIG)
@@ -69,8 +69,8 @@ def render():
             ("vehicle_count", "batch_count", "sample_count"), ("数据库车辆档案", "已成功导入", "数据库完整计数")):
         value = f"{data[key]:,}{' 点' if key == 'sample_count' else ''}" if data else "—"
         column.metric(title, value, help=detail if data else "无可用数据库统计")
-    kpi(columns[3], "统计异常区段", len(anomalies["events"]) if anomalies else "—",
-        f"最近车辆/批次 · {threshold_label(threshold)} · |a| > {threshold:g} m/s²")
+    columns[3].metric("统计异常区段", len(anomalies["events"]) if anomalies else "—",
+                      help=f"最近车辆/批次 · |a| > {threshold:g} m/s²")
     left, right = st.columns([3, 1])
     with left:
         with chart_container("rv-panel-trend"):
@@ -90,7 +90,8 @@ def render():
                 source_column, event_column = st.columns([3, 2], vertical_alignment="bottom")
                 with source_column:
                     st.caption(f"{preview['vehicle_code']} · 批次 #{preview['batch_id']} · {SOURCES[kind]} · "
-                               f"{preview['sample_count']:,} 个采样点 · {timezone_name}")
+                               f"{preview['sample_count']:,} 个采样点 · {timezone_name} · {threshold_label(threshold)}"
+                               + (f"（{threshold:g} m/s²）" if threshold != 1 else ""))
                 selected = event_column.selectbox("高亮区段", [None, *(index for index, _ in visible)],
                                                   format_func=lambda n: "请选择区段" if n is None else f"#{n}",
                                                   key=f"home_event_{preview['vehicle_id']}_{preview['batch_id']}_{threshold}_{event_page}") if visible else None

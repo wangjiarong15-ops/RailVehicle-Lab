@@ -697,7 +697,9 @@ def _render_dynamics_analysis(*, demo: bool = False, view=ANALYSIS,
                                    color="green" if verified_standard else "orange")
     else:
         parameter_columns[0].caption(f"{threshold_label(threshold)} · 当前批次无已核验标准限值")
-    if not review and replay_scope:
+    if view == REPORT:
+        parameter_columns[1].caption("导出当前范围 · 调整采样或阈值后请重新生成")
+    elif not review and replay_scope:
         parameter_columns[1].caption(f"当前范围：{format_evidence_timestamp(selected_start)} — "
                                      f"{format_evidence_timestamp(selected_end)}")
     elif not review:
@@ -1100,7 +1102,8 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
                         ai_payload, ai_selection, *, demo):
     from rail_vehicle.engineering_intake import report_provenance
     with st.container(key="rv-panel-report", gap="small"):
-        st.subheader("导出分析报告")
+        title, generate_slot, download_slot = st.columns([3, 2, 2], vertical_alignment="center")
+        title.subheader("导出分析报告")
         metrics = st.columns(3)
         metrics[0].metric("平均速度", f"{result['speed']['mean']:.2f} km/h")
         for column, axis, name in zip(metrics[1:], ("lateral_accel", "vertical_accel"), ("横向", "垂向")):
@@ -1149,7 +1152,7 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
         st.caption(f"超阈值观测 {result['threshold']['either']['count']:,} 行（按行去重） · "
                    f"通道超阈 {len(anomaly_result['points']):,} 次。")
         st.caption(f"超阈规则：加速度绝对值大于 {threshold:g} m/s²。")
-        st.caption("仅附入范围与证据均匹配的 AI 解读。规则变化后请重新生成。")
+        st.caption("仅附入范围与证据均匹配的 AI 解读。")
         report_state_key = "demo_analysis_report_key" if demo else "analysis_report_key"
         report_pdf_key = "demo_analysis_report_pdf" if demo else "analysis_report_pdf"
         current_ai_pdf_fingerprint = (
@@ -1158,7 +1161,7 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
             and current_ai_result.get("status") == "available"
             else "no-ai-result"
         )
-        generate = st.button("生成 PDF 分析报告", type="primary",
+        generate = generate_slot.button("生成 PDF 分析报告", type="primary", width="stretch",
                              key="demo_generate_analysis_report" if demo else "generate_analysis_report")
         report_key = selection_fingerprint({
             "analysis": ai_payload, "selection": ai_selection,
@@ -1217,8 +1220,8 @@ def _render_report_view(vehicles, selected_vehicle, vehicle_id, batch_id, batche
                 character for character in selected_vehicle_code
                 if character.isalnum() or character in "-_"
             ) or "vehicle"
-            st.download_button(
-                "下载 PDF 报告",
+            download_slot.download_button(
+                "下载 PDF 报告", width="stretch",
                 data=st.session_state[report_pdf_key],
                 file_name=f"rail_vehicle_report_{safe_vehicle_code}_batch_{batch_id}.pdf",
                 mime="application/pdf",
@@ -1445,7 +1448,7 @@ def render(*, view=ANALYSIS) -> None:
     page_title("阈值超限复核" if view == ANOMALIES else view, {
         ANALYSIS: "查看当前范围的速度、横向与垂向加速度曲线及统计。",
         ANOMALIES: "按阈值核查超阈区段和原始观测，定位到三维回放。",
-        REPORT: "确认车辆、范围与报告内容，再生成和下载 PDF。",
+        REPORT: "核对数据与指标，生成 PDF。",
     }[view], primary=True)
     control = "workbench_source_control"
     st.session_state[control] = st.session_state.get(WORKBENCH_SOURCE, "history")

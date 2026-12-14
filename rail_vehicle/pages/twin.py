@@ -346,7 +346,20 @@ def _research_report(report,public):
     st.subheader("工程任务结果")
     st.caption(f"{SOURCES[report['source']]} · {report['evidence_id']}")
     if fit["identified"]:
-        st.success(f"独立验证归一化 RMSE {format_number(fit['baseline_normalized_rmse'])} → {format_number(fit['validation_normalized_rmse'])}")
+        baseline, fitted = fit["baseline_normalized_rmse"], fit["validation_normalized_rmse"]
+        message = f"独立验证归一化 RMSE {format_number(baseline)} → {format_number(fitted)}"
+        if fitted < baseline:
+            st.success(message)
+        else:
+            st.warning(message + " · 留出工况未改善，不宜据此更新参数。")
+        with st.expander("各通道留出误差 · 校准前后"):
+            rows = []
+            for name, prior in fit["validation_baseline"].items():
+                after = fit["validation_fitted"][name]
+                label, unit = CHANNELS[name][:2]
+                rows.append({"通道": label, "单位": unit, "基线 RMSE": prior["rmse"],
+                             "校准 RMSE": after["rmse"], "基线 MAE": prior["mae"], "校准 MAE": after["mae"]})
+            data_table(rows, hide_index=True)
         intervals=fit["conditional_95_interval"]
         data_table([{"参数":VARIABLES[k][0],"估计 SI":v,**({"局部 95% 下限":intervals[k][0],
                        "局部 95% 上限":intervals[k][1]} if intervals else {})}
