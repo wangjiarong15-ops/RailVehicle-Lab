@@ -556,6 +556,8 @@ def render(public):
                 s.pop("cp_measurement_evidence", None)
                 st.rerun()
     if not public:
+        if task := s.pop("damper_open", None):
+            s.update(cp_mode_ix="工程研究", ix_select_task=task)
         s.setdefault("cp_mode_ix", "对话")
         st.segmented_control("AI 助手工作区", ("对话", "工程研究"), key="cp_mode_ix",
                              label_visibility="collapsed")
@@ -808,6 +810,8 @@ def render(public):
             st.caption(f"{config.provider} · {config.model}" if config else
                        "离线工具 · 可查工程资料、观察部件或试算悬挂响应。分析运行记录时再连接批次。")
             typed = st.chat_input(placeholder, key="cp_input", max_chars=1200)
+        if not public and st.button("研究二系减振器阻尼下降 30%", icon=":material/experiment:"):
+            prompt = "研究二系垂向减振器阻尼下降30%对车辆振动的影响"
         with st.container(horizontal=True, gap="xsmall"):
             for i, (label, instruction, icon) in enumerate(QUICK):
                 if not data and i in (0, 3):
@@ -882,6 +886,14 @@ def render(public):
         with control_slot.container():
             copilot_panel(allow_approval=not prompt)
     if prompt:
+        from rail_vehicle import damper_study
+        if not public and damper_study.accepts(prompt):
+            from rail_vehicle.pages.damper_study import start
+            try:
+                start(prompt, project_context)
+            except (ValueError, sqlite3.Error) as exc:
+                st.warning(str(exc) if isinstance(exc, ValueError) else "任务存储暂不可用。")
+            return
         if (not public and (s.get("cp_condition_review") or s.get("cp_measurement_evidence"))
                 and any(word in prompt for word in ("复算", "复核", "重算"))
                 and any(word in prompt for word in ("监测窗口", "振动记录", "监测证据", "实测记录"))):

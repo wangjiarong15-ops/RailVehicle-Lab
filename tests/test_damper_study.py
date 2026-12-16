@@ -39,3 +39,13 @@ def test_damper_solve_and_independent_replay():
         assert run["case"]["primary_left"]["damping_ns_m"] == 12500
         assert out["metrics"]["body_z_rms_m_s2"] == pytest.approx(np.sqrt(np.mean(np.asarray(run["ddq"])[:, 1]**2)))
     assert not np.allclose(results["r0_base"]["response"]["mount_z_m"], results["r0_worn"]["response"]["mount_z_m"])
+
+
+def test_sweep_rejects_mixed_conditions_and_false_replication():
+    from rail_vehicle.pages.damper_study import is_sweep
+
+    for index, key, value in [(1, "speed_m_s", 28.), (4, "accuracy", "standard"), (4, "ratio", .95)]:
+        steps = validate(plan(parse("一系横向减振器衰退20%")))
+        assert is_sweep(steps)
+        steps[index]["args"][key] = value
+        assert not is_sweep(steps)

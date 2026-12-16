@@ -8,6 +8,7 @@ import zlib
 import streamlit as st
 
 from rail_vehicle.ai.config import AIConfig
+from rail_vehicle.pages import damper_study
 from rail_vehicle.ai.provider import AIProviderUnavailable
 from rail_vehicle.copilot.planning import planning_client
 from rail_vehicle.workbench_planning import COMPLETION_TOKENS, cloud_proposal, local_proposal
@@ -45,6 +46,15 @@ def _pdf(record, proof):
     lines = [record["title"], f"任务 {record['id']} · {STATUS[record['status']]}"]
     if _synthetic_task(record):
         lines.insert(0, SYNTHETIC_BADGE)
+    if steps := damper_study.latest(record, proof):
+        conclusion, rows, _ = damper_study.findings(steps, proof)
+        args = steps[0]["args"]
+        lines += ["教学仿真 · 3 s / 100 Hz · 双侧同步 · 按以下已批准参数执行",
+                  f"{damper_study.TRACKS[args['track']]} · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
+                  f"刚度 {args['stiffness']:.1%}" + ("" if args["track"]=="straight" else f" · 半径 {args['radius_m']:g} m"),
+                  conclusion]
+        for row in rows:
+            lines.append("  ".join(f"{k} {v:.5g}" if isinstance(v, float) else f"{k} {v}" for k,v in row.items()))
     for step in record["steps"]:
         if step["id"] in proof:
             item = proof[step["id"]]
@@ -88,13 +98,17 @@ def _live(identifier, total):
 
     with get_connection() as db:
         record = db.execute("SELECT status,control,heartbeat FROM workbench_jobs WHERE id=?",(identifier,)).fetchone()
-        done = db.execute("SELECT count(*) FROM workbench_results WHERE job_id=?",(identifier,)).fetchone()[0]
+        history = db.execute("SELECT step_id FROM workbench_results WHERE job_id=? ORDER BY rowid",
+                             (identifier,)).fetchall()
+        done = len(history)
     if record["status"] not in ("queued","running"):
         st.rerun()
     if record["status"]=="running" and time()-record["heartbeat"]>LEASE:
         recover()
         st.rerun()
     st.progress(done/max(1,total),text=f"{STATUS[record['status']]} · 已保存 {done}/{total} 个步骤")
+    if history:
+        st.caption("已写入本机证据库 · " + " → ".join(row[0] for row in history))
     a,b,c = st.columns(3)
     if a.button("暂停任务",disabled=bool(record["control"])):
         update(identifier,"pause")
@@ -189,6 +203,11 @@ def _draft(record, proof, config):
     if pending and pending[0]==identifier:
         _,origin,steps = pending
         st.subheader("待审批结构化计划")
+        if origin == "local" and damper_study.is_sweep(steps):
+            damper_study.preview(identifier, steps)
+            args = steps[2]["args"]
+            st.caption(f"待批准 · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
+                       f"刚度 {args['stiffness']:.1%} · 末组阻尼 {args['ratio']:.1%}")
         st.dataframe([{"步骤":s["id"],"工具":TOOLS[s["tool"]].title,"参数":serialize(s["args"]),
                        "依赖":"、".join(s["depends"]),"成本":TOOLS[s["tool"]].cost}
                       for s in steps],hide_index=True)
@@ -317,6 +336,7 @@ def render(work, config):
                     update(identifier,"resume")
                     dispatch()
                     st.rerun()
+            damper_study.render_results(record,proof)
             _result(record,proof)
             if record["status"] in ("draft","review"):
                 _draft(record,proof,config)

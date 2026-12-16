@@ -466,6 +466,13 @@ def render(public):
     choices=["虚构试验"] if public else ["虚构试验","工程记录","历史批次"]
     if s["twin_source"] not in choices:
         s["twin_source"]="虚构试验"
+    if not public and s.get("damper_twin"):
+        if s["twin_section"] == "阻尼对照":
+            from rail_vehicle.pages.damper_study import twin_panel
+            st.button("切换至观测与回放", on_click=s.update, kwargs={"twin_section":"观测与回放"})
+            twin_panel(s["damper_twin"])
+            return
+        st.button("查看最近阻尼对照", on_click=s.update, kwargs={"twin_section":"阻尼对照"})
     source=st.radio("记录来源",choices,key="twin_source",horizontal=True)
     sections=("观测与回放","工程优化中心","审批与任务") if public else (
         "观测与回放","工程优化中心","审批与任务","在线采集与状态估计")

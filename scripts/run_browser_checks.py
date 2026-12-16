@@ -42,6 +42,7 @@ SUITES = {
     "suspension-control": "check_suspension_control_browser.cjs",
     "evolution-vii": "check_evolution_vii_browser.cjs",
     "evolution-viii": "check_evolution_viii_browser.cjs",
+    "ai-native": "check_native_lab_browser.cjs",
     "evolution-ix": "check_evolution_ix_browser.cjs",
     "evolution-ix-cloud": "check_evolution_ix_browser.cjs",
     "evolution-x": "check_evolution_x_browser.cjs",
