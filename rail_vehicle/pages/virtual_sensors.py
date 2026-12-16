@@ -256,6 +256,8 @@ def _evidence(session):
     inputs = {"recording_sha256": checksum, "source": replay.source, "estimator": ESTIMATOR, "watermark_ticks": replay.filter.lag,
               "processed_frames": len(replay.filter.rows), "solution": session.get("solution", {}).get("evidence_id"),
               "seed": session.get("seed")}
+    if "study" in session:
+        inputs["study"] = session["study"]
     if "add_noise" in session:
         inputs["add_noise"] = session["add_noise"]
     return {"evidence_id": digest(inputs), "inputs": inputs, "sensors": [asdict(spec) for spec in specs],
@@ -267,12 +269,24 @@ def _evidence(session):
 def render():
     page_title("虚拟传感器与实时孪生", "可选噪声、因果状态估计、传感器可观测性与同步回放。", primary=True)
     st.info("合成验证使用 31 自由度真值评分。历史或外部数据仅使用登记观测，真实列车在线性能尚待验证。")
-    _setup()
     state = st.session_state
+    study = (state.get("xv_session") or {}).get("study")
+    if study:
+        with st.expander("新建独立试验或导入其他记录"):
+            _setup()
+    else:
+        _setup()
     if not (session := state.get("xv_session")):
         return
+    if source := session.get("study"):
+        if source["project"] != state.get("x_project"):
+            st.warning("传感器回放绑定了另一工程，请切回原工程或新建试验。")
+            return
+        st.caption(f"来源 · 阻尼对照 {source['job'][:10]} / {source['step']} · RK45 · {session['base'].speed_m_s:g} m/s")
+        st.button("返回阻尼研究", on_click=navigate, args=(COPILOT,), kwargs={"damper_open":source["job"]})
     if "add_noise" in session:
-        st.caption("合成观测 · " + ("已叠加模拟测量噪声" if session["add_noise"] else "未注入随机测量噪声"))
+        st.caption("合成观测 · " + ("已叠加模拟测量噪声" if session["add_noise"] else "未注入随机测量噪声") +
+                   " · 恒速模型未求解纵向加速度，X 通道基值设为 0。频率低于 100 Hz 时按点抽样，存在混叠风险。")
     replay = session["replay"]
     label = {"simulated":"仿真生成", "declared_field":"声明实测 · 待核验", "declared_test":"声明试验 · 待核验",
              "unknown":"来源未确认"}[replay.source]
@@ -358,3 +372,46 @@ def copilot_run(session, bound, prompt):
         output = {"observability": observability(specs), "frames": len(replay.filter.rows),
                   "metrics": score(replay.filter.rows, session["truth"]) if "truth" in session else None}
     return {"evidence_id": current["evidence_id"], "input": prompt, "result": output}
+
+
+def study_stream(solution, base, layout, rate, noisy, seed=2026):
+    """Sample the RK45 endpoint. Only time-stamped packets go to the estimator."""
+    from rail_vehicle.nonlinear_vehicle import read_case
+
+    config = {k:solution[k] for k in ("schema","model","source","case")}
+    if (read_case(json.dumps(config)) != base or solution["solver"]["method"] != "RK45"
+            or not np.array_equal(solution["time_s"], np.arange(len(solution["q"]))/HZ)):
+        raise ValueError("复算参数、积分器或采样时钟与研究记录不一致。")
+    specs = tuple(Sensor(name, rate) for name in LAYOUTS[layout])
+    truth = reference_values(solution)
+    packets = virtual_packets(truth, specs, seed, add_noise=noisy)
+    return Replay(specs, packets, len(solution["time_s"])-1, "simulated"), truth
+
+
+def study_handoff(record, steps, proof):
+    from rail_vehicle.damper_study import case_for
+    from rail_vehicle.ui import VIRTUAL_SENSORS
+
+    endpoint, check = (proof[s["id"]] for s in steps[4:6])
+    if not check["output"]["metrics"]["passed"]:
+        st.warning("复算未通过，暂停生成传感器观测。")
+        return
+    with st.popover("转入虚拟传感器"):
+        st.caption("从末组 RK45 响应重采样，接收后可查看七项状态估计与误差。")
+        layout = st.selectbox("安装方案", tuple(LAYOUTS), index=2, format_func=LAYOUT_LABELS.get)
+        rate = st.selectbox("观测采样频率（Hz）", (20,25,50,100), index=2)
+        noisy = st.checkbox("叠加模拟测量噪声（固定种子 2026）")
+        allow = not st.session_state.get("xv_session") or st.checkbox("替换当前会话的传感器回放")
+        if st.button("生成并打开观测", disabled=not allow):
+            base = case_for(steps[4]["args"])
+            solution = endpoint["output"]["response"]
+            try:
+                replay, truth = study_stream(solution, base, layout, rate, noisy)
+            except ValueError as exc:
+                st.error(str(exc))
+                return
+            source = {"job":record["id"], "step":steps[4]["id"], "receipt":endpoint["proof"],
+                      "project":(record["context"].get("engineering") or {}).get("project")}
+            _bind(replay, solution=solution, truth=truth, base=base, seed=2026, add_noise=noisy, study=source)
+            navigate(VIRTUAL_SENSORS)
+            st.rerun()

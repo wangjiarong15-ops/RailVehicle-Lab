@@ -33,6 +33,11 @@ def parse(text, defaults=None):
         config["track"] = "curve"
     if "曲线" in text and "直线" in text:
         raise ValueError("请选择一种线路。")
+    # A single-side change or a different excitation is not part of this design.
+    if re.search(r"左侧|右侧|左边|右边|单侧|失效|不对称|单边|左轮|右轮", text):
+        raise ValueError("该实验只支持双侧同步变化。单侧衰退请在轮轨故障注入实验中设置。")
+    if re.search(r"\d\s*(?:mm|cm|km(?!/?h)|毫米|厘米|公里(?!/小时))", text):
+        raise ValueError("半径以米输入，速度请标明 m/s 或 km/h。")
     remaining = text
 
     def extract(pattern, key, convert):
@@ -54,14 +59,15 @@ def parse(text, defaults=None):
             lambda value, m: value / 100 if m[2] == "%" else value)
     extract(NUMBER + r"\s*%", "loss",
             lambda value, m: round(1-value/100 if any(w in m.string[:m.start()] for w in ("降至","下降到","降低到")) else value/100, 6))
-    if ("刚度" in remaining and "%" in text) or re.search(r"\d", remaining) or "失效" in text or "单侧" in text:
+    if ("刚度" in remaining and "%" in text) or re.search(r"\d", remaining):
         raise ValueError("请核对参数和单位。示例：二系垂向阻尼下降 30%，72 km/h，半径 450 m，车体 32 t，刚度 100%。")
     return config
 
 
 def case_for(args):
     route = template(args["track"], args["radius_m"])
-    case = vary(WheelRailCase(route=route, speed_m_s=args["speed_m_s"]), "load", args["mass_kg"]/32000.)
+    nominal = WheelRailCase(route=route, speed_m_s=args["speed_m_s"])
+    case = vary(nominal, "load", args["mass_kg"]/nominal.vehicle.body_mass_kg)
     stage = args["stage"]
     if args["axis"] == "lateral":
         case = vary(case, stage+"_k", args["stiffness"])
@@ -145,7 +151,7 @@ def is_sweep(steps):
 
 def followup(question, previous, proof):
     """Adapt only a verified single-variable sweep. Never pool responses across speeds."""
-    prior = previous[-8:]
+    prior = expanded(previous[-8:], previous)
     if not is_sweep(prior):
         return None
     target = prior[2]["args"]

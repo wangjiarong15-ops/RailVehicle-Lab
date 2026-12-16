@@ -479,6 +479,10 @@ def render(public):
     control_slot = st.empty() if not public and (
         s.get("cp_control_plan") or s.get("cp_control_result") or s.get("cp_control_review")
     ) else None
+    sensor_study = (s.get("xv_session") or {}).get("study")
+    if sensor_study and sensor_study["project"] != s.get("x_project"):
+        s.pop("cp_virtual_sensors", None)
+        s.pop("cp_virtual_result", None)
     if not public and (virtual := s.get("cp_virtual_sensors")):
         from rail_vehicle.ui import VIRTUAL_SENSORS
 

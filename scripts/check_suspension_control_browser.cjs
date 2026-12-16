@@ -53,6 +53,8 @@ async function main() {
     await stroke.fill("10");
     await stroke.press("Enter");
     await page.getByText(/筛选约束已改变/).waitFor();
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
+    await page.locator('[data-stale="true"]').first().waitFor({state:"detached"});
     assert.equal(await button("整车复算并对照独立工况").count(),0);
     await button("在 AI 助手中复核控制试验").click();
     await page.getByText(report.evidence_id,{exact:true}).waitFor();

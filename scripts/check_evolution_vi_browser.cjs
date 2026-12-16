@@ -125,7 +125,11 @@ async function audit(browser,width,height,theme) {
       await button(page,"连接或恢复").click();
       await page.getByText("已结束",{exact:true}).waitFor({timeout:80000});
       assert.equal(await progress.innerText(),"320 / 320");
-      await page.getByText(/滤波位移/).waitFor();
+      // A final fragment can briefly coexist with its previous estimate. Check the final tick
+      // and verify only one reading survives the render before seeking.
+      await page.getByText(/^6\.38 s · 滤波位移/).waitFor();
+      await page.locator('[data-stale="true"]').first().waitFor({state:"detached"});
+      assert.equal(await page.getByText(/滤波位移/).count(),1);
       const seek=page.getByRole("slider",{name:"回放采样点"});
       await seek.focus();
       await seek.press("Home");

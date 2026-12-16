@@ -10,11 +10,14 @@ const heading = (page,name) => page.getByRole("heading",{name,exact:true});
 const nav = (page,name) => page.getByTestId("stSidebar").getByRole("button",{name,exact:true});
 const native = process.env.RAIL_IX_NATIVE==="1";
 
-async function archive(page) {
+async function archive(page,filename) {
   const ready=page.waitForEvent("download");
   await button(page,"导出研究证据 JSON").click();
   const data=await ready;
-  return JSON.parse((await readFile(await data.path())).toString());
+  // Preserve Python float tokens and negative zeros for independent receipt verification.
+  const bytes=await readFile(await data.path());
+  if(filename)await writeFile(resolve(output,filename),bytes);
+  return JSON.parse(bytes);
 }
 
 async function prepare(page,theme) {
@@ -31,7 +34,7 @@ async function prepare(page,theme) {
   const browser=await chromium.launch({executablePath:process.env.RAIL_BROWSER_PATH,
     args:native?[]:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   const page=await browser.newPage({viewport:{width:1366,height:768},acceptDownloads:true});
-  const shot=name=>page.screenshot({path:resolve(output,name+".png")});
+  const shot=name=>page.screenshot({animations:"disabled",path:resolve(output,name+".png")});
   page.setDefaultTimeout(22000);
   try {
     await prepare(page,"dark");
@@ -40,17 +43,21 @@ async function prepare(page,theme) {
     await chat.fill("研究减振器阻尼下降对车辆振动的影响");
     await chat.press("Enter");
     await heading(page,"待审批结构化计划").waitFor();
+    const edit=page.getByText("调整工况参数",{exact:true});
+    await edit.click();
     await page.getByRole("spinbutton",{name:"速度（m/s）",exact:true}).fill("24");
     await button(page,"更新试验计划").click();
     await page.getByText(/待批准 · 24 m\/s/).waitFor();
+    if(await page.getByRole("spinbutton",{name:"速度（m/s）",exact:true}).isVisible()) await edit.click();
+    await page.getByRole("spinbutton",{name:"速度（m/s）",exact:true}).waitFor({state:"hidden"});
+    await button(page,"批准并加入本地队列").evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
     await shot("approval");
     await button(page,"批准并加入本地队列").click();
     const replay=button(page,"同步回放基线与衰退工况");
     await replay.waitFor({timeout:140000});
     await heading(page,"阻尼对照实验").evaluate(el=>el.scrollIntoView({block:"start"}));
     await shot("result");
-    const data=await archive(page);
-    await writeFile(resolve(output,"proof.json"),JSON.stringify(data));
+    const data=await archive(page,"proof.json");
     const tools=data.tools;
     const a=tools.r0_base.output.response, b=tools.r0_worn.output.response;
     assert.equal(a.solver.method,"DOP853");
@@ -144,14 +151,13 @@ async function prepare(page,theme) {
     await page.getByText(/待批准 · 25 m\/s · 30000 kg/).waitFor();
     await button(page,"批准并加入本地队列").click();
     await page.getByText(/待复核 · 2\/4 轮/).waitFor({timeout:140000});
-    const revised=await archive(page);
+    const revised=await archive(page,"revision.json");
     assert.deepEqual(revised.tools.r0_base,tools.r0_base);
     const next=revised.tools.r8_worn.output.response;
     assert.equal(next.case.speed_m_s,25);
     assert.equal(next.case.vehicle.body_mass_kg,30000);
     assert(revised.tools.r8_verify.output.metrics.passed);
     assert.notEqual(a.configuration_sha256,next.configuration_sha256);
-    await writeFile(resolve(output,"revision.json"),JSON.stringify(revised));
     const followup=page.waitForEvent("download");
     await button(page,"导出工程任务 PDF").click();
     const updated=await readFile(await (await followup).path());
@@ -164,6 +170,25 @@ async function prepare(page,theme) {
     assert.equal(+await root.getAttribute("data-wheelrail-station"),next.station_m[200][0]);
     await root.scrollIntoViewIfNeeded();
     await shot("revised");
+    await button(page,"转入虚拟传感器").click();
+    await button(page,"生成并打开观测").click();
+    await page.getByText(/来源 · 阻尼对照 .*r8_repeat · RK45 · 25 m\/s/).waitFor();
+    await button(page,"接收或恢复实时播放").click();
+    await page.getByText("301 / 301",{exact:true}).waitFor();
+    const estimate=page.waitForEvent("download");
+    await button(page,"下载状态估计证据").click();
+    const sensorBytes=await readFile(await (await estimate).path());
+    const log=JSON.parse(sensorBytes);
+    const receipt=revised.tools.r8_repeat;
+    assert.equal(log.inputs.study.receipt,receipt.proof);
+    assert.equal(log.inputs.solution,receipt.output.response.evidence_id);
+    assert.equal(log.inputs.add_noise,false);
+    assert.equal(log.history[162].observations.body_accel_z,receipt.output.response.ddq[162][1]);
+    assert(!("body_accel_z" in log.history[163].observations));
+    await writeFile(resolve(output,"sensor.json"),sensorBytes);
+    await shot("sensor");
+    await button(page,"返回阻尼研究").click();
+    await replay.waitFor();
     assert.equal(await page.getByTestId("stException").count(),0);
     console.log("OK: approved study, alternate integrator, twin and report");
   } catch (e) {

@@ -25,23 +25,24 @@ def preview(task, steps):
     st.caption("教学仿真 · 左右同步调整 · 固定其余条件 · 3 s / 100 Hz · 垂向同时缩放线性和二次阻尼")
     st.write(" → ".join(f"阻尼 {s['args']['ratio']:.1%}" for s in steps[:3]) +
              " → 约束筛选 → 末组 RK45 核验 → 双视窗 → 报告")
-    with st.form("damper_edit_" + task):
-        left, center, right = st.columns(3)
-        speed = left.number_input("速度（m/s）", 5., 55., float(args["speed_m_s"]))
-        mass = center.number_input("车体质量（kg）", 24000., 40000., float(args["mass_kg"]), step=500.)
-        radius = right.number_input("曲线半径（m）", 125., 2000., float(args["radius_m"]), help="直线工况不使用曲线半径。")
-        stiffness = left.number_input("刚度（标称值 %）", 60., 130., round(100*args["stiffness"], 6))
-        loss = center.number_input("阻尼下降（%）", 1., 40., round(100*(1-args["ratio"]), 6))
-        track = right.selectbox("线路", list(TRACKS), index=list(TRACKS).index(args["track"]), format_func=TRACKS.get)
-        if st.form_submit_button("更新试验计划"):
-            record = job(task)
-            config = dict(stage=stage, axis=axis, speed_m_s=speed, radius_m=radius, mass_kg=mass,
-                          track=track, stiffness=stiffness/100, loss=loss/100)
-            prefix = steps[3]["id"].removesuffix("front")
-            changed = reuse(plan(config, prefix, steps[3]["args"]), record["steps"])
-            st.session_state.ix_proposed = (task, "local", validate(changed, record["steps"], record["limits"]))
-            st.rerun()
-    st.caption("编辑后点「更新试验计划」。批准只执行下方计划表中的参数。")
+    with st.expander("调整工况参数"):
+        with st.form("damper_edit_" + task):
+            left, center, right = st.columns(3)
+            speed = left.number_input("速度（m/s）", 5., 55., float(args["speed_m_s"]))
+            mass = center.number_input("车体质量（kg）", 24000., 40000., float(args["mass_kg"]), step=500.)
+            radius = right.number_input("曲线半径（m）", 125., 2000., float(args["radius_m"]), help="直线工况不使用曲线半径。")
+            stiffness = left.number_input("刚度（标称值 %）", 60., 130., round(100*args["stiffness"], 6))
+            loss = center.number_input("阻尼下降（%）", 1., 40., round(100*(1-args["ratio"]), 6))
+            track = right.selectbox("线路", list(TRACKS), index=list(TRACKS).index(args["track"]), format_func=TRACKS.get)
+            if st.form_submit_button("更新试验计划"):
+                record = job(task)
+                config = dict(stage=stage, axis=axis, speed_m_s=speed, radius_m=radius, mass_kg=mass,
+                              track=track, stiffness=stiffness/100, loss=loss/100)
+                prefix = steps[3]["id"].removesuffix("front")
+                changed = reuse(plan(config, prefix, steps[3]["args"]), record["steps"])
+                st.session_state.ix_proposed = (task, "local", validate(changed, record["steps"], record["limits"]))
+                st.rerun()
+
 
 
 def latest(record, proof):
@@ -130,6 +131,9 @@ def render_results(record, proof, *, twin=False):
         if st.button("调整参数并新建对照"):
             start("调整阻尼试验 · 来源 " + record["id"][:10],
                   record["context"].get("engineering") or {}, draft=steps)
+    if twin:
+        from rail_vehicle.pages.virtual_sensors import study_handoff
+        study_handoff(record, steps, proof)
     st.dataframe(rows, hide_index=True)
     rank = steps[3]["args"]
     st.caption(f"行程列取{STAGES[args['stage']]}峰值。筛选约束为二系行程 ≤ {rank['travel_mm']:g} mm、"

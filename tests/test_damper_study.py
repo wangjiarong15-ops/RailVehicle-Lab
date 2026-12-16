@@ -17,7 +17,7 @@ def test_planner_physical_units_and_scope():
     assert c.secondary_lateral_c_scale == 1 and c.primary_left.damping_ns_m == 12500
     assert args["radius_m"] == 600
     assert parse("二系阻尼降至70%")["loss"] == .3
-    for text in ("阻尼下降90%", "阻尼下降20%与40%", "阻尼下降 500 km/h", "一系和二系阻尼衰减", "阻尼下降-8%"):
+    for text in ("左侧阻尼下降20%", "阻尼下降30% 半径500mm", "阻尼下降90%", "阻尼下降20%与40%", "阻尼下降 500 km/h", "一系和二系阻尼衰减", "阻尼下降-8%"):
         with pytest.raises(ValueError):
             validate(plan(parse(text)))
 
@@ -67,6 +67,22 @@ def test_damper_solve_and_independent_replay(monkeypatch):
     from rail_vehicle.wheelrail_playback import playback
 
     a, b = (results[name]["response"] for name in ("r0_base", "r0_worn"))
+    from rail_vehicle.pages.virtual_sensors import study_stream
+    import json
+    rk = json.loads(json.dumps(results["r0_repeat"]["response"]))
+    base = case_for(previous[4]["args"])
+    replay, truth = study_stream(rk,base,"full",50,False)
+    replay.poll(400)
+    assert len(replay.filter.rows) == 301
+    for tick,row in enumerate(replay.filter.rows):
+        if tick % 2:
+            assert not row["observations"]
+        else:
+            assert row["observations"] == {name:series[tick] for name,series in truth.items()}
+    assert replay.filter.rows[162]["observations"]["body_accel_z"] == rk["ddq"][162][1]
+    assert "body_accel_z" not in replay.filter.rows[163]["observations"]
+    with pytest.raises(ValueError):
+        study_stream(rk,case_for(previous[0]["args"]),"full",50,False)
     panes = playback(a,b)
     for pane, run in ((panes,a), (panes["alternative"],b)):
         channels = pane["channels"]

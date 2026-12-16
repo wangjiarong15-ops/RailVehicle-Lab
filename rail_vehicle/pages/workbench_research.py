@@ -206,16 +206,24 @@ def _draft(record, proof, config):
         _,origin,steps = pending
         st.subheader("待审批结构化计划")
         sweep = damper_study.expanded(steps, record["steps"])
-        if origin == "local" and damper_study.is_sweep(sweep):
+        compact = origin == "local" and damper_study.is_sweep(sweep)
+        if compact:
             if len(sweep) > len(steps):
                 st.caption(f"复用 {len(sweep)-len(steps)} 组参数完全相同的历史求解。")
             damper_study.preview(identifier, sweep)
             args = sweep[2]["args"]
-            st.caption(f"待批准 · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
-                       f"刚度 {args['stiffness']:.1%} · 末组阻尼 {args['ratio']:.1%}")
-        st.dataframe([{"步骤":s["id"],"工具":TOOLS[s["tool"]].title,"参数":serialize(s["args"]),
-                       "依赖":"、".join(s["depends"]),"成本":TOOLS[s["tool"]].cost}
-                      for s in steps],hide_index=True)
+            route = damper_study.TRACKS[args["track"]]
+            if args["track"] != "straight":
+                route += f" R {args['radius_m']:g} m"
+            limits = sweep[3]["args"]
+            st.markdown(f"待批准 · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
+                        f"{route} · 刚度 {args['stiffness']:.1%} · 末组阻尼 {args['ratio']:.1%}")
+            st.caption(f"二系峰值行程 ≤ {limits['travel_mm']:g} mm　减载率 ≤ {limits['unloading_ratio']:.1%}　"
+                       "排除接触脱离及线性越界方案")
+        details = st.expander("工具参数与依赖") if compact else st.container()
+        details.dataframe([{"步骤":s["id"],"工具":TOOLS[s["tool"]].title,"参数":serialize(s["args"]),
+                            "依赖":"、".join(s["depends"]),"成本":TOOLS[s["tool"]].cost}
+                           for s in steps],hide_index=True)
         st.caption(f"本轮 {len(steps)} 步 · 成本 {sum(TOOLS[s['tool']].cost for s in steps)} · 只读工程工具")
         a,b = st.columns(2)
         if a.button("批准并加入本地队列",type="primary"):
@@ -343,9 +351,14 @@ def render(work, config):
                     update(identifier,"resume")
                     dispatch()
                     st.rerun()
+            editable = record["status"] in ("draft","review")
+            pending = state.get("ix_proposed")
+            reviewing = editable and pending and pending[0] == identifier
+            if reviewing:
+                _draft(record,proof,config)
             damper_study.render_results(record,proof)
             _result(record,proof)
-            if record["status"] in ("draft","review"):
+            if editable and not reviewing:
                 _draft(record,proof,config)
         _comparison(record,proof)
         if record["status"] in ("review", "complete") and proof and st.button("从归档新建复算"):

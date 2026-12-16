@@ -13,7 +13,12 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const evidence = async () => {
-    const [download] = await Promise.all([page.waitForEvent("download"), button("下载采集筛查证据 JSON").click()]);
+    const exportButton=button("下载采集筛查证据 JSON");
+    await exportButton.waitFor();
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
+    await page.locator('[data-stale="true"]').first().waitFor({state:"detached"});
+    await exportButton.scrollIntoViewIfNeeded();
+    const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
     return JSON.parse(await fs.readFile(await download.path()));
   };
   try {
