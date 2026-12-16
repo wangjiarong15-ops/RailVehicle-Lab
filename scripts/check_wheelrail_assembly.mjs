@@ -77,6 +77,22 @@ const actuator=display.controls.target.clone();
 display.focus("front_primary");
 display.draw(renderer,data,0,Math.PI/2,true);
 assert(display.controls.target.distanceTo(actuator)>1);
+assert(display.controls.target.y>0 && display.camera.position.y>0);
+display.camera.updateMatrixWorld();
+function checkAnchor(id, xyz) {
+  const expected=new THREE.Vector3(...xyz).project(display.camera);
+  assert(display.projectProbe(id).distanceTo(expected)<1e-8, "incorrect projected probe "+id);
+}
+checkAnchor("body",[0,0,2.45]);
+checkAnchor("frame",[7.5,0,.95]);
+checkAnchor("wheel",[8.8,.75,0]);
+checkAnchor("primary",[8.8,1.18,(.95-.10+.46+.14)/2]);
+checkAnchor("secondary",[7.5,1.16,(2.45-.90+.95+.17)/2]);
+const moved=poses.map(row=>row.slice());
+moved[0][2]+=.02;
+display.draw(renderer,{...data,pose:[moved]},0,Math.PI,true);
+display.camera.updateMatrixWorld();
+checkAnchor("secondary",[7.5,1.16,(2.47-.90+.95+.17)/2]);
 display.dispose();
 assert.equal(scene.children.length,0);
 

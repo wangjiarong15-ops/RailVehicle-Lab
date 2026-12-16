@@ -163,7 +163,10 @@ async function audit(browser,width,height) {
       await page.getByText(/峰值 1.8 m\/s²/).first().waitFor();
       await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
       const attachmentControls=page.getByRole("button",{name:"数据来源与附件"});
-      if (await attachmentControls.getAttribute("aria-expanded")!=="true") await attachmentControls.click();
+      // The restored chat scrolls to its last message while the GLB is mounting.
+      await page.locator('[data-stale="true"]').first().waitFor({state:"detached"});
+      await attachmentControls.evaluate(node=>node.scrollIntoView({block:"center",behavior:"instant"}));
+      if (!await threshold.isVisible()) await attachmentControls.click();
       await threshold.waitFor({state:"visible"});
       assert.equal(Number(await threshold.inputValue()),1.2);
     }

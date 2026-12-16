@@ -22,12 +22,38 @@ def test_planner_physical_units_and_scope():
             validate(plan(parse(text)))
 
 
-def test_damper_solve_and_independent_replay():
+def test_damper_solve_and_independent_replay(monkeypatch):
     work = Work(None, None)
     results = {}
     for step in validate(local_proposal("研究减振器阻尼下降对车辆振动的影响")):
         deps = {key: results[key] for key in step["depends"]}
         results[step["id"]] = invoke(step["tool"], step["args"], work, deps, lambda: None)["output"]
+    previous = validate(plan(parse("研究减振器阻尼下降对车辆振动的影响")))
+    proof = {k:dict(output=v, status="done") for k,v in results.items()}
+    from rail_vehicle.pages.workbench_research import _pdf
+    from reportlab.pdfgen.canvas import Canvas
+
+    labels = []
+    draw = Canvas.drawString
+    def observe(page,x,y,text,*args,**kwargs):
+        labels.append(text)
+        return draw(page,x,y,text,*args,**kwargs)
+    monkeypatch.setattr(Canvas, "drawString", observe)
+    record = {"id":"offline", "status":"review", "title":"阻尼对照", "rounds":[{"steps":previous}], "steps":previous}
+    assert _pdf(record, proof).startswith(b"%PDF")
+    assert any("r0_worn · 阻尼 70.0%" in label for label in labels)
+    assert any("车体垂向加速度" in label for label in labels)
+    for query in ("细化试验","速度改为90 km/h"):
+        revised = validate(local_proposal(query, previous, proof), previous)
+        from rail_vehicle.damper_study import expanded, is_sweep
+        sweep = expanded(revised, previous)
+        assert is_sweep(sweep)
+        args = sweep[2]["args"]
+        if query == "细化试验":
+            assert len(revised) == 7 and sweep[0]["id"] == "r0_base"
+            assert args["ratio"] in (.775, .925)
+        else:
+            assert args["ratio"] == .7 and args["speed_m_s"] == 25
     assert results["r0_verify"]["metrics"]["passed"]
     assert len(results["r0_front"]["rows"]) == 3
     assert results["r0_pair"]["metrics"]["frames"] == 301
@@ -38,6 +64,17 @@ def test_damper_solve_and_independent_replay():
         assert run["case"]["secondary_right"] == run["case"]["secondary_left"]
         assert run["case"]["primary_left"]["damping_ns_m"] == 12500
         assert out["metrics"]["body_z_rms_m_s2"] == pytest.approx(np.sqrt(np.mean(np.asarray(run["ddq"])[:, 1]**2)))
+    from rail_vehicle.wheelrail_playback import playback
+
+    a, b = (results[name]["response"] for name in ("r0_base", "r0_worn"))
+    panes = playback(a,b)
+    for pane, run in ((panes,a), (panes["alternative"],b)):
+        channels = pane["channels"]
+        assert channels["frame_z_accel_m_s2"] == np.array(run["ddq"])[:,6].tolist()
+        assert channels["frame_y_accel_m_s2"] == np.array(run["ddq"])[:,5].tolist()
+        assert channels["body_roll_rate_rad_s"] == np.array(run["dq"])[:,2].tolist()
+        assert channels["front_left_normal_kn"] == (np.array(run["contact"]["normal"])[:,0,0]/1000).tolist()
+        assert pane["advanced"]["speed_m_s"] == run["case"]["speed_m_s"]
     assert not np.allclose(results["r0_base"]["response"]["mount_z_m"], results["r0_worn"]["response"]["mount_z_m"])
 
 
@@ -49,3 +86,33 @@ def test_sweep_rejects_mixed_conditions_and_false_replication():
         assert is_sweep(steps)
         steps[index]["args"][key] = value
         assert not is_sweep(steps)
+
+
+def test_noise_opt_in_and_spectrum():
+    from rail_vehicle.virtual_sensors import Sensor, virtual_packets
+    from rail_vehicle.wheelrail_playback import _spectrum
+
+    sensor = Sensor("body_lateral", sample_hz=50, delay_ticks=3)
+    x = np.cos(2*np.pi*12*np.arange(100)/100)
+    trace = {sensor.name:x}
+    clean = virtual_packets(trace, (sensor,), 22, add_noise=False)
+    noisy = virtual_packets(trace, (sensor,), 22, add_noise=True)
+    assert [p.value for p in clean] == list(x[::2])
+    assert not np.array_equal([p.value for p in noisy], x[::2])
+    assert all(p.arrival_tick == p.sample_tick+3 for p in clean)
+    assert _spectrum(x+10, 100)["peak_hz"] == 12
+    assert _spectrum(np.ones(100), 100)["peak_hz"] is None
+
+
+def test_camera_instruction_bounds_and_evidence_gate():
+    from rail_vehicle.damper_study import playback_command
+
+    cmd = playback_command("查看轮轨，1.62 秒暂停", 3)
+    assert cmd["seek"]["seconds"] == 1.62
+    assert cmd["target"] == "front_wheel"
+    assert cmd["transport"]["action"] == "pause"
+    for text in ("查看一系和二系", "删除车辆", "播放暂停", "查看 -1 秒", "播放 4 秒"):
+        with pytest.raises(ValueError):
+            playback_command(text, 3)
+    with pytest.raises(ValueError, match="证据不完整"):
+        local_proposal("细化试验", validate(plan(parse("二系阻尼衰减20%"))), {})

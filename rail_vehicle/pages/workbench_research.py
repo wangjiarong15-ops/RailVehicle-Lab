@@ -43,11 +43,13 @@ def _pdf(record, proof):
     page.drawString(36,795,"RailVehicle-Lab 工程研究记录")
     page.setFont(normal,10)
     y = 761
-    lines = [record["title"], f"任务 {record['id']} · {STATUS[record['status']]}"]
+    steps = damper_study.latest(record, proof)
+    lines = [("原始研究目标 · " if steps else "") + record["title"], f"任务 {record['id']} · {STATUS[record['status']]}"]
     if _synthetic_task(record):
         lines.insert(0, SYNTHETIC_BADGE)
-    if steps := damper_study.latest(record, proof):
-        conclusion, rows, _ = damper_study.findings(steps, proof)
+    if steps:
+        conclusion, rows, runs = damper_study.findings(steps, proof)
+        y = damper_study.draw_response_chart(page, steps, runs)
         args = steps[0]["args"]
         lines += ["教学仿真 · 3 s / 100 Hz · 双侧同步 · 按以下已批准参数执行",
                   f"{damper_study.TRACKS[args['track']]} · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
@@ -203,9 +205,12 @@ def _draft(record, proof, config):
     if pending and pending[0]==identifier:
         _,origin,steps = pending
         st.subheader("待审批结构化计划")
-        if origin == "local" and damper_study.is_sweep(steps):
-            damper_study.preview(identifier, steps)
-            args = steps[2]["args"]
+        sweep = damper_study.expanded(steps, record["steps"])
+        if origin == "local" and damper_study.is_sweep(sweep):
+            if len(sweep) > len(steps):
+                st.caption(f"复用 {len(sweep)-len(steps)} 组参数完全相同的历史求解。")
+            damper_study.preview(identifier, sweep)
+            args = sweep[2]["args"]
             st.caption(f"待批准 · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
                        f"刚度 {args['stiffness']:.1%} · 末组阻尼 {args['ratio']:.1%}")
         st.dataframe([{"步骤":s["id"],"工具":TOOLS[s["tool"]].title,"参数":serialize(s["args"]),
@@ -229,7 +234,9 @@ def _draft(record, proof, config):
             st.rerun()
         return
     st.subheader("追加研究目标" if record["status"]=="review" else "规划本轮研究")
-    if record["status"]=="review" and any(s["tool"]=="pareto31" for s in record["steps"]):
+    if record["status"]=="review" and damper_study.latest(record, proof):
+        st.caption("追加「速度改为 90 km/h」沿用其余设置。「细化试验」在同向 RMS 最低的可行组与相邻组间插入新阻尼，重新审批、求解及复核。")
+    elif record["status"]=="review" and any(s["tool"]=="pareto31" for s in record["steps"]):
         st.caption("输入「细化试验」可用同工况两组响应选择区间内的新参数并实际求解。「复核候选」用另一积分器复算可行解中横向 RMS 最低的一组。")
     question = st.text_area("本轮目标",value="" if record["status"]=="review" else record["title"],
                             max_chars=1200,key=f"ix_goal_{identifier}_{len(record['rounds'])}")

@@ -469,7 +469,6 @@ def render(public):
     if not public and s.get("damper_twin"):
         if s["twin_section"] == "阻尼对照":
             from rail_vehicle.pages.damper_study import twin_panel
-            st.button("切换至观测与回放", on_click=s.update, kwargs={"twin_section":"观测与回放"})
             twin_panel(s["damper_twin"])
             return
         st.button("查看最近阻尼对照", on_click=s.update, kwargs={"twin_section":"阻尼对照"})

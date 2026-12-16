@@ -68,14 +68,14 @@ def prompt_plan(text,default=StudyPlan()):
     return replace(default,**values)
 
 
-def _viewer(result,key,alternative=None,*,initial_focus="vehicle"):
+def _viewer(result,key,alternative=None,*,initial_focus="vehicle", command=None):
     if not webgl_available():
         st.info("三维资源不可用。数值曲线与报告仍可下载。")
         return
     render_webgl(mode="正常运行",phase=0,state=ReplayState(),visible=PARTS,highlight=(),
                  view="整体视图",focus=None,labels=False,rails=True,exploded=False,spread=0,
                  camera_revision=0,continuous=False,height=660,key=key,
-                 simulation=playback(result,alternative,initial_focus=initial_focus))
+                 simulation=playback(result,alternative,initial_focus=initial_focus), studio_command=command)
 
 
 def _preset(name):
@@ -360,6 +360,8 @@ def render_wheelrail(main):
                 with st.spinner("正在积分车辆、轨道与轮对响应…"):
                     result=_run(case,s.get("wr_accuracy","standard"))
             except ValueError as exc:
+                # Failure must invalidate the context handed off to home and research tools.
+                s.pop("wr_latest", None)
                 st.error(str(exc))
                 return
             alternative=None

@@ -44,6 +44,9 @@ def local_proposal(question, previous=(), last=None, engineering=None):
     """Compose independent engineering capabilities using the requested scope."""
     from rail_vehicle import damper_study
 
+    followup = damper_study.followup(question, previous, last or {})
+    if followup is not None:
+        return followup
     if damper_study.accepts(question):
         return damper_study.plan(damper_study.parse(question), f"r{len(previous)}_",
                                  (engineering or {}).get("constraints"))

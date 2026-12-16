@@ -1,7 +1,7 @@
 """Shared supervisor for approved damper experiments in Copilot and the twin."""
 import streamlit as st
 
-from rail_vehicle.damper_study import AXES, STAGES, TRACKS, parse, plan
+from rail_vehicle.damper_study import AXES, STAGES, TRACKS, expanded, is_sweep, parse, plan, playback_command, reuse
 from rail_vehicle.workbench_queue import create, job, results, validate
 from rail_vehicle.ui import COPILOT, TWIN, navigate
 
@@ -34,33 +34,19 @@ def preview(task, steps):
         loss = center.number_input("阻尼下降（%）", 1., 40., round(100*(1-args["ratio"]), 6))
         track = right.selectbox("线路", list(TRACKS), index=list(TRACKS).index(args["track"]), format_func=TRACKS.get)
         if st.form_submit_button("更新试验计划"):
-            limits = job(task)["limits"]
+            record = job(task)
             config = dict(stage=stage, axis=axis, speed_m_s=speed, radius_m=radius, mass_kg=mass,
                           track=track, stiffness=stiffness/100, loss=loss/100)
-            prefix = steps[0]["id"].removesuffix("base")
-            changed = plan(config, prefix, steps[3]["args"])
-            st.session_state.ix_proposed = (task, "local", validate(changed, job(task)["steps"], limits))
+            prefix = steps[3]["id"].removesuffix("front")
+            changed = reuse(plan(config, prefix, steps[3]["args"]), record["steps"])
+            st.session_state.ix_proposed = (task, "local", validate(changed, record["steps"], record["limits"]))
             st.rerun()
     st.caption("编辑后点「更新试验计划」。批准只执行下方计划表中的参数。")
 
 
-def is_sweep(steps):
-    # Other planners can combine the same tools in different orders or change several factors.
-    if len(steps) != 8 or steps[0]["tool"] != "damper31" or not steps[0]["id"].endswith("base"):
-        return False
-    try:
-        config = {k:v for k,v in steps[2]["args"].items() if k not in ("ratio", "accuracy")}
-        config["loss"] = round(1-steps[2]["args"]["ratio"], 8)
-        expected = plan(config, steps[0]["id"][:-4], steps[3]["args"])
-        return all(not actual.get("recover") and all(actual.get(k)==v for k,v in proposed.items())
-                   for actual, proposed in zip(steps, expected, strict=True))
-    except (KeyError, ValueError, TypeError):
-        return False
-
-
 def latest(record, proof):
-    for entry in reversed(record["rounds"]):
-        steps = entry["steps"]
+    for entry in reversed(record.get("rounds", [])):
+        steps = expanded(entry["steps"], record["steps"])
         if is_sweep(steps):
             if all(proof.get(s["id"], {}).get("status") == "done" for s in steps):
                 return steps
@@ -115,8 +101,19 @@ def render_results(record, proof, *, twin=False):
     st.caption(f"模型计算 · {TRACKS[args['track']]} · {args['speed_m_s']:g} m/s · "
                f"{args['mass_kg']:g} kg · {record['id'][:10]} · {proof[steps[5]['id']]['output']['text']}")
     if twin:
+        command = None
+        with st.form("local_replay_"+record["id"], border=False):
+            text, action, back, switch = st.columns([4,1,1.5,1.5], vertical_alignment="center")
+            instruction = text.text_input("助手回放指令", placeholder="本地回放指令，如「定位到 1.62 秒，查看左二系」", label_visibility="collapsed")
+            if action.form_submit_button("执行指令", width="stretch"):
+                try:
+                    command = playback_command(instruction, runs[0]["response"]["time_s"][-1])
+                except ValueError as error:
+                    st.warning(str(error))
+            back.form_submit_button("返回 AI 研究与报告", on_click=navigate, args=(COPILOT,), kwargs={"damper_open":record["id"]})
+            switch.form_submit_button("切换至观测与回放", on_click=st.session_state.update, kwargs={"twin_section":"观测与回放"})
         _viewer(runs[0]["response"], "damper_twin_"+record["id"], runs[-1]["response"],
-                initial_focus="front_"+args["stage"])
+                initial_focus="front_"+args["stage"], command=command)
     else:
         figure = go.Figure()
         index = int(args["axis"] == "vertical")
@@ -144,9 +141,41 @@ def twin_panel(identifier):
     if (record["context"].get("engineering") or {}).get("project") != st.session_state.get("x_project"):
         st.warning("请切回原工程查看试验。")
         return
-    st.button("返回 AI 研究与报告", on_click=navigate, args=(COPILOT,), kwargs={"damper_open":identifier})
+
     proof = results(identifier)
     if not latest(record, proof):
         st.info("当前试验尚未完成全部证据步骤。")
         return
     render_results(record, proof, twin=True)
+
+
+def draw_response_chart(page, steps, runs):
+    """Draw the same native accelerations as the interactive plot, without any display gain."""
+    axis = steps[0]["args"]["axis"]
+    times = runs[0]["response"]["time_s"]
+    traces = [[pair[int(axis == "vertical")] for pair in r["response"]["ddq"]] for r in runs]
+    extent = max(abs(value) for trace in traces for value in trace)
+    page.saveState()
+    page.drawString(36, 761, "教学仿真 · 车体" + AXES[axis] + "加速度 (m/s^2) · 已批准的最近一轮")
+    page.setLineWidth(.45)
+    for sign in (-1, 0, 1):
+        page.setStrokeColorRGB(.8, .84, .88)
+        y = 676 + sign*51
+        page.line(85,y,540,y)
+        page.drawRightString(81,y-3,f"{sign*extent:.4g}")
+    for tick in range(4):
+        x = 85 + 455*tick/3
+        page.drawCentredString(x,610,f"{times[-1]*tick/3:g} s")
+    for i, (step, trace, color) in enumerate(zip(steps[:3], traces, ("#24579d","#ae501f","#087562"), strict=True)):
+        page.setStrokeColor(color)
+        page.setFillColor(color)
+        page.setLineWidth(1.1)
+        page.setDash([4,2] if i==1 else [])
+        path = page.beginPath()
+        for j, (t,value) in enumerate(zip(times,trace,strict=True)):
+            draw = path.lineTo if j else path.moveTo
+            draw(85+455*t/times[-1], 676+51*value/(extent or 1))
+        page.drawPath(path)
+        page.drawString(85+i*150,740,f"{step['id']} · 阻尼 {step['args']['ratio']:.1%}")
+    page.restoreState()
+    return 587

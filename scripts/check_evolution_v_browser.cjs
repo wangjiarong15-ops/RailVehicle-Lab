@@ -239,6 +239,9 @@ async function audit(browser,width,height,theme) {
       await page.getByRole("button",{name:"计算轮轨响应",exact:true}).click();
       await page.getByText("响应超出实验模型小位移范围，或非线性积分未收敛。",{exact:true})
         .waitFor({timeout:55000});
+      // The error and removal of stale iframe content are separate Streamlit deltas.
+      await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
+      await page.locator('[data-stale="true"]').first().waitFor({state:"detached"});
       assert.equal(await frame.locator('#workbench[data-wheelrail="true"]').count(),0);
       await capture("outside-model-range");
     }
