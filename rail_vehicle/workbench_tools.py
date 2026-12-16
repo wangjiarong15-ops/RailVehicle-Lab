@@ -83,6 +83,18 @@ def _paired_view(work, args, deps, checkpoint):
             "references": [base["evidence_id"], other["evidence_id"]]}
 
 
+def _damper(work, args, deps, checkpoint):
+    from rail_vehicle.damper_study import AXES, STAGES, case_for
+
+    case = case_for(args)
+    data = _response(case, args["accuracy"], checkpoint)
+    data["text"] = (f"{STAGES[args['stage']]}{AXES[args['axis']]}阻尼 {args['ratio']:.1%} · "
+                    f"{case.speed_m_s:g} m/s · 车体 {case.vehicle.body_mass_kg:g} kg · "
+                    f"刚度 {args['stiffness']:.1%} · {args['track']} · "
+                    + (f"R {args['radius_m']:g} m" if args["track"] != "straight" else "直线"))
+    return data
+
+
 def _vehicle(work, args, deps, checkpoint):
     route = template(args["track"], args["radius_m"])
     case = WheelRailCase(route=route, speed_m_s=args["speed_m_s"], duration_s=args["duration_s"])
@@ -238,6 +250,13 @@ TOOLS.update({
                             spread=legacy.number(.01, .15), unloading_ratio=legacy.number(.02, .95),
                             travel_mm=legacy.number(4, 100)),
                      "m/s², mm, 比例", 12, "local", "seeded response quantiles and independent check", _robust_vehicle),
+    "damper31": Tool("阻尼试验 · 31 自由度", schema(
+        stage=legacy.enum(("primary", "secondary")), axis=legacy.enum(("vertical", "lateral")),
+        track=legacy.enum(("curve", "straight", "reverse")), speed_m_s=legacy.number(5, 55),
+        radius_m=legacy.number(125, 2000), mass_kg=legacy.number(24000, 40000),
+        stiffness=legacy.number(.6, 1.3), ratio=legacy.number(.6, 1.),
+        accuracy=legacy.enum(("standard", "independent"))), "m/s, m, kg, 刚度和阻尼比例", 3,
+        "local", "3 s teaching simulation, time series and performance", _damper),
     "solve31": Tool("求解 31 自由度车辆动力学", schema(track=legacy.enum(("straight", "curve", "reverse")),
                    radius_m=legacy.number(125, 2000), speed_m_s=legacy.number(5, 55),
                    duration_s={"enum": [1., 1.25, 1.5, 2., 3.]},
