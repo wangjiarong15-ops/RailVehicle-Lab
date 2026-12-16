@@ -255,9 +255,9 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
   const presets={
     vehicle:{root:0,height:4.5,vertical:0}, front_frame:{root:1,height:1.85,vertical:.12},
     rear_frame:{root:2,height:1.85,vertical:.12},
-    front_wheel:{root:3,height:.87,anchor:[0,-dims.half_gauge,-dims.radius*.53]},
-    front_primary:{root:1,height:.75,anchor:[dims.half_wheelbase,-1.18,-.22]},
-    front_secondary:{root:1,height:.85,anchor:[0,-1.16,.33]},
+    front_wheel:{root:3,height:.87,anchor:[0,dims.half_gauge,-dims.radius*.53]},
+    front_primary:{root:1,height:.75,anchor:[dims.half_wheelbase,1.18,-.22]},
+    front_secondary:{root:1,height:.85,anchor:[0,1.16,.33]},
   };
   let aspect=1, focus="vehicle", centre=new THREE.Vector3(), chosenView="整体视图";
   const offsets={"整体视图":[13,-26,12],"侧视图":[0,-26,1.2],"正视图":[24,-.08,2.1],
@@ -278,6 +278,8 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     controls.update();
     controls.target.copy(centre);
     pos.fromArray(offsets[view]??offsets["整体视图"]).multiplyScalar(focus==="vehicle"?1:.35);
+    // The instrumented mounts and the first contact are on +Y (vehicle left).
+    if(presets[focus].anchor && (view==="整体视图" || view==="侧视图")) pos.y=Math.abs(pos.y);
     camera.position.copy(centre).add(pos);
     camera.zoom=1;resize(aspect,1);
     controls.update();
@@ -390,6 +392,7 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
       const {normal,tangent,spot}=marks[i], wheel=i>>1,side=i&1,h=heading[wheel],theta=bank[wheel];
       const q=normals[wheel][side];
       spot.visible=engineering&&q>0;
+      if(i===0) leftContact.fromArray(contact[wheel][side]);
       if(spot.visible){
         spot.position.fromArray(contact[wheel][side]).addScaledVector(UP,.005);
         spot.rotation.set(theta,0,h,"ZYX");
@@ -426,7 +429,14 @@ export function wheelRailScene(canvas, invalidate, environment, route, dims, fra
     controls.update();
     return p;
   }
+  // Pick points in the rendered configuration, after the common pose transform.
+  const leftContact=new THREE.Vector3(), screen=new THREE.Vector3();
+  const anchors={body:roots[0].position, frame:roots[1].position, wheel:leftContact,
+                 primary:links[4].spring.position, secondary:links[0].spring.position};
   return {controls,camera,resize,reset,
+    projectProbe(id){
+      return screen.copy(anchors[id]).project(camera);
+    },
     setShell(hidden){shellHidden=hidden;roots[0].visible=!hidden;},
     focus(value){
       focus=presets[value]?value:"vehicle";

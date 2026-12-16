@@ -9,6 +9,20 @@ from rail_vehicle.virtual_trials import json_text
 from rail_vehicle.wheel_track import SpatialTrack
 
 
+def _spectrum(series, hz):
+    """Single-sided Hann amplitudes at native frequency bins, DC excluded."""
+    x = np.asarray(series, dtype=float)
+    window = np.hanning(x.size)
+    weights = np.abs(np.fft.rfft((x-x.mean())*window))*2/window.sum()
+    if not x.size % 2:
+        weights[-1] /= 2
+    weights[0] = 0
+    if np.ptp(x) < 1e-12:
+        return {"peak_hz": None, "shape": []}
+    return {"peak_hz": float(weights.argmax()*hz/x.size),
+            "shape": (weights/weights.max()).round(4).tolist()}
+
+
 def _payload(result):
     if result.get("model")!=MODEL:
         raise ValueError("高级三维回放需要轮轨模型的计算响应。")
@@ -85,11 +99,15 @@ def _payload(result):
               "body_y_velocity_m_s":velocity[:,0].tolist(),
               "body_z_velocity_m_s":velocity[:,1].tolist(),
               "wheel_rad":(np.asarray(result["time_s"])*case.speed_m_s/case.contact.radius_m).tolist()}
+    channels.update(frame_y_accel_m_s2=a[:,5].tolist(), frame_z_accel_m_s2=a[:,6].tolist(),
+                    body_roll_rate_rad_s=velocity[:,2].tolist())
+    spectra = {key: _spectrum(data, VEHICLE_SAMPLE_HZ) for key, data in channels.items()
+               if key not in ("travel_m", "wheel_rad")}
     if "actuator_force_n" in result:
         channels["actuator_peak_n"]=np.max(abs(checked(result["actuator_force_n"], (frames,12))),axis=1).tolist()
     return case,{"vehicle_model":MODEL,"sample_hz":VEHICLE_SAMPLE_HZ,
                  "parameters":{"id":result["evidence_id"]},"channels":channels,
-                 "advanced":{"track":line,"pose":pose.tolist(),"reference_pose":reference.tolist(),
+                 "advanced":{"track":line,"spectra":spectra,"speed_m_s":case.speed_m_s,"pose":pose.tolist(),"reference_pose":reference.tolist(),
                              "reference_heading":heading.tolist(),"reference_bank":bank.tolist(),
                              "station":station.tolist(),"contact":contact_positions.tolist(),
                              "body_state_si":q[:,:5].tolist(),"front_frame_state_si":q[:,5:10].tolist(),

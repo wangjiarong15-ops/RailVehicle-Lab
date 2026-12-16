@@ -22,6 +22,7 @@ async function main() {
     await page.goto(url);
     await require("./workspace_navigation.cjs").reveal(page, "虚拟传感器与实时孪生");
     await page.getByTestId("stSidebar").getByRole("button", {name: /虚拟传感器与实时孪生$/}).click();
+    await page.getByText("注入模拟测量噪声",{exact:true}).click();
     await button("生成独立仿真与虚拟观测").click();
     await button("推进 0.25 秒").waitFor({timeout: 120_000});
     await button("推进 0.25 秒").click();

@@ -322,7 +322,7 @@ export function vehicleOverview(canvas, invalidate, environment, dimensionsSpec,
         }
         const center = sign*half, f=2+2*i, lateral=13+i*3;
         frame.position.set(center,q[lateral]*gain,reference.framePivotM+q[f]*gain);
-        frame.rotation.set(q[lateral+1]*gain,-q[f+1]*gain,q[lateral+2]*gain);
+        frame.rotation.set(q[lateral+1]*gain,-q[f+1]*gain,q[lateral+2]*gain,"ZYX");
         frame.updateMatrixWorld();
         for (const {side,bellows,collar,top,rollLink,frameSeat} of secondary) {
           frameSeat.localToWorld(from.set(0,0,.5));

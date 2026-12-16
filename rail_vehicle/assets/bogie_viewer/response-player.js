@@ -1,3 +1,4 @@
+import {solverProbes} from "./solver-probes.js";
 import {sampleAt, trueScale} from "./wheelrail-motion.js";
 
 /** A shared sample coordinate drives the model pose, readout and curve cursor. */
@@ -49,10 +50,21 @@ export function responsePlayer(invalidate) {
   mode.onchange = changePresentation;
   const limitTravel = value => Math.max(-.04, Math.min(.04, value));
   let result, index = 0, position = 0, last = null, running = false;
+  const difference=get("probe-difference");
+  difference.onclick=()=>{
+    difference.setAttribute("aria-pressed",String(difference.getAttribute("aria-pressed")!=="true"));
+    drawSeries();
+  };
+  const probes = solverProbes(get, lateralSignal, ()=>{
+                                difference.setAttribute("aria-pressed","false");
+                                drawSeries(); updateReadout(); invalidate();
+                              },
+                              i=>{pause();seek(i);}, formatTwinReading);
   const signalKey = () => result?.coupled && lateralSignal.value === "travel_m" ? "secondary_y_m" : lateralSignal.value;
   const estimates = () => result.alternative?.advanced?.estimated;
   function signalUnit() {
     const key = signalKey();
+    if(key.endsWith("_rad_s")) return "rad/s";
     return key.endsWith("_kn") ? "kN" : key.endsWith("_percent") ? "%" :
       key.endsWith("_rad") ? "mrad" : key.includes("accel") ? "m/s²" : key.includes("velocity") ? "m/s" : "mm";
   }
@@ -78,6 +90,7 @@ export function responsePlayer(invalidate) {
     const format = (value, digits) => result.twin ? formatTwinReading(value) : value.toFixed(digits);
     const mm = v => format(v*1000, 2);
     if (result.advanced) {
+      probes.update(result, signalKey(), position, multiplier(signalUnit()), signalUnit());
       const a=result.advanced,n=sampleAt(a.tread_normal_n,position);
       const focus=get("wheelrail-target").value;
       const mounts=sampleAt(a.mount_travel,position);
@@ -93,22 +106,22 @@ export function responsePlayer(invalidate) {
           "　仿真 " + reading(c[signalKey()]) + "　" + (available ? "估计 " + reading(series) : "无估计 · 右窗名义参考");
         return;
       }
-      get("sim-values").textContent = time + "车体里程 " +
+      get("sim-values").textContent = time + (a.speed_m_s ? a.speed_m_s+" m/s　" : "") + "车体里程 " +
         sampleAt(a.station,position)[0].toFixed(2) + " m　前轴左/右法向 " +
         n[0].map(v=>(v/1000).toFixed(2)).join("/") + " kN　" + observed;
       return;
     }
     if (result.coupled) {
-      const q = result.coupled.q[index];
-      get("sim-values").textContent = format(index/result.sample_hz, 3) + " s　车体 Y/Z " +
+      const q = sampleAt(result.coupled.q,position);
+      get("sim-values").textContent = format(position/result.sample_hz, 3) + " s　车体 Y/Z " +
         mm(q[10]) + "/" + mm(q[0]) + " mm　侧滚/点头/摇头 " + [q[11], q[1], q[12]].map(mm).join("/") +
-        " mrad　横向加速度 " + format(c.accel_m_s2[index], 3) + " m/s²　动画 " +
+        " mrad　横向加速度 " + format(sampleAt(c.accel_m_s2,position), 3) + " m/s²　动画 " +
         format(result.coupled.display_gain, 2) + "×";
       const nearby = result.observed?.[signalKey()]?.[index];
-      if (nearby) get("sim-values").textContent += "　观测 " + formatTwinReading(nearby.value) + "（SI）· CSV 第 " + nearby.csv_line + " 行";
+      if (nearby) get("sim-values").textContent += "　邻近观测 " + formatTwinReading(nearby.value) + "（SI）· CSV 第 " + nearby.csv_line + " 行";
       else if (result.observed) get("sim-values").textContent += "　观测 —";
       if (result.alternative) get("sim-values").textContent += "　方案横向加速度 " +
-        format(result.alternative.channels.accel_m_s2[index], 3) + " m/s²";
+        format(sampleAt(result.alternative.channels.accel_m_s2,position), 3) + " m/s²";
       return;
     }
     if (result.lateral_model) {
@@ -175,6 +188,19 @@ export function responsePlayer(invalidate) {
     const ordinate = v => (32 - (v-center)*32/scale).toFixed(2);
     const path = values => values.map((v,i) => !Number.isFinite(v) ? "" :
       (Number.isFinite(values[i-1]) ? "L" : "M") + (i*1000/(values.length-1)).toFixed(2) + " " + ordinate(v)).join("");
+    if (result.advanced && !get("probe-strip").hidden && !estimates() &&
+        rear.length===series.length && difference.getAttribute("aria-pressed")==="true") {
+      const diff=series.map((value,i)=>rear[i]-value);
+      const max=diff.reduce((v,d)=>Math.max(v,Math.abs(d)),0);
+      const d=diff.map((value,i)=>(i?"L":"M")+(1000*i/(diff.length-1)).toFixed(2)+" "+
+        (32-31*value/(max||1)).toFixed(2)).join("");
+      get("response-path").setAttribute("d",d);
+      for(const id of ["rear-path","observation-path","nominal-path"]) get(id).setAttribute("d","");
+      const title=lateralSignal.selectedOptions[0].textContent+" · 方案 − 基线";
+      svg.setAttribute("aria-label",title+"曲线，点击定位");
+      get("response-scale").textContent=title+"　±"+formatTwinReading(max*multiplier(signalUnit()))+" "+signalUnit();
+      return;
+    }
     get("response-path").setAttribute("d", path(series));
     get("nominal-path").setAttribute("d", path(nominal));
     get("rear-path").setAttribute("d", path(rear));
@@ -274,9 +300,12 @@ export function responsePlayer(invalidate) {
       else if (Number.isFinite(seconds)) seek(seconds*result.sample_hz);
       if (action === "play" && !running) play.onclick();
     },
+    projectProbes: probes.project,
     load(next) {
-      if (!next) { pause(); result = null; panel.hidden = true; return; }
+      if (!next) { probes.reset(null); pause(); result = null; panel.hidden = true; return; }
       if (result && JSON.stringify(result.parameters) === JSON.stringify(next.parameters)) return;
+      difference.setAttribute("aria-pressed","false");
+      probes.reset(next);
       result = next;
       panel.hidden = false;
       pause();
@@ -311,7 +340,7 @@ export function responsePlayer(invalidate) {
         const end=+slider.max, loop=Boolean(result.advanced&&end>0&&get("wheelrail-loop").checked);
         const next = loop ? (position+elapsed)%end : Math.min(end,position+elapsed);
         last = now;
-        if (result.advanced) seek(next,true);
+        if (result.advanced || result.coupled) seek(next,true);
         else if (Math.round(next) !== index) seek(next);
         position = next;
         if (next === +slider.max) pause();
@@ -320,18 +349,18 @@ export function responsePlayer(invalidate) {
       if (result.advanced) return {running,settling:false,index,position,angle:sampleAt(c.wheel_rad,position),presentation:presentation(),
                                    advanced:result.advanced,alternate:result.alternative?.advanced};
       if (result.coupled) {
-        const data = result.coupled, q = data.q[index], y = data.rail_y[index], gain = data.display_gain;
+        const data = result.coupled, q = sampleAt(data.q,position), y = sampleAt(data.rail_y,position), gain = data.display_gain;
         const i = data.index, f = 2+2*i, j = 13+3*i, axle = 2*i;
         panel.dataset.displayGain = gain.toFixed(4);
-        return {running, settling:false, angle:c.wheel_rad[index], vertical:q[f]*gain, pitch:q[f+1]*gain,
+        return {running, settling:false, angle:sampleAt(c.wheel_rad,position), vertical:q[f]*gain, pitch:q[f+1]*gain,
           lateral:q[j]*gain, yaw:q[j+2]*gain, wheelOffsets:q.slice(6+axle, 8+axle).map(v=>v*gain),
           body:{frameRoll:q[j+1]*gain, wheelY:y.slice(axle, axle+2).map(v=>v*gain),
-            y:c.secondary_y_m[index]*gain, heave:c.secondary_m[index]*gain, roll:(q[11]-q[j+1])*gain},
-          vehicle:{q, y, gain, half:data.half_spacing, span:data.half_wheelbase, travel:data.secondary_y?.[index]},
+            y:sampleAt(c.secondary_y_m,position)*gain, heave:sampleAt(c.secondary_m,position)*gain, roll:(q[11]-q[j+1])*gain},
+          vehicle:{q, y, gain, half:data.half_spacing, span:data.half_wheelbase, travel:data.secondary_y ? sampleAt(data.secondary_y,position) : null},
           alternative:result.alternative ? {
-            q:result.alternative.coupled.q[index],y:result.alternative.coupled.rail_y[index],
+            q:sampleAt(result.alternative.coupled.q,position),y:sampleAt(result.alternative.coupled.rail_y,position),
             half:data.half_spacing,span:data.half_wheelbase,gain,
-            travel:result.alternative.coupled.secondary_y[index],
+            travel:sampleAt(result.alternative.coupled.secondary_y,position),
           } : null};
       }
       if (result.lateral_model) {

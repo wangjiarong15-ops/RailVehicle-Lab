@@ -703,6 +703,7 @@ export async function mount(sendValue, lifetime) {
         renderer.clippingPlanes=clipping;
       }
       dirty=false;
+      player.projectProbes(advanced,advancedOther ? .5 : 1);
       showSolverValues(pose);
       Object.assign(workbench.dataset,{
         frames:++frames,playing:String(simulationPlaying),triangles:triangles+renderer.info.render.triangles,
@@ -980,6 +981,8 @@ export async function mount(sendValue, lifetime) {
     if (enteredCoupled || (!hasCoupled && overviewActive)) changeOverview(enteredCoupled);
     else overviewLayout();
     configureAdvanced(next);
+    if (applyCommand && advanced && command.target &&
+        Array.from(trackFocus.options).some(option=>option.value===command.target)) setTrackFocus(command.target);
     if (applyCommand && next.simulation && command.transport) {
       player.command(command.transport.action, newSeek ? seek.seconds : null);
     }

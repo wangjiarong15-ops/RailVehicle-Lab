@@ -112,14 +112,14 @@ def reference_values(solution):
     }
 
 
-def virtual_packets(truth, sensors, seed):
+def virtual_packets(truth, sensors, seed, *, add_noise=True):
     streams = np.random.SeedSequence(seed).spawn(len(SENSORS))
     packets = []
     for spec in sensors:
         rng = np.random.default_rng(streams[tuple(SENSORS).index(spec.name)])
         trace = truth[spec.name]
         missing = rng.random(len(trace))
-        noise = rng.normal(0, spec.sigma, len(trace))
+        noise = rng.normal(0, spec.sigma, len(trace)) if add_noise else np.zeros(len(trace))
         for tick in range(0, len(trace), HZ // spec.sample_hz):
             if spec.failure_tick is not None and tick >= spec.failure_tick:
                 break
@@ -332,13 +332,13 @@ def score(rows, truth):
     return results
 
 
-def assess_layouts(truth, end_tick, settings, seed, *, failures=None):
+def assess_layouts(truth, end_tick, settings, seed, *, failures=None, add_noise=True):
     failures = {} if failures is None else failures
     results = []
     for label, names in LAYOUTS.items():
         for rate in (25, 50):
             specs = tuple(replace(settings, name=name, sample_hz=rate, failure_tick=failures.get(name)) for name in names)
-            packets = virtual_packets(truth, specs, seed)
+            packets = virtual_packets(truth, specs, seed, add_noise=add_noise)
             replay = Replay(specs, packets, end_tick, "simulated")
             replay.poll(end_tick + DEFAULT_LAG + 1)
             results.append({"layout": label, "sample_hz": rate, "channels": len(specs), "values_per_s": rate * len(specs),

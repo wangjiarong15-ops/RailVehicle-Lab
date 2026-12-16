@@ -52,6 +52,8 @@ def _setup():
         radius = b.number_input("曲线半径（m）", 150., 1300., 450.)
         amplitude = c.number_input("左轨高低激励（mm）", .2, 4., 1.5)
         a, b, c = st.columns(3)
+        add_noise = st.checkbox("注入模拟测量噪声", value=False,
+                                help="关闭时不叠加随机测量噪声。倍率仍定义滤波器假设和漂移的参考标准差。")
         noise = a.number_input("测量噪声倍率", .05, 10., 1., step=.1)
         drift = b.number_input("零点漂移（每秒噪声标准差）", 0., 5., 0., step=.1)
         dropout = c.number_input("随机丢样比例", 0., .9, 0., step=.02)
@@ -71,8 +73,8 @@ def _setup():
                 solution = _solve(replace(base, faults=faults), "independent")
             truth = reference_values(solution)
             end = len(solution["time_s"]) - 1
-            packets = virtual_packets(truth, specs, seed=2026)
-            _bind(Replay(specs, packets, end, "simulated"), solution=solution, truth=truth, base=base, seed=2026)
+            packets = virtual_packets(truth, specs, seed=2026, add_noise=add_noise)
+            _bind(Replay(specs, packets, end, "simulated"), solution=solution, truth=truth, base=base, seed=2026, add_noise=add_noise)
         except ValueError as error:
             st.error(str(error))
     with st.expander("导入历史或外部记录"):
@@ -254,6 +256,8 @@ def _evidence(session):
     inputs = {"recording_sha256": checksum, "source": replay.source, "estimator": ESTIMATOR, "watermark_ticks": replay.filter.lag,
               "processed_frames": len(replay.filter.rows), "solution": session.get("solution", {}).get("evidence_id"),
               "seed": session.get("seed")}
+    if "add_noise" in session:
+        inputs["add_noise"] = session["add_noise"]
     return {"evidence_id": digest(inputs), "inputs": inputs, "sensors": [asdict(spec) for spec in specs],
             "rank": observability(specs), "events": replay.filter.events, "history": replay.filter.rows,
             "event_count": replay.filter.event_count, "events_truncated": replay.filter.event_count > len(replay.filter.events),
@@ -261,12 +265,14 @@ def _evidence(session):
 
 
 def render():
-    page_title("虚拟传感器与实时孪生", "带噪观测、因果状态估计、传感器可观测性与同步回放。", primary=True)
+    page_title("虚拟传感器与实时孪生", "可选噪声、因果状态估计、传感器可观测性与同步回放。", primary=True)
     st.info("合成验证使用 31 自由度真值评分。历史或外部数据仅使用登记观测，真实列车在线性能尚待验证。")
     _setup()
     state = st.session_state
     if not (session := state.get("xv_session")):
         return
+    if "add_noise" in session:
+        st.caption("合成观测 · " + ("已叠加模拟测量噪声" if session["add_noise"] else "未注入随机测量噪声"))
     replay = session["replay"]
     label = {"simulated":"仿真生成", "declared_field":"声明实测 · 待核验", "declared_test":"声明试验 · 待核验",
              "unknown":"来源未确认"}[replay.source]
@@ -329,7 +335,8 @@ def _compare_layouts(session):
     replay = session["replay"]
     specs = tuple(replay.filter.sensors.values())
     failures = {spec.name: spec.failure_tick for spec in specs if spec.failure_tick is not None}
-    return assess_layouts(session["truth"], replay.end_tick, specs[0], session["seed"], failures=failures)
+    return assess_layouts(session["truth"], replay.end_tick, specs[0], session["seed"], failures=failures,
+                          add_noise=session.get("add_noise", True))
 
 
 def copilot_run(session, bound, prompt):

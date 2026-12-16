@@ -82,6 +82,7 @@
     <div id="workspace">
       <div id="stage">
         <div id="surface"></div>
+        <div id="probe-overlay" hidden></div>
         <div id="twin-panes" hidden aria-hidden="true"><span>基准计算</span><span>方案复算</span></div>
         <div id="twin-heat-note" hidden>二系横向计算行程绝对值 · 蓝 0 mm → 橙 20 mm</div>
         <output id="assembly-check" hidden></output>
@@ -145,7 +146,15 @@
         <select id="sim-rate" aria-label="计算播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
         <input id="sim-time" type="range" min="0" step="1" aria-label="计算样本">
         <output id="sim-values"></output></div>
+      <div id="probe-strip" hidden>
+        <output id="probe-readout"></output>
+        <svg id="probe-spectrum" role="img" aria-label="基线全段相对幅度频谱" viewBox="0 0 120 28" preserveAspectRatio="none"><path fill="none" stroke="currentColor"/></svg>
+        <span id="probe-frequency" title="基线全时段，去均值加 Hann 窗，排除直流。频谱归一化，只比较谱形。"></span>
+        <button type="button" id="probe-difference" aria-pressed="false">差值曲线</button>
+        <button type="button" id="probe-delta">定位最大差异</button>
+      </div>
       <div id="wheelrail-display" class="response-bar" hidden>
+        <button type="button" id="probe-toggle" aria-pressed="false">虚拟测点</button>
         <select id="wheelrail-scale" aria-label="轮轨响应展示方式">
           <option value="true">真实比例</option><option value="amplified">响应放大</option>
           <option value="engineering">工程分析</option>
@@ -180,6 +189,9 @@
           <option value="wheel_unloading_percent" data-wheelrail hidden>最大相对减载率</option>
           <option value="front_wheel_y_m" data-wheelrail hidden>第一轮对横移</option>
           <option value="front_frame_yaw_rad" data-wheelrail hidden>前架摇头</option>
+          <option value="frame_y_accel_m_s2" data-wheelrail hidden>前构架横向加速度</option>
+          <option value="frame_z_accel_m_s2" data-wheelrail hidden>前构架垂向加速度</option>
+          <option value="body_roll_rate_rad_s" data-wheelrail hidden>车体侧滚角速度</option>
           <option value="front_primary_m" data-wheelrail hidden>前架左一系垂向行程</option>
           <option value="front_left_normal_kn" data-wheelrail hidden>首轴左轮法向力</option>
           <option value="front_left_lateral_kn" data-wheelrail hidden>首轴左轮横向力</option>

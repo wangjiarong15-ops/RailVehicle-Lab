@@ -212,3 +212,16 @@ button:focus-visible,select:focus-visible {outline:2px solid #69c9ba;outline-off
   #inspection-toolbar #render-quality {max-width:49px}
   #inspection-toolbar #surface-mode {max-width:40px}
 }
+
+#probe-overlay {position:absolute;inset:0;pointer-events:none;z-index:3}
+#probe-overlay button {position:absolute;pointer-events:auto;transform:translate(-50%,-50%);padding:3px 6px;
+  color:#effaff;background:#132334ef;border:1px solid #61c8dd;font-size:11px;white-space:nowrap}
+#probe-overlay button[aria-pressed=true],#probe-toggle[aria-pressed=true],#probe-difference[aria-pressed=true]{color:#092334;background:#7ee3d7}
+#probe-strip:not([hidden]) {display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:3px 4px;
+  color:#c7d9ed;font-size:12px;font-variant-numeric:tabular-nums;border-top:1px solid #425568}
+#probe-readout {flex:1 1 280px}
+#probe-spectrum {width:118px;height:28px;color:#78ddd0; background:#0b1724}
+#probe-overlay button::before {content:"";position:absolute;left:50%;top:50%;height:1px;width:var(--line);
+  transform-origin:left;transform:rotate(var(--angle));background:#66cedd;pointer-events:none;z-index:-1}
+#twin-panes > span {text-shadow:0 1px 3px #06101b, 0 0 3px #06101b;color:white}
+#workbench[data-theme="light"] #probe-strip {color:#174058;border-color:#a2b8c9}
