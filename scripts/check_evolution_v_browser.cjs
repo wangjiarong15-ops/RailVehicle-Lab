@@ -237,8 +237,10 @@ async function audit(browser,width,height,theme) {
       const speed=page.getByRole("spinbutton",{name:"运行速度（m/s）"});
       await speed.fill("55");
       await page.getByRole("button",{name:"计算轮轨响应",exact:true}).click();
-      await page.getByText("响应超出实验模型小位移范围，或非线性积分未收敛。",{exact:true})
-        .waitFor({timeout:55000});
+      const boundary=page.getByText(/^触及实验模型小位移范围，积分在 \d+\.\d{6} s 终止。body_y = -65\.000 mm。$/);
+      await boundary.waitFor({timeout:55000});
+      const stopTime=Number((await boundary.innerText()).match(/积分在 (\d+\.\d+) s/)[1]);
+      assert(stopTime>0 && stopTime<3,"The limit must interrupt the requested 3 s window");
       // The error and removal of stale iframe content are separate Streamlit deltas.
       await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
       await page.locator('[data-stale="true"]').first().waitFor({state:"detached"});

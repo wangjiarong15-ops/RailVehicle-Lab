@@ -1,5 +1,6 @@
 """Copilot research workspace. Cloud proposals and local execution need separate actions."""
 
+from contextlib import nullcontext
 from io import BytesIO
 import sqlite3
 from time import time
@@ -207,31 +208,42 @@ def _draft(record, proof, config):
         st.subheader("待审批结构化计划")
         sweep = damper_study.expanded(steps, record["steps"])
         compact = origin == "local" and damper_study.is_sweep(sweep)
-        if compact:
-            if len(sweep) > len(steps):
-                st.caption(f"复用 {len(sweep)-len(steps)} 组参数完全相同的历史求解。")
-            damper_study.preview(identifier, sweep)
-            args = sweep[2]["args"]
-            route = damper_study.TRACKS[args["track"]]
-            if args["track"] != "straight":
-                route += f" R {args['radius_m']:g} m"
-            limits = sweep[3]["args"]
-            st.markdown(f"待批准 · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
-                        f"{route} · 刚度 {args['stiffness']:.1%} · 末组阻尼 {args['ratio']:.1%}")
-            st.caption(f"二系峰值行程 ≤ {limits['travel_mm']:g} mm　减载率 ≤ {limits['unloading_ratio']:.1%}　"
-                       "排除接触脱离及线性越界方案")
-        details = st.expander("工具参数与依赖") if compact else st.container()
-        details.dataframe([{"步骤":s["id"],"工具":TOOLS[s["tool"]].title,"参数":serialize(s["args"]),
-                            "依赖":"、".join(s["depends"]),"成本":TOOLS[s["tool"]].cost}
-                           for s in steps],hide_index=True)
-        st.caption(f"本轮 {len(steps)} 步 · 成本 {sum(TOOLS[s['tool']].cost for s in steps)} · 只读工程工具")
-        a,b = st.columns(2)
-        if a.button("批准并加入本地队列",type="primary"):
+        if compact and state.pop("damper_reapproval", None) == identifier:
+            st.warning("参数已变更，未执行求解。请复核更新后的计划并重新批准。")
+        # Submit the actual editor values and approval in one Streamlit transaction.
+        with st.form("damper_edit_" + identifier, border=False) if compact else nullcontext():
+            if compact:
+                if len(sweep) > len(steps):
+                    st.caption(f"复用 {len(sweep)-len(steps)} 组参数完全相同的历史求解。")
+                update_plan, edits = damper_study.preview(sweep)
+                args = sweep[2]["args"]
+                route = damper_study.TRACKS[args["track"]]
+                if args["track"] != "straight":
+                    route += f" R {args['radius_m']:g} m"
+                limits = sweep[3]["args"]
+                st.markdown(f"待批准 · {args['speed_m_s']:g} m/s · {args['mass_kg']:g} kg · "
+                            f"{route} · 刚度 {args['stiffness']:.1%} · 末组阻尼 {args['ratio']:.1%}")
+                st.caption(f"二系峰值行程 ≤ {limits['travel_mm']:g} mm　减载率 ≤ {limits['unloading_ratio']:.1%}　"
+                           "排除接触脱离及线性越界方案")
+            details = st.expander("工具参数与依赖") if compact else st.container()
+            details.dataframe([{"步骤":s["id"],"工具":TOOLS[s["tool"]].title,"参数":serialize(s["args"]),
+                                "依赖":"、".join(s["depends"]),"成本":TOOLS[s["tool"]].cost}
+                               for s in steps],hide_index=True)
+            st.caption(f"本轮 {len(steps)} 步 · 成本 {sum(TOOLS[s['tool']].cost for s in steps)} · 只读工程工具")
+            a,b = st.columns(2)
+            approve = (a.form_submit_button if compact else a.button)("批准并加入本地队列", type="primary")
+            withdraw = (b.form_submit_button if compact else b.button)("撤回本轮草案")
+        if compact and (update_plan or approve) and edits is not None:
+            state["ix_proposed"] = (identifier, "local", damper_study.revise(record, sweep, edits))
+            if approve:
+                state["damper_reapproval"] = identifier
+            st.rerun()
+        if approve:
             record_round(identifier,steps,origin)
             state.pop("ix_proposed",None)
             dispatch()
             st.rerun()
-        if b.button("撤回本轮草案"):
+        if withdraw:
             state.pop("ix_proposed",None)
             st.rerun()
         return

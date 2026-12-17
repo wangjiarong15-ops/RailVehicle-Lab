@@ -17,7 +17,7 @@ def start(question, context, *, draft=None):
     st.rerun()
 
 
-def preview(task, steps):
+def preview(steps):
     args = steps[2]["args"]
     stage, axis = args["stage"], args["axis"]
     label = STAGES[stage] + AXES[axis]
@@ -26,23 +26,26 @@ def preview(task, steps):
     st.write(" → ".join(f"阻尼 {s['args']['ratio']:.1%}" for s in steps[:3]) +
              " → 约束筛选 → 末组 RK45 核验 → 双视窗 → 报告")
     with st.expander("调整工况参数"):
-        with st.form("damper_edit_" + task):
-            left, center, right = st.columns(3)
-            speed = left.number_input("速度（m/s）", 5., 55., float(args["speed_m_s"]))
-            mass = center.number_input("车体质量（kg）", 24000., 40000., float(args["mass_kg"]), step=500.)
-            radius = right.number_input("曲线半径（m）", 125., 2000., float(args["radius_m"]), help="直线工况不使用曲线半径。")
-            stiffness = left.number_input("刚度（标称值 %）", 60., 130., round(100*args["stiffness"], 6))
-            loss = center.number_input("阻尼下降（%）", 1., 40., round(100*(1-args["ratio"]), 6))
-            track = right.selectbox("线路", list(TRACKS), index=list(TRACKS).index(args["track"]), format_func=TRACKS.get)
-            if st.form_submit_button("更新试验计划"):
-                record = job(task)
-                config = dict(stage=stage, axis=axis, speed_m_s=speed, radius_m=radius, mass_kg=mass,
-                              track=track, stiffness=stiffness/100, loss=loss/100)
-                prefix = steps[3]["id"].removesuffix("front")
-                changed = reuse(plan(config, prefix, steps[3]["args"]), record["steps"])
-                st.session_state.ix_proposed = (task, "local", validate(changed, record["steps"], record["limits"]))
-                st.rerun()
+        left, center, right = st.columns(3)
+        speed = left.number_input("速度（m/s）", 5., 55., float(args["speed_m_s"]))
+        mass = center.number_input("车体质量（kg）", 24000., 40000., float(args["mass_kg"]), step=500.)
+        radius = right.number_input("曲线半径（m）", 125., 2000., float(args["radius_m"]), help="直线工况不使用曲线半径。")
+        stiffness = left.number_input("刚度（标称值 %）", 60., 130., round(100*args["stiffness"], 6))
+        loss = center.number_input("阻尼下降（%）", 1., 40., round(100*(1-args["ratio"]), 6))
+        track = right.selectbox("线路", list(TRACKS), index=list(TRACKS).index(args["track"]), format_func=TRACKS.get)
+        update = st.form_submit_button("更新试验计划")
+    if (speed, mass, radius, track, stiffness, loss) == (
+            args["speed_m_s"], args["mass_kg"], args["radius_m"], args["track"],
+            round(100*args["stiffness"], 6), round(100*(1-args["ratio"]), 6)):
+        return update, None
+    return update, dict(stage=stage, axis=axis, speed_m_s=speed, radius_m=radius, mass_kg=mass,
+                        track=track, stiffness=stiffness/100, loss=loss/100)
 
+
+def revise(record, steps, config):
+    prefix = steps[3]["id"].removesuffix("front")
+    changed = reuse(plan(config, prefix, steps[3]["args"]), record["steps"])
+    return validate(changed, record["steps"], record["limits"])
 
 
 def latest(record, proof):

@@ -28,6 +28,57 @@ def expected(r, i):
                 lateral_force=r["contact"]["fy"][i][0][0])
 
 
+def verify_approvals(archive):
+    task, receipts = archive["task"], archive["tools"]
+    require(task["cloud_calls"] == 0 and len(task["rounds"]) == 2, "task or provider")
+    seen = set()
+    approvals = []
+    for entry in task["rounds"]:
+        approved = digest({k: entry[k] for k in ("origin", "steps")})
+        require(approved == entry["approval"] and len(entry["steps"]) == 8, "approval")
+        approvals.append(approved)
+        for step in entry["steps"]:
+            key = step["id"]
+            require(key not in seen and set(step["depends"]) <= seen, "dependency order")
+            seen.add(key)
+            item = receipts[key]
+            if item["status"] == "done":
+                require(digest(item["output"]) == item["proof"], key)
+    require(seen == receipts.keys(), "receipt mismatch")
+    return approvals
+
+
+def verify_recovery(archive, trajectory):
+    approvals = verify_approvals(archive)
+    first, second = archive["task"]["rounds"]
+    tools = archive["tools"]
+    for step in first["steps"]:
+        item = tools[step["id"]]
+        if step["tool"] == "damper31" and step["args"]["accuracy"] == "standard":
+            require(step["args"]["speed_m_s"] == 55 and item["status"] == "failed"
+                    and item["error_type"] == "DisplacementLimit", "missing limit")
+        else:
+            require(item["status"] == "skipped", "incomplete run used")
+    require(all(tools[s["id"]]["status"] == "done" for s in second["steps"]), "recovery")
+    response = tools["r8_base"]["output"]["response"]
+    require(trajectory["termination"] == tools["r0_base"] and
+            trajectory["evidence"] == response["evidence_id"] and
+            trajectory["verification"] == tools["r8_verify"]["output"]["metrics"]
+            and trajectory["verification"]["passed"], "recovery binding")
+    require(response["case"]["speed_m_s"] == 40 and trajectory["case"] == response["case"], "case")
+    frames = trajectory["samples"]
+    require([s["t_s"] for s in frames] == [.2, .55, 1.2, 2.5, 3.], "sample times")
+    for sample in frames:
+        i = round(sample["t_s"]*100)
+        station = response["station_m"][i][0]
+        yaw = response["q"][i][4]
+        bearing = 0. if station <= 8 else ((station-8)**2/96000 if station <= 32 else (station-20)/2000)
+        require(sample["station_m"] == station and sample["yaw_rad"] == yaw
+                and abs(bearing - sample["bearing_rad"]) < 1e-10
+                and abs(bearing + yaw - sample["heading_rad"]) < 1e-10, "trajectory")
+    return approvals
+
+
 def verify(folder):
     def load(name):
         return json.loads((folder/name).read_text(encoding="utf-8"))
@@ -35,16 +86,17 @@ def verify(folder):
     original, revised, sensor = map(load, ("proof.json", "revision.json", "sensor.json"))
     task, receipts = revised["task"], revised["tools"]
     require(task["id"] == original["task"]["id"] and task["cloud_calls"] == 0, "task or provider")
-    require(len(task["rounds"]) == 2 and len(receipts) == 16, "missing steps")
+    approvals = verify_approvals(revised)
+    require(original["task"]["rounds"] == task["rounds"][:1] and len(original["tools"]) == 8,
+            "missing original approvals or receipts")
     require(all(receipts[k] == v for k,v in original["tools"].items()), "first round changed")
     evidence = []
     for index, entry in enumerate(task["rounds"]):
-        require(digest({k:entry[k] for k in ("origin","steps")}) == entry["approval"], "approval")
         for step in entry["steps"]:
             key = step["id"]
             item = receipts[key]
             out = item["output"]
-            require(item["status"] == "done" and digest(out) == item["proof"], key)
+            require(item["status"] == "done", key)
             row = dict(step=key, tool=step["tool"], proof=item["proof"], elapsed_ms=item["elapsed_ms"])
             if step["tool"] == "damper31":
                 r = out["response"]
@@ -76,7 +128,9 @@ def verify(folder):
         values = frame["observations"]
         require(i == frame["tick"] and values == ({} if i%2 else expected(solution,i)), f"tick {i}")
         total += len(values)
+    recovery = verify_recovery(load("upper-speed.json"), load("trajectory.json"))
     return dict(job=task["id"], cloud_calls=task["cloud_calls"], steps=evidence,
+                approvals=approvals, recovery_approvals=recovery,
                 checked_observations=total, sensor_inputs=source, sensor_errors=sensor["metrics"],
                 edge_samples=load("check.json"))
 
