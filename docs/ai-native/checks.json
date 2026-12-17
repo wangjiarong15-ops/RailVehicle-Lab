@@ -1,0 +1,78 @@
+{
+  "code": "15625275",
+  "pytest": "947 passed, 328 subtests passed in 292.79s (0:04:52)",
+  "edge": "159.0.4402.55",
+  "full_run_suites": [
+    "recordings",
+    "renaissance",
+    "copilot",
+    "copilot-stream",
+    "model",
+    "linked-layout",
+    "evolution",
+    "evolution-ii",
+    "evolution-iii",
+    "evolution-iv",
+    "twin-assembly",
+    "evolution-v",
+    "evolution-vi",
+    "acquisition-condition",
+    "prognostics",
+    "fault-diagnostics",
+    "vibration-band",
+    "virtual-sensors",
+    "suspension-control",
+    "evolution-vii",
+    "evolution-viii",
+    "ai-native",
+    "evolution-ix",
+    "evolution-ix-cloud",
+    "evolution-x",
+    "resume",
+    "frontend",
+    "interface",
+    "sensors",
+    "workbench-trust"
+  ],
+  "full_run_timeouts": [
+    "evolution-v",
+    "ai-native"
+  ],
+  "verified_individually": [
+    "evolution-v",
+    "ai-native",
+    "evolution-ix",
+    "evolution-ix-cloud"
+  ],
+  "local_run": "tmp\\native\\atomic\\run-uwvq9uka\\ai-native",
+  "log_sha256": {
+    "final-verified.log": "7a1b2408488b82c75c39fa815534caa3470647c0aca554fac3e63c64aa88350a",
+    "complete/edge.log": "ba152882d8c08457a945e1ef5415f376a6739e6ba22cb207ffb7f49853a4cf3a",
+    "limit-edge/edge.log": "d6b630142da609645d821a95b2fb55fcdc260258d94ecaa7ad07df36af986aed",
+    "atomic/edge.log": "17349298446361d972ae5426d1279b69c5a87ce51cbe181a9109bed914ec4d4b"
+  },
+  "local_download_sha256": {
+    "proof.json": "ba1b603f8abb110c576ec85a6d523b1e28d2ded1ff3969bdef5376aa4e302d1e",
+    "revision.json": "95dbe4923d847ec11d40a6a49b30b1bf9d3140baadb585227eca22f353bdc98c",
+    "upper-speed.json": "1df6fb2baaf4fbffeb78277d831dbb1fb615fc07967deb5026e65ab03c617481",
+    "sensor.json": "aaa48b43730a4019dedb05e6b4e92f1ca7d1955493d664a95a6d9bf92cffc6f7"
+  },
+  "attachments_sha256": {
+    "approval.png": "78280220bd5924e108a3807c9529577ef5d08ddb807156bd3cdcda18884f71c2",
+    "before-1366-approval.png": "cb800e549fb327bc8c091da7a59942a1c1ec5e2854d84772f21baefa53b147ff",
+    "before-1366-solver-workbench.png": "5036d960d0ea39e026ea5beff0fc818f64c92dc02d5bf597134ec8a2a7221a15",
+    "contact.png": "91d5ef89bba11c6316c86ea52bc2438bf4140fbbc9e6ffd22653b693d24d6524",
+    "evidence.json": "37de4913223d1e836aad29013752b2eb70df961845c24d31fe0086886d8f38a5",
+    "limit.png": "3fb13579990c497cb1070e98ad0c525efa2af4107b7ca2519b86146e886f4dcb",
+    "performance.json": "a6626eb2362b0d73236e490741a9964bb892d845656cb4e241b48c4077d9408f",
+    "probes.png": "edc22cc5ee8eb676f8d01ec2ae97e9bf01efd571a35eaf0686f45c108e8833b4",
+    "result.png": "465f281a57ebd0fedeaed9f823141163d63d985602b01b3e96e31a47b60a950f",
+    "revised.png": "bf3c56a1f9fd26885cb0e1501ffb2ec256c8667e4d643b6f2812156f76d8aa63",
+    "revision.pdf": "9ea181c583274657dda864917f98f1a9b68b871ea5dde84aa4e0ffa5fd233bb5",
+    "sensor.png": "87afec18dbe9a3b05c67d6ea79d4733c4b7d3602d46ba04621ece69ec174abfa",
+    "solver.webm": "dfadaf055722094ef41ef83ce5092d64702de48c4fe99f4fd9506420d68bf0b6",
+    "trajectory.json": "a05758358d42a3e01eff997a7714540ab7481d5f1b28708af74dd852b0ccbee8",
+    "upper.png": "3815cdf2ff639becb82633bbd7ebb5509c654c4fdd544c83c3e0a2d93b94685a",
+    "vehicle.png": "089c7b2d50d7298addb46eaec8ee80322392ee6a1fd54a32f6b8787ac0d5a331"
+  }
+}

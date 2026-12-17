@@ -1,0 +1,472 @@
+{
+  "job": "abf4a26b297746f2aac9fef1ea2874b8",
+  "cloud_calls": 0,
+  "steps": [
+    {
+      "step": "r0_base",
+      "tool": "damper31",
+      "proof": "672613e4ff85945e7255d6e8b7a1b41c626f25e68e23ccae87107c8a2e07d08a",
+      "elapsed_ms": 7409,
+      "args": {
+        "accuracy": "standard",
+        "axis": "vertical",
+        "mass_kg": 32000.0,
+        "radius_m": 450.0,
+        "ratio": 1.0,
+        "speed_m_s": 24.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.255be910502b876c6719",
+      "method": "DOP853",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.14696599059961807,
+        "body_z_rms_m_s2": 0.025929417959342702,
+        "flange_proxy_peak_kn": 15.3753593544589,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.46,
+        "primary_travel_peak_mm": 13.178231096180093,
+        "roll_peak_mrad": 24.734031627941086,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 21.763308424147894,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 7.523654107743021,
+        "tread_y_over_q": 0.15860138043009295,
+        "uncompensated_body_peak_m_s2": 0.7559043660839482,
+        "wheel_normal_max_kn": 66.35914632631818,
+        "wheel_normal_min_kn": 41.284296514118694,
+        "wheel_unloading": 0.23108189046876704
+      }
+    },
+    {
+      "step": "r0_mid",
+      "tool": "damper31",
+      "proof": "c5a70b49d31e5607813ef3b12d7c5fcbfe03a50d9d2d66dd8be6e487731783e3",
+      "elapsed_ms": 5517,
+      "args": {
+        "accuracy": "standard",
+        "axis": "vertical",
+        "mass_kg": 32000.0,
+        "radius_m": 450.0,
+        "ratio": 0.85,
+        "speed_m_s": 24.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.053a74d7c7b7a5ab2503",
+      "method": "DOP853",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.1486481285854684,
+        "body_z_rms_m_s2": 0.024413061393904995,
+        "flange_proxy_peak_kn": 15.379210380286453,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.46,
+        "primary_travel_peak_mm": 13.115921863775934,
+        "roll_peak_mrad": 24.89730042560231,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 22.010659945289753,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 7.54073591259283,
+        "tread_y_over_q": 0.15885120106177186,
+        "uncompensated_body_peak_m_s2": 0.7559043660839482,
+        "wheel_normal_max_kn": 66.26541006989524,
+        "wheel_normal_min_kn": 41.36127728706399,
+        "wheel_unloading": 0.2296481271398193
+      }
+    },
+    {
+      "step": "r0_worn",
+      "tool": "damper31",
+      "proof": "cd3cc755dfb44b9e0de81670bde4e4c5bad9da421565ed5595aee709e19be61a",
+      "elapsed_ms": 4667,
+      "args": {
+        "accuracy": "standard",
+        "axis": "vertical",
+        "mass_kg": 32000.0,
+        "radius_m": 450.0,
+        "ratio": 0.7,
+        "speed_m_s": 24.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.f519340f058626a4ff9b",
+      "method": "DOP853",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.15046349997319886,
+        "body_z_rms_m_s2": 0.02297887516808527,
+        "flange_proxy_peak_kn": 15.383031096554431,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.46,
+        "primary_travel_peak_mm": 13.081892837843872,
+        "roll_peak_mrad": 25.060519899205968,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 22.278662943071062,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 7.557534236936473,
+        "tread_y_over_q": 0.15908858525071354,
+        "uncompensated_body_peak_m_s2": 0.7559043660839482,
+        "wheel_normal_max_kn": 66.16271152786621,
+        "wheel_normal_min_kn": 41.44426487360784,
+        "wheel_unloading": 0.22810248718594395
+      }
+    },
+    {
+      "step": "r0_front",
+      "tool": "pareto31",
+      "proof": "824b30e241c32e7af4fae73c907819b45a9dbc8a8684c3e6b7e2d19971f9e62e",
+      "elapsed_ms": 3
+    },
+    {
+      "step": "r0_repeat",
+      "tool": "damper31",
+      "proof": "d8edd68059c6a0353acc1638ac2dc11988326423805a3e235ce17dd5c4cf6cf6",
+      "elapsed_ms": 7777,
+      "args": {
+        "accuracy": "independent",
+        "axis": "vertical",
+        "mass_kg": 32000.0,
+        "radius_m": 450.0,
+        "ratio": 0.7,
+        "speed_m_s": 24.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.d22701cd578895956985",
+      "method": "RK45",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.1504635004413081,
+        "body_z_rms_m_s2": 0.022978873932515534,
+        "flange_proxy_peak_kn": 15.3830312907006,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.46,
+        "primary_travel_peak_mm": 13.081892821254527,
+        "roll_peak_mrad": 25.06051999787255,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 22.278662982428518,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 7.557529089182997,
+        "tread_y_over_q": 0.1590895187539998,
+        "uncompensated_body_peak_m_s2": 0.7559043660839482,
+        "wheel_normal_max_kn": 66.1626780930309,
+        "wheel_normal_min_kn": 41.4443107086353,
+        "wheel_unloading": 0.22810163351068147
+      }
+    },
+    {
+      "step": "r0_verify",
+      "tool": "verify_solve",
+      "proof": "7148e8d1c35c0d9fa1a66a4c3ddbedacae70d0e1dfcd6508d76e2bb8d164a9b9",
+      "elapsed_ms": 0,
+      "metrics": {
+        "body_y_rms_m_s2": 4.681092458103109e-10,
+        "body_z_rms_m_s2": 1.2355697368016116e-09,
+        "passed": true,
+        "secondary_travel_peak_mm": 3.93574559609533e-08,
+        "tolerances": {
+          "rms_tolerance_m_s2": 0.0001,
+          "travel_tolerance_mm": 0.02,
+          "unloading_tolerance": 0.001
+        },
+        "wheel_unloading": 8.536752624799249e-07
+      }
+    },
+    {
+      "step": "r0_pair",
+      "tool": "paired_view",
+      "proof": "0c9b1f8ff390c4987c8869b9c8035ca577764e420e802fe819953937fbb16702",
+      "elapsed_ms": 14
+    },
+    {
+      "step": "r0_report",
+      "tool": "evidence_report",
+      "proof": "cd9358a35409b8a25d484915a114c5a2607cdab22ec54413c654dcda7435c40d",
+      "elapsed_ms": 0
+    },
+    {
+      "step": "r8_base",
+      "tool": "damper31",
+      "proof": "35e6a3f595ff090ff6e11e388d33a44e89c63b09bfd08d37e945f6979e6b3824",
+      "elapsed_ms": 4898,
+      "args": {
+        "accuracy": "standard",
+        "axis": "vertical",
+        "mass_kg": 30000.0,
+        "radius_m": 600.0,
+        "ratio": 1.0,
+        "speed_m_s": 25.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.c6c0faca34b3d3560102",
+      "method": "DOP853",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.12079358813588977,
+        "body_z_rms_m_s2": 0.02852531486053461,
+        "flange_proxy_peak_kn": 7.914333744702136,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.05,
+        "primary_travel_peak_mm": 11.767999219258863,
+        "roll_peak_mrad": 19.213309443508102,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 21.155215485743568,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 5.697886879894341,
+        "tread_y_over_q": 0.12251916069494775,
+        "uncompensated_body_peak_m_s2": 0.5179092743023996,
+        "wheel_normal_max_kn": 62.61908474214738,
+        "wheel_normal_min_kn": 40.15845114889949,
+        "wheel_unloading": 0.21626366077292014
+      }
+    },
+    {
+      "step": "r8_mid",
+      "tool": "damper31",
+      "proof": "589282de281a66d1e86c1c9b81156706ca991a8bd478d9279bc54a74a409212e",
+      "elapsed_ms": 4631,
+      "args": {
+        "accuracy": "standard",
+        "axis": "vertical",
+        "mass_kg": 30000.0,
+        "radius_m": 600.0,
+        "ratio": 0.85,
+        "speed_m_s": 25.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.aee9f7c6a431526ca8d7",
+      "method": "DOP853",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.12281197932604976,
+        "body_z_rms_m_s2": 0.026791794987676965,
+        "flange_proxy_peak_kn": 7.911857087804903,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.05,
+        "primary_travel_peak_mm": 11.667131164869978,
+        "roll_peak_mrad": 19.409094413971708,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 21.399112534481198,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 5.715152493567796,
+        "tread_y_over_q": 0.12275594567676766,
+        "uncompensated_body_peak_m_s2": 0.5179092743023996,
+        "wheel_normal_max_kn": 62.62855953195119,
+        "wheel_normal_min_kn": 40.24592805951001,
+        "wheel_unloading": 0.2145564526578816
+      }
+    },
+    {
+      "step": "r8_worn",
+      "tool": "damper31",
+      "proof": "665b39f9817d3bb165c0cbf88abd1d865f05a2c432cc6fdf4791af258f04c2c0",
+      "elapsed_ms": 4629,
+      "args": {
+        "accuracy": "standard",
+        "axis": "vertical",
+        "mass_kg": 30000.0,
+        "radius_m": 600.0,
+        "ratio": 0.7,
+        "speed_m_s": 25.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.2a9fc96ff3a71ef602f4",
+      "method": "DOP853",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.12503359098669206,
+        "body_z_rms_m_s2": 0.025117632470857864,
+        "flange_proxy_peak_kn": 7.909135667660918,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.05,
+        "primary_travel_peak_mm": 11.556274151799169,
+        "roll_peak_mrad": 19.620903163513585,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 21.657396777505372,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 5.732683324276486,
+        "tread_y_over_q": 0.12298020319041035,
+        "uncompensated_body_peak_m_s2": 0.5179092743023996,
+        "wheel_normal_max_kn": 62.722682629656525,
+        "wheel_normal_min_kn": 40.33935348093558,
+        "wheel_unloading": 0.212733152812294
+      }
+    },
+    {
+      "step": "r8_front",
+      "tool": "pareto31",
+      "proof": "4fb76ab8ee9d59a15385d7fec865299843da0d720f4e57c3e5af028652e5c9f8",
+      "elapsed_ms": 2
+    },
+    {
+      "step": "r8_repeat",
+      "tool": "damper31",
+      "proof": "c9c028991ffeb823e484f041a19941b62022adbf5cfd14f7c655f68b2f5457b1",
+      "elapsed_ms": 8075,
+      "args": {
+        "accuracy": "independent",
+        "axis": "vertical",
+        "mass_kg": 30000.0,
+        "radius_m": 600.0,
+        "ratio": 0.7,
+        "speed_m_s": 25.0,
+        "stage": "secondary",
+        "stiffness": 1.0,
+        "track": "curve"
+      },
+      "evidence": "wheelrail.aa883577c770b4ea7116",
+      "method": "RK45",
+      "model": "rail.vehicle-wheel-rail.v1",
+      "metrics": {
+        "body_y_rms_m_s2": 0.1250335915891628,
+        "body_z_rms_m_s2": 0.025117631674879078,
+        "flange_proxy_peak_kn": 7.909135295315964,
+        "linear_limit_samples": 0,
+        "peak_travel_time_s": 1.05,
+        "primary_travel_peak_mm": 11.556274026920788,
+        "roll_peak_mrad": 19.620903129506612,
+        "saturation_demand_samples": 0,
+        "secondary_travel_peak_mm": 21.6573967029084,
+        "separated_samples": 0,
+        "tread_lateral_peak_kn": 5.732681616212163,
+        "tread_y_over_q": 0.12298113130176623,
+        "uncompensated_body_peak_m_s2": 0.5179092743023996,
+        "wheel_normal_max_kn": 62.722552241543625,
+        "wheel_normal_min_kn": 40.33936069469105,
+        "wheel_unloading": 0.2127330120279225
+      }
+    },
+    {
+      "step": "r8_verify",
+      "tool": "verify_solve",
+      "proof": "4b6179cf478a869024409c035099bdb3057d092010e252cda115c37b9817801d",
+      "elapsed_ms": 0,
+      "metrics": {
+        "body_y_rms_m_s2": 6.024707399632234e-10,
+        "body_z_rms_m_s2": 7.959787863554002e-10,
+        "passed": true,
+        "secondary_travel_peak_mm": 7.459697215494998e-08,
+        "tolerances": {
+          "rms_tolerance_m_s2": 0.0001,
+          "travel_tolerance_mm": 0.02,
+          "unloading_tolerance": 0.001
+        },
+        "wheel_unloading": 1.4078437149400713e-07
+      }
+    },
+    {
+      "step": "r8_pair",
+      "tool": "paired_view",
+      "proof": "d80490682b7c398a023d7654ef7615c401140d092bb22176d01b672e843f2476",
+      "elapsed_ms": 14
+    },
+    {
+      "step": "r8_report",
+      "tool": "evidence_report",
+      "proof": "47b9c52635227b5f03fae596d4b2ee415c6764b22e3ad567120af7eace2fee97",
+      "elapsed_ms": 0
+    }
+  ],
+  "approvals": [
+    "758ad24982830e1bd42b4bb0fb42c72306ef51c4f5b86d1b469cbf5c37acd351",
+    "d22066d6e981a7ac47dec24f88ea388280ffef4bcd6464936f39a2b58be8c89e"
+  ],
+  "recovery_approvals": [
+    "c7b344fcce6f7c073135276289dac163468222940b5b43b56ab9ac9511d5a1cf",
+    "652272121ff68ee1baa4825aebd2d0fea56203ac697e0755e7ef5d8b58a35f6b"
+  ],
+  "checked_observations": 2265,
+  "sensor_inputs": {
+    "recording_sha256": "470552b91e7086f9bb47bad85c8fa87a65aead975a54b411b712730418263dc1",
+    "source": "simulated",
+    "estimator": "rail.kinematic-virtual-sensor-filter.v1",
+    "watermark_ticks": 12,
+    "processed_frames": 301,
+    "solution": "wheelrail.aa883577c770b4ea7116",
+    "seed": 2026,
+    "study": {
+      "job": "abf4a26b297746f2aac9fef1ea2874b8",
+      "step": "r8_repeat",
+      "receipt": "c9c028991ffeb823e484f041a19941b62022adbf5cfd14f7c655f68b2f5457b1",
+      "project": null
+    },
+    "add_noise": false
+  },
+  "sensor_errors": {
+    "body_y": {
+      "samples": 301,
+      "availability": 1.0,
+      "rmse": 4.3538015636500414e-06,
+      "mae": 2.3720800428342253e-06,
+      "bias": -2.667418444574928e-07,
+      "coverage95": 1.0
+    },
+    "body_roll": {
+      "samples": 301,
+      "availability": 1.0,
+      "rmse": 4.231508591018474e-06,
+      "mae": 2.5942304109905018e-06,
+      "bias": 1.2560628495398043e-07,
+      "coverage95": 1.0
+    },
+    "wheel_y": {
+      "samples": 301,
+      "availability": 1.0,
+      "rmse": 7.214654256847642e-05,
+      "mae": 4.1195490204293655e-05,
+      "bias": -5.323441043888031e-07,
+      "coverage95": 1.0
+    },
+    "primary_z": {
+      "samples": 301,
+      "availability": 1.0,
+      "rmse": 8.745531290609957e-05,
+      "mae": 4.087050799474482e-05,
+      "bias": 5.450357441876724e-07,
+      "coverage95": 1.0
+    },
+    "secondary_z": {
+      "samples": 301,
+      "availability": 1.0,
+      "rmse": 0.00013247599843558172,
+      "mae": 7.719525196392735e-05,
+      "bias": 2.4929132330126906e-06,
+      "coverage95": 1.0
+    },
+    "normal_force": {
+      "samples": 301,
+      "availability": 1.0,
+      "rmse": 150.1709016567361,
+      "mae": 56.17059537825508,
+      "bias": 6.959798241765807,
+      "coverage95": 1.0
+    },
+    "lateral_force": {
+      "samples": 301,
+      "availability": 1.0,
+      "rmse": 145.38508499430404,
+      "mae": 62.21786622003997,
+      "bias": -1.5888564526343285,
+      "coverage95": 1.0
+    }
+  },
+  "edge_samples": {
+    "peak": 162,
+    "read": "仿真 · 100 Hz　前架左二系垂向行程 17.46 mm　方案 18.11　Δ 0.6475 mm",
+    "body": "仿真 · 100 Hz　车体垂向加速度 -0.04366 m/s²　方案 -0.03954　Δ 0.004123 m/s²",
+    "station": 29.319999999999997,
+    "end": 243
+  }
+}

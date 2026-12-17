@@ -1,0 +1,62 @@
+{
+  "before/run-bhndadpd": {
+    "renderer": "software",
+    "load_ms": 115,
+    "draw_calls": 326,
+    "triangles": 205432,
+    "seconds": 2.359199999999255,
+    "render_submissions": 20,
+    "capture_video_callbacks": 17,
+    "capture_frame_interval_p50_ms": 144.70000000000027,
+    "capture_frame_interval_p95_ms": 161.4000000000001,
+    "capture_presented_frame_delta": 16
+  },
+  "final/run-jby0y0ua": {
+    "renderer": "software",
+    "load_ms": 113,
+    "draw_calls": 326,
+    "triangles": 205432,
+    "seconds": 2.365199999999255,
+    "render_submissions": 20,
+    "capture_video_callbacks": 17,
+    "capture_frame_interval_p50_ms": 144.69999999999982,
+    "capture_frame_interval_p95_ms": 172.60000000000036,
+    "capture_presented_frame_delta": 16
+  },
+  "release/run-aqp90l2h": {
+    "renderer": "software",
+    "load_ms": 126,
+    "draw_calls": 326,
+    "triangles": 205432,
+    "seconds": 2.3581000000014902,
+    "render_submissions": 16,
+    "capture_video_callbacks": 13,
+    "capture_frame_interval_p50_ms": 183.69999999999982,
+    "capture_frame_interval_p95_ms": 233.69999999999982,
+    "capture_presented_frame_delta": 12
+  },
+  "complete/run-imnej8v8": {
+    "renderer": "software",
+    "load_ms": 107,
+    "draw_calls": 326,
+    "triangles": 205432,
+    "seconds": 2.3695,
+    "render_submissions": 20,
+    "capture_video_callbacks": 17,
+    "capture_frame_interval_p50_ms": 144.69999999999982,
+    "capture_frame_interval_p95_ms": 172.5,
+    "capture_presented_frame_delta": 16
+  },
+  "approvals/run-oe9cnldj": {
+    "renderer": "software",
+    "load_ms": 109,
+    "draw_calls": 326,
+    "triangles": 205432,
+    "seconds": 2.3655999999940396,
+    "render_submissions": 19,
+    "capture_video_callbacks": 16,
+    "capture_frame_interval_p50_ms": 155.80000000000018,
+    "capture_frame_interval_p95_ms": 172.5,
+    "capture_presented_frame_delta": 15
+  }
+}

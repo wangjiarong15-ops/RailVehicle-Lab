@@ -1,0 +1,152 @@
+{
+  "evidence": "wheelrail.15d9f9ad55a533cded12",
+  "case": {
+    "antiroll_n_m_rad": 130000,
+    "antiroll_n_m_s_rad": 8000,
+    "contact": {
+      "conicity": 0.1,
+      "creep_x_n": 5000000,
+      "creep_y_n": 4500000,
+      "flange_clearance_m": 0.008,
+      "flange_k_n_m": 4000000,
+      "friction": 0.3,
+      "half_gauge_m": 0.75,
+      "law": "saturated",
+      "normal_n_m32": 80000000000,
+      "radius_m": 0.42
+    },
+    "disturbance_m": 0.00045,
+    "duration_s": 3,
+    "primary_left": {
+      "damping_ns_m": 12500,
+      "progression_n_m": 300000,
+      "progression_start_m": 0.045,
+      "quadratic_damping_ns2_m2": 18000,
+      "stiffness_n_m": 600000,
+      "stop_m": 0.085,
+      "stop_n_m": 3000000
+    },
+    "primary_right": {
+      "damping_ns_m": 12500,
+      "progression_n_m": 300000,
+      "progression_start_m": 0.045,
+      "quadratic_damping_ns2_m2": 18000,
+      "stiffness_n_m": 600000,
+      "stop_m": 0.085,
+      "stop_n_m": 3000000
+    },
+    "route": {
+      "align_m": 0.001,
+      "left_m": 0.0015,
+      "profile": [],
+      "right_m": 0.001,
+      "sections": [
+        {
+          "end_cant_m": 0,
+          "end_curvature_m_inv": 0,
+          "metres": 8
+        },
+        {
+          "end_cant_m": 0.08,
+          "end_curvature_m_inv": 0.0005,
+          "metres": 24
+        },
+        {
+          "end_cant_m": 0.08,
+          "end_curvature_m_inv": 0.0005,
+          "metres": 250
+        }
+      ],
+      "wavelength_m": 8
+    },
+    "secondary_left": {
+      "damping_ns_m": 22500,
+      "progression_n_m": 300000,
+      "progression_start_m": 0.045,
+      "quadratic_damping_ns2_m2": 18000,
+      "stiffness_n_m": 325000,
+      "stop_m": 0.085,
+      "stop_n_m": 3000000
+    },
+    "secondary_right": {
+      "damping_ns_m": 22500,
+      "progression_n_m": 300000,
+      "progression_start_m": 0.045,
+      "quadratic_damping_ns2_m2": 18000,
+      "stiffness_n_m": 325000,
+      "stop_m": 0.085,
+      "stop_n_m": 3000000
+    },
+    "speed_m_s": 40,
+    "vehicle": {
+      "body_inertia_kg_m2": 1450000,
+      "body_mass_kg": 32000,
+      "bogie_half_spacing_m": 8.5,
+      "bogie_inertia_kg_m2": 3200,
+      "bogie_mass_kg": 3000,
+      "contact_k_n_m": 90000000,
+      "primary_c_ns_m": 25000,
+      "primary_k_n_m": 1200000,
+      "secondary_c_ns_m": 45000,
+      "secondary_k_n_m": 650000,
+      "wheelset_mass_kg": 1450
+    }
+  },
+  "termination": {
+    "detail": "触及实验模型小位移范围，积分在 0.997976 s 终止。body_y = -65.000 mm。",
+    "dof": "body_y",
+    "error_type": "DisplacementLimit",
+    "status": "failed",
+    "time_s": 0.997975744587851,
+    "value_si": -0.06500000000000002
+  },
+  "verification": {
+    "body_y_rms_m_s2": 4.5038971155375584e-7,
+    "body_z_rms_m_s2": 5.863292074081983e-10,
+    "passed": true,
+    "secondary_travel_peak_mm": 1.7304193633549403e-7,
+    "tolerances": {
+      "rms_tolerance_m_s2": 0.0001,
+      "travel_tolerance_mm": 0.02,
+      "unloading_tolerance": 0.001
+    },
+    "wheel_unloading": 0.00000103883033863994
+  },
+  "samples": [
+    {
+      "t_s": 0.2,
+      "station_m": -1.8000000000000007,
+      "heading_rad": -2.962898495348875e-7,
+      "bearing_rad": 0,
+      "yaw_rad": -2.962898495348875e-7
+    },
+    {
+      "t_s": 0.55,
+      "station_m": 12.2,
+      "heading_rad": -0.000050599812030540866,
+      "bearing_rad": 0.00018374999999999994,
+      "yaw_rad": -0.00023434981203054078
+    },
+    {
+      "t_s": 1.2,
+      "station_m": 38.2,
+      "heading_rad": 0.0056990029119666965,
+      "bearing_rad": 0.009100000000000002,
+      "yaw_rad": -0.0034009970880333057
+    },
+    {
+      "t_s": 2.5,
+      "station_m": 90.2,
+      "heading_rad": 0.03455600431903183,
+      "bearing_rad": 0.0351,
+      "yaw_rad": -0.0005439956809681698
+    },
+    {
+      "t_s": 3,
+      "station_m": 110.2,
+      "heading_rad": 0.044200322006476334,
+      "bearing_rad": 0.0451,
+      "yaw_rad": -0.0008996779935236643
+    }
+  ]
+}

@@ -2,6 +2,10 @@
 
 RailVehicle-Lab 是面向轨道车辆数据分析与动力学研究的工程工作台。可以导入车辆运行数据，按原始采样记录回查异常，在三维转向架中回放，并用可复算的动力学模型比较工况。
 
+**AI 阻尼对照实验** · [对话、审批、双窗回放与复算](docs/ai-native/README.md) · [实录](docs/ai-native/solver.webm) · [示例报告](docs/ai-native/revision.pdf)
+
+运行本分支源码，在 AI 助手中输入「研究减振器阻尼下降对车辆振动的影响」。确认参数后，本机 Python 求解三组工况并换积分器复算末组。可以直接点击模型测点检查差异，继续改参数或导出报告。该实验采用教学模型，无需 API 密钥。
+
 **Project Renaissance 源码工作区** · [操作指南、变更与验收](docs/renaissance/README.md) · [三维悬挂回放](docs/renaissance/shots/playback.webm) · [监测窗口复算](docs/renaissance/shots/review.png)
 
 本分支提供车辆工程虚拟实验与智能分析工作台。可在数据中心登记手机或设备振动记录，再将同一记录用于状态监测和 AI 助手本地复算。以下 RC3 便携包及在线竞赛版独立维护，体验这些更新请运行本分支源码。
