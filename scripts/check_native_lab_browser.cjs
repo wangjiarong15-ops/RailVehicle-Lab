@@ -155,6 +155,8 @@ async function checkUpperSpeed(browser) {
     await root.waitFor();
     await frame.locator("#twin-panes:not([hidden])").waitFor();
     await root.scrollIntoViewIfNeeded();
+    assert.equal(await frame.locator("#lateral-signal").inputValue(),"body_z_accel_m_s2");
+    assert.match(await frame.locator("#sim-reading").innerText(),/车体垂向加速度 基准/);
     await shot("paired");
     const el=id=>frame.locator("#"+id);
     await el("probe-toggle").click();
@@ -177,6 +179,10 @@ async function checkUpperSpeed(browser) {
     assert.equal(await el("rear-path").getAttribute("d"),"");
     const d=await el("response-path").getAttribute("d");
     assert.equal(d.split(/[ML]/)[peak+1].split(" ")[1],travel(b,peak)>travel(a,peak)?"1.00":"63.00");
+    await el("sim-reset").click();
+    await el("lateral-peak").click();
+    assert.equal(+await el("sim-time").inputValue(),peak);
+    assert.match(await el("sim-values").innerText(),/方案 − 基线/);
     await shot("probes");
     await el("probe-difference").click();
     assert(await el("rear-path").getAttribute("d"));
@@ -191,6 +197,7 @@ async function checkUpperSpeed(browser) {
     assert.equal(await el("lateral-signal").inputValue(),"body_z_accel_m_s2");
     const body=await el("probe-readout").innerText();
     assert(body.includes(String(+a.ddq[163][1].toPrecision(4))),body);
+    assert((await el("sim-values").innerText()).includes("车体垂向加速度 基准 "+Number(a.ddq[163][1].toPrecision(4))+" m/s²"));
     await shot("vehicle");
     await el("sim-rate").selectOption(".25");
     const video=await el("surface").locator("canvas").evaluate(async canvas=>{

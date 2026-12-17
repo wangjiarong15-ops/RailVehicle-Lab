@@ -225,6 +225,25 @@ def compare(observations, result):
             "quality":{key:quality(series) for key,series in observations.channels.items()}, "channels":pairs}
 
 
+def _match_tolerance(series):
+    return .51 * quality(series)["median_step_s"]
+
+
+def playback_observations(observations, duration_s):
+    """Keep measured timestamps and original CSV lines independent of the player frame rate."""
+    names = {"body_y_accel": "accel_m_s2", "body_z_accel": "body_z_accel_m_s2",
+             "body_roll": "roll_rad", "secondary_front_y": "secondary_y_m",
+             "secondary_rear_y": "secondary_rear_y_m"}
+    payload = {}
+    for name, key in names.items():
+        if name in observations.channels:
+            series = observations.channels[name]
+            points = paired_series(series, duration_s)
+            payload[key] = {"time_s": list(points.time), "values": list(points.values),
+                            "csv_lines": list(points.lines), "tolerance_s": _match_tolerance(series)}
+    return payload
+
+
 def fuse(time, observations, channels):
     """Join nearest observations to an explicit display grid without filling gaps."""
     time = np.asarray(time, dtype=float)
@@ -237,7 +256,7 @@ def fuse(time, observations, channels):
         choice = np.where(abs(observed[after]-time) < abs(observed[before]-time),after,before)
         distance = abs(observed[choice]-time)
         valid = ((time >= observed[0]-1e-8) & (time <= observed[-1]+1e-8)
-                 & (distance <= .51*quality(series)["median_step_s"]))
+                 & (distance <= _match_tolerance(series)))
         joined[key] = [{"value":series.values[i],"csv_line":series.lines[i],"observed_time_s":series.time[i]}
                        if keep else None for keep,i in zip(valid,choice,strict=True)]
     return joined

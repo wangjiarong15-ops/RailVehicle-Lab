@@ -7,9 +7,10 @@ from time import monotonic, sleep
 import numpy as np
 import pytest
 
-from rail_vehicle.coupled_vehicle import simulate, summary
+from rail_vehicle.coupled_vehicle import playback, simulate, summary
 from rail_vehicle.db import get_connection, init_db
-from rail_vehicle.twin_data import check_case, compare, fuse, historic_samples, parse_observations, quality, synthetic_observations
+from rail_vehicle.twin_data import (check_case, compare, fuse, historic_samples, parse_observations,
+                                    playback_observations, quality, synthetic_observations)
 from rail_vehicle.twin_identification import coefficients, identify
 from rail_vehicle.twin_monitoring import residual_profile, suspension_hypotheses
 from rail_vehicle.twin_optimization import OptimizationPlan, optimize, replay_cases
@@ -41,6 +42,41 @@ def test_asynchronous_alignment_preserves_source_lines_and_validates_input(demo)
         parse_observations(content+content.splitlines()[1]+b"\n",metadata)
     with pytest.raises(ValueError,match="CSV 第"):
         parse_observations(content.replace(b"m/s^2",b"rad",1),metadata)
+
+
+def test_twin_playback_axes_and_timebase_are_solver_samples(demo):
+    case, (train, *_), *_ = demo
+    result = simulate(case)
+    movie = playback(result, gain=2)
+    c = movie["channels"]
+    np.testing.assert_allclose(np.arange(len(result["time_s"]))/movie["sample_hz"], result["time_s"])
+    for state, column, channel in [
+        ("ddq", 0, "body_z_accel_m_s2"), ("ddq", 10, "accel_m_s2"),
+        ("dq", 0, "body_z_velocity_m_s"), ("dq", 10, "body_y_velocity_m_s"),
+        ("q", 0, "body_z_m"), ("q", 10, "body_y_m"), ("q", 11, "roll_rad"),
+        ("secondary_y_m", 0, "secondary_y_m"),
+    ]:
+        np.testing.assert_array_equal(c[channel], np.asarray(result[state])[:, column])
+    assert "body_z_accel_m_s2" not in playback_observations(train, case.duration_s)
+
+
+def test_twin_playback_preserves_fast_vertical_samples_clock_gaps_and_source_rows(demo):
+    case, (_, content, metadata), *_ = demo
+    vertical = dict(metadata["channels"]["body_y_accel"], mapping="body.cg.+z.dynamic",
+                    offset_s=.125, clock_scale=1, unit="g")
+    stamps = [-.1, 0, .0025, .005, .0075, .01, .1, case.duration_s + .01]
+    rows = "".join(f"{t-.125},body_z_accel,{i/10},g\n" for i, t in enumerate(stamps))
+    data = parse_observations(content + rows.encode(), {
+        **metadata, "channels": {**metadata["channels"], "body_z_accel": vertical}})
+    points = playback_observations(data, case.duration_s)["body_z_accel_m_s2"]
+    assert points["time_s"] == pytest.approx(stamps[1:-1])
+    assert points["values"] == pytest.approx(np.arange(1, 7)*.980665)
+    assert points["csv_lines"] == list(range(len(content.splitlines())+2, len(content.splitlines())+8))
+    assert points["tolerance_s"] == pytest.approx(.51/400)
+    assert fuse([.05], data, ["body_z_accel"])["body_z_accel"] == [None]
+    paired = compare(data, simulate(case))["channels"]["body_z_accel"]
+    assert points["values"] == paired["observed"]
+    assert points["csv_lines"] == paired["csv_lines"]
 
 
 def test_identification_recovers_known_parameters_under_noise(demo):

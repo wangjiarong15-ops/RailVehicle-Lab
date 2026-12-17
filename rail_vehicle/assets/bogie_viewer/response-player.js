@@ -1,7 +1,6 @@
 import {solverProbes} from "./solver-probes.js";
 import {sampleAt, trueScale} from "./wheelrail-motion.js";
 
-/** A shared sample coordinate drives the model pose, readout and curve cursor. */
 function formatTwinReading(value) {
   if (!Number.isFinite(value)) return "—";
   const magnitude = Math.abs(value);
@@ -16,10 +15,27 @@ function formatTwinReading(value) {
   return String(Number(rounded.toFixed(places)));
 }
 
+// Same nearest-neighbour rule as twin_data.fuse, on the actual playback clock.
+// Keep the earlier observation at a tie and never bridge a gap or extrapolate.
+function observationAt(points, time) {
+  const times = points.time_s;
+  if (!times.length || time < times[0]-1e-8 || time > times.at(-1)+1e-8) return null;
+  let lo = 0, hi = times.length-1;
+  while (lo < hi) {
+    const mid = (lo+hi) >> 1;
+    if (times[mid] < time) lo = mid+1;
+    else hi = mid;
+  }
+  if (lo && time-times[lo-1] <= times[lo]-time) lo--;
+  return Math.abs(times[lo]-time) <= points.tolerance_s ? lo : null;
+}
+
+/** A shared sample coordinate drives the model pose, readout and curve cursor. */
 export function responsePlayer(invalidate) {
   const get = id => document.getElementById(id);
   const panel = get("response"), slider = get("sim-time"), play = get("sim-play");
   const svg = get("response-plot"), cursor = get("response-cursor");
+  const reading = get("sim-reading"), pose = get("sim-pose");
   const axleSignal = get("axle-signal");
   const lateralSignal = get("lateral-signal");
   const mode = get("wheelrail-scale"), gainControls = get("wheelrail-gains");
@@ -50,10 +66,11 @@ export function responsePlayer(invalidate) {
   mode.onchange = changePresentation;
   const limitTravel = value => Math.max(-.04, Math.min(.04, value));
   let result, index = 0, position = 0, last = null, running = false;
+  let plottedSeries;
   const difference=get("probe-difference");
   difference.onclick=()=>{
     difference.setAttribute("aria-pressed",String(difference.getAttribute("aria-pressed")!=="true"));
-    drawSeries();
+    drawSeries(); updateReadout();
   };
   const probes = solverProbes(get, lateralSignal, ()=>{
                                 difference.setAttribute("aria-pressed","false");
@@ -85,51 +102,63 @@ export function responsePlayer(invalidate) {
     panel.dataset.sample = index;
     invalidate();
   }
+  function channelReading() {
+    const key = signalKey(), unit = signalUnit(), factor = multiplier(unit);
+    const seconds = position/result.sample_hz;
+    const value = v => formatTwinReading(v * factor) + " " + unit;
+    const at = series => value(sampleAt(series, position));
+    const label = lateralSignal.selectedOptions[0].textContent;
+    const prefix = seconds.toFixed(3) + " s　" + label + " ";
+    if (plottedSeries !== result.channels[key]) return prefix + "方案 − 基线 " + at(plottedSeries);
+    const base = at(result.channels[key]);
+    const estimate = estimates()?.[key];
+    if (estimate) {
+      const valid = Number.isFinite(estimate[Math.floor(position)]) && Number.isFinite(estimate[Math.ceil(position)]);
+      return prefix + "仿真 " + base + (valid ? "　估计 " + at(estimate) : "　无估计 · 右窗名义参考");
+    }
+    if (result.observed) {
+      const points = result.observed[key];
+      const calculation = prefix + "计算 " + base;
+      if (!points) return calculation + "　未提供该通道观测";
+      const i = observationAt(points, seconds);
+      if (i === null) return calculation + "　此刻无匹配观测";
+      return calculation + "　邻近观测 " + value(points.values[i]) + " · " +
+        Number(points.time_s[i].toFixed(6)) + " s · CSV 第 " + points.csv_lines[i] + " 行";
+    }
+    const other = result.alternative?.channels[key];
+    if (estimates()) return prefix + "仿真 " + base + "　此通道无估计";
+    if (other) return prefix + "基准 " + base + "　方案 " + at(other);
+    return prefix + base;
+  }
   function updateReadout() {
     const c = result.channels;
     const format = (value, digits) => result.twin ? formatTwinReading(value) : value.toFixed(digits);
     const mm = v => format(v*1000, 2);
+    if (result.advanced || result.coupled || result.lateral_model) reading.textContent = channelReading();
     if (result.advanced) {
       probes.update(result, signalKey(), position, multiplier(signalUnit()), signalUnit());
       const a=result.advanced,n=sampleAt(a.tread_normal_n,position);
       const focus=get("wheelrail-target").value;
       const mounts=sampleAt(a.mount_travel,position);
-      const observed=focus==="front_primary"?"前一系左/右 "+mounts.slice(4,6).map(mm).join("/")+" mm":
+      const travel=focus==="front_primary"?"前一系左/右 "+mounts.slice(4,6).map(mm).join("/")+" mm":
         "前架二系左/右 "+mounts.slice(0,2).map(mm).join("/")+" mm";
-      const series = estimates()?.[signalKey()];
-      const time = (position/result.sample_hz).toFixed(3) + " s　";
-      if (series) {
-        const available = Number.isFinite(series[Math.floor(position)]) && Number.isFinite(series[Math.ceil(position)]);
-        const unit = signalUnit(), factor = multiplier(unit);
-        const reading = values => formatTwinReading(sampleAt(values, position) * factor) + " " + unit;
-        get("sim-values").textContent = time + lateralSignal.selectedOptions[0].textContent +
-          "　仿真 " + reading(c[signalKey()]) + "　" + (available ? "估计 " + reading(series) : "无估计 · 右窗名义参考");
-        return;
-      }
-      get("sim-values").textContent = time + (a.speed_m_s ? a.speed_m_s+" m/s　" : "") + "车体里程 " +
+      pose.textContent = (a.speed_m_s ? a.speed_m_s+" m/s　" : "") + "车体里程 " +
         sampleAt(a.station,position)[0].toFixed(2) + " m　前轴左/右法向 " +
-        n[0].map(v=>(v/1000).toFixed(2)).join("/") + " kN　" + observed;
+        n[0].map(v=>(v/1000).toFixed(2)).join("/") + " kN　" + travel;
       return;
     }
     if (result.coupled) {
       const q = sampleAt(result.coupled.q,position);
-      get("sim-values").textContent = format(position/result.sample_hz, 3) + " s　车体 Y/Z " +
-        mm(q[10]) + "/" + mm(q[0]) + " mm　侧滚/点头/摇头 " + [q[11], q[1], q[12]].map(mm).join("/") +
-        " mrad　横向加速度 " + format(sampleAt(c.accel_m_s2,position), 3) + " m/s²　动画 " +
-        format(result.coupled.display_gain, 2) + "×";
-      const nearby = result.observed?.[signalKey()]?.[index];
-      if (nearby) get("sim-values").textContent += "　邻近观测 " + formatTwinReading(nearby.value) + "（SI）· CSV 第 " + nearby.csv_line + " 行";
-      else if (result.observed) get("sim-values").textContent += "　观测 —";
-      if (result.alternative) get("sim-values").textContent += "　方案横向加速度 " +
-        format(sampleAt(result.alternative.channels.accel_m_s2,position), 3) + " m/s²";
+      pose.textContent = "车体 Y/Z " + mm(q[10]) + "/" + mm(q[0]) + " mm　侧滚/点头/摇头 " +
+        [q[11], q[1], q[12]].map(mm).join("/") + " mrad　动画 " + format(result.coupled.display_gain, 2) + "×";
       return;
     }
     if (result.lateral_model) {
-      get("sim-values").textContent = (index/result.sample_hz).toFixed(3) + " s　车体横移 " + mm(c.body_y_m[index]) +
-        " mm　侧滚 " + mm(c.roll_rad[index]) + " mrad　横向加速度 " + c.accel_m_s2[index].toFixed(3) +
-        " m/s²　动画 " + displayGain().toFixed(2) + "×";
+      pose.textContent = "车体横移 " + mm(c.body_y_m[index]) + " mm　侧滚 " + mm(c.roll_rad[index]) +
+        " mrad　动画 " + displayGain().toFixed(2) + "×";
       return;
     }
+    pose.textContent = "";
     const dual = Boolean(c.front_travel_m) && !result.coupled;
     const front = dual ? c.front_travel_m[index] : c.travel_m[index];
     const rear = dual ? c.rear_travel_m[index] : front;
@@ -138,7 +167,7 @@ export function responsePlayer(invalidate) {
       mm(support ? c.front_support_m[index] : front) + " mm　A 端 " +
       mm(support ? c.rear_support_m[index] : rear) + " mm　构架点头 " +
       (c.pitch_rad[index]*1000).toFixed(2) + " mrad" : "行程 " + mm(front) + " mm";
-    get("sim-values").textContent = (index/result.sample_hz).toFixed(2) + " s　" + readout +
+    reading.textContent = (index/result.sample_hz).toFixed(2) + " s　" + readout +
       "　构架加速度 " + c.accel_m_s2[index].toFixed(3) + " m/s²" +
       (result.vehicle_model ? "　构架 " + mm(c.frame_m[index]) + " mm　轮对 B/A " +
         mm(c.front_wheel_m[index]) + "/" + mm(c.rear_wheel_m[index]) + " mm　二系 " +
@@ -151,7 +180,7 @@ export function responsePlayer(invalidate) {
   get("sim-next").onclick = () => { pause(); seek(index+1); };
   play.onclick = () => {
     if (running) { pause(); return; }
-    if (index === Number(slider.max)) seek(0);
+    if (position >= Number(slider.max)) seek(0);
     running = true;
     last = performance.now();
     play.textContent = "暂停";
@@ -173,24 +202,28 @@ export function responsePlayer(invalidate) {
     const estimate = estimates()?.[signalKey()];
     const rear = estimate ?? result.alternative?.channels[signalKey()] ?? (dual ? c["rear_" + key] : []);
     const nominal = result.nominal_travel_m ?? [];
-    const observations = result.observed?.[signalKey()] ?? [];
+    const observations = result.observed?.[signalKey()];
+    plottedSeries = series;
     // Both panes and observations share an axis. Keep the readings and peak search absolute.
     const loads = result.advanced?.static_normal_n;
     const staticKN = !loads ? null : signalKey() === "front_left_normal_kn" ? loads[0][0]/1000 :
       signalKey() === "contact_q_min_kn" ? Math.min(...loads.flat())/1000 : null;
     const center = staticKN ?? 0;
-    let scale = staticKN === null ? .001 : .01;
+    let scale = 0;
     function include(value) {
       if (Number.isFinite(value)) scale = Math.max(scale, Math.abs(value - center));
     }
     for (const values of [series, nominal, rear]) values.forEach(include);
-    observations.forEach(point => include(point?.value));
+    observations?.values.forEach(include);
+    // Scale small displacements and angles to the data, with a finite axis for a flat zero signal.
+    if (scale < 1e-9/multiplier(lateral ? signalUnit() : "mm")) scale = staticKN === null ? .001 : .01;
     const ordinate = v => (32 - (v-center)*32/scale).toFixed(2);
     const path = values => values.map((v,i) => !Number.isFinite(v) ? "" :
       (Number.isFinite(values[i-1]) ? "L" : "M") + (i*1000/(values.length-1)).toFixed(2) + " " + ordinate(v)).join("");
     if (result.advanced && !get("probe-strip").hidden && !estimates() &&
         rear.length===series.length && difference.getAttribute("aria-pressed")==="true") {
       const diff=series.map((value,i)=>rear[i]-value);
+      plottedSeries = diff;
       const max=diff.reduce((v,d)=>Math.max(v,Math.abs(d)),0);
       const d=diff.map((value,i)=>(i?"L":"M")+(1000*i/(diff.length-1)).toFixed(2)+" "+
         (32-31*value/(max||1)).toFixed(2)).join("");
@@ -204,11 +237,10 @@ export function responsePlayer(invalidate) {
     get("response-path").setAttribute("d", path(series));
     get("nominal-path").setAttribute("d", path(nominal));
     get("rear-path").setAttribute("d", path(rear));
-    get("observation-path").setAttribute("d", observations.map((point,i)=>{
-      if (!point || point.csv_line===observations[i-1]?.csv_line) return "";
-      const x=1000*point.observed_time_s/((series.length-1)/result.sample_hz);
-      return "M"+x.toFixed(2)+" "+ordinate(point.value)+"h.15";
-    }).join(""));
+    get("observation-path").setAttribute("d", observations ? observations.time_s.map((time,i)=>{
+      const x = 1000*time/((series.length-1)/result.sample_hz);
+      return "M"+x.toFixed(2)+" "+ordinate(observations.values[i])+"h.15";
+    }).join("") : "");
     const label = lateral ? lateralSignal.selectedOptions[0].textContent :
       dual && key === "support_m" ? "轨面输入" : "悬挂行程";
     const unit = lateral ? signalUnit() : "mm";
@@ -220,16 +252,24 @@ export function responsePlayer(invalidate) {
       " ±" + formatTwinReading(scale*multiplier(unit)) + " " + unit + (dual ? "　实线 B 前轴 · 虚线 A 后轴" :
         estimates() ? "　实线仿真 · " + guide :
         result.alternative ? "　实线基准 · 虚线方案" : nominal.length ? "　虚线：名义刚度" : "") +
-        (observations.length ? "　蓝点为对齐观测" : "");
+        (observations?.time_s.length ? "　蓝点为对齐观测" : "");
   }
   axleSignal.onchange = () => { drawSeries(); updateReadout(); };
-  lateralSignal.onchange = () => { drawSeries(); updateReadout(); };
+  lateralSignal.onchange = () => {
+    // A stale option can survive browser form restoration or a change of model.
+    if (!lateralSignal.value || lateralSignal.selectedOptions[0].hidden || !result.channels[signalKey()]) {
+      lateralSignal.value = "accel_m_s2";
+    }
+    drawSeries();
+    updateReadout();
+  };
   get("lateral-peak").onclick = () => {
-    const values = result.channels[signalKey()];
+    const values = plottedSeries;
     const peak = values.reduce((best, value, i) => Math.abs(value) > Math.abs(values[best]) ? i : best, 0);
     pause(); seek(peak);
   };
   get("inspect-travel").onclick = () => {
+    difference.setAttribute("aria-pressed","false");
     const target = get("wheelrail-target");
     const primary = target.value === "front_primary" || target.value === "front_wheel";
     target.value = primary ? "front_primary" : "front_secondary";
@@ -258,22 +298,23 @@ export function responsePlayer(invalidate) {
       Math.abs(c.front_travel_m[index]), Math.abs(c.rear_travel_m[index]), Math.abs(c.secondary_m[index]), 1e-12));
   }
   return {
+    resetClock() { last = null; },
     refreshReadout() {
       if (result?.advanced) updateReadout();
     },
     partResponse(id) {
       if (result?.advanced) return "";
       if (result?.coupled && id) {
-        const data = result.coupled, c = result.channels, q = data.q[index], roll = q[14+3*data.index];
+        const data = result.coupled, c = result.channels, q = sampleAt(data.q,position), roll = q[14+3*data.index];
         const sign = id.endsWith("_l") ? -1 : id.endsWith("_r") ? 1 : 0;
         if (id.startsWith("air_spring_")) {
-          const delta = c.secondary_m[index] + sign*(q[11]-roll)*data.dimensions.side_beam_centres/2;
+          const delta = sampleAt(c.secondary_m,position) + sign*(q[11]-roll)*data.dimensions.side_beam_centres/2;
           return "二系垂向行程 " + (delta*1000).toFixed(2) + " mm · 线性计算";
         }
         const end = id.match(/_[ab](?:_|$)/)?.[0][1];
         if (end && /^(coil|damper|spring_seat)_/.test(id)) {
           const prefix = end === "b" ? "front" : "rear";
-          const delta = c[prefix+"_travel_m"][index] + sign*roll*data.dimensions.axlebox_centres/2;
+          const delta = sampleAt(c[prefix+"_travel_m"],position) + sign*roll*data.dimensions.axlebox_centres/2;
           return "一系行程 " + (delta*1000).toFixed(2) + " mm · 线性计算";
         }
       }
@@ -302,7 +343,7 @@ export function responsePlayer(invalidate) {
     },
     projectProbes: probes.project,
     load(next) {
-      if (!next) { probes.reset(null); pause(); result = null; panel.hidden = true; return; }
+      if (!next) { probes.reset(null); pause(); result = plottedSeries = null; panel.hidden = true; return; }
       if (result && JSON.stringify(result.parameters) === JSON.stringify(next.parameters)) return;
       difference.setAttribute("aria-pressed","false");
       probes.reset(next);
@@ -318,15 +359,26 @@ export function responsePlayer(invalidate) {
       get("sim-step").hidden = !result.vehicle_model && !result.lateral_model;
       get("lateral-controls").hidden = !(result.lateral_model || result.coupled || result.advanced);
       lateralSignal.querySelectorAll("[data-coupled]").forEach(option => {
-        option.hidden = !result.coupled && !(result.advanced && Object.hasOwn(result.channels,option.value));
+        option.hidden = !(result.coupled || result.advanced) || !Object.hasOwn(result.channels,option.value);
       });
-      lateralSignal.querySelector('[value="travel_m"]').textContent = result.advanced ? "二系垂向行程" : "二系横向相对行程";
+      // The 31-DOF travel_m is a compatibility alias for the front left support.
+      const travel = lateralSignal.querySelector('[value="travel_m"]');
+      travel.hidden = Boolean(result.advanced && result.channels.support_side_l_m);
+      travel.textContent = result.advanced ? "前架左二系垂向行程" :
+        result.coupled ? (result.coupled.index ? "后架" : "前架") + "二系横向相对行程" : "二系横向相对行程";
       lateralSignal.querySelectorAll("[data-wheelrail]").forEach(option => {
         option.hidden = !result.advanced || !Object.hasOwn(result.channels, option.value);
       });
+      for (const option of lateralSignal.options) option.disabled = option.hidden;
       if (estimates()) lateralSignal.value = "body_y_m";
-      else if (result.coupled || result.advanced) lateralSignal.value = "accel_m_s2";
-      else if (lateralSignal.selectedOptions[0]?.hidden) lateralSignal.value = "body_y_m";
+      else if (result.coupled || result.advanced) {
+        const requested = result.parameters.initial_channel;
+        const firstMeasured = result.observed && Object.keys(result.observed)
+          .find(key => result.observed[key].time_s.length);
+        const initial = requested || firstMeasured || "accel_m_s2";
+        lateralSignal.value = initial === "secondary_y_m" ? "travel_m" : initial;
+        if (!lateralSignal.value || lateralSignal.selectedOptions[0].disabled) lateralSignal.value = "accel_m_s2";
+      } else if (lateralSignal.selectedOptions[0]?.hidden) lateralSignal.value = "body_y_m";
       get("front-crest").hidden = get("rear-crest").hidden = Boolean(result.vehicle_model);
       get("response-duration").textContent = "0 – " + Number(slider.max)/result.sample_hz + " s";
       axleSignal.value = "travel";
@@ -336,7 +388,7 @@ export function responsePlayer(invalidate) {
     tick(now) {
       if (!result) return null;
       if (running) {
-        const elapsed = Math.max(0, now-last)/1000*result.sample_hz*Number(get("sim-rate").value);
+        const elapsed = last === null ? 0 : Math.max(0, now-last)/1000*result.sample_hz*Number(get("sim-rate").value);
         const end=+slider.max, loop=Boolean(result.advanced&&end>0&&get("wheelrail-loop").checked);
         const next = loop ? (position+elapsed)%end : Math.min(end,position+elapsed);
         last = now;

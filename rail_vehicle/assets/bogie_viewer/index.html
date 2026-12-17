@@ -145,7 +145,8 @@
           <button id="sim-next" type="button">后一帧</button></span>
         <select id="sim-rate" aria-label="计算播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
         <input id="sim-time" type="range" min="0" step="1" aria-label="计算样本">
-        <output id="sim-values"></output></div>
+      </div>
+      <output id="sim-values"><span id="sim-reading"></span><span id="sim-pose"></span></output>
       <div id="probe-strip" hidden>
         <output id="probe-readout"></output>
         <svg id="probe-spectrum" role="img" aria-label="基线全段相对幅度频谱" viewBox="0 0 120 28" preserveAspectRatio="none"><path fill="none" stroke="currentColor"/></svg>
@@ -176,9 +177,10 @@
         <button type="button" id="rear-crest">A 后轴到凸顶</button>
       </div>
       <div id="lateral-controls" hidden>
-        <select id="lateral-signal" aria-label="横向与侧滚曲线">
+        <select id="lateral-signal" aria-label="响应曲线通道">
           <option value="body_y_m">车体横移</option><option value="roll_rad">车体侧滚</option>
           <option value="accel_m_s2">车体横向加速度</option><option value="travel_m">二系横向相对行程</option>
+          <option value="secondary_rear_y_m" data-coupled hidden>后架二系横向相对行程</option>
           <option value="body_z_m" data-coupled hidden>车体垂向位移</option>
           <option value="body_z_accel_m_s2" data-coupled hidden>车体垂向加速度</option>
           <option value="body_y_velocity_m_s" data-coupled hidden>车体横向速度</option>

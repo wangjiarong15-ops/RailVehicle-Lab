@@ -126,7 +126,7 @@ def render_results(record, proof, *, twin=False):
             back.form_submit_button("返回 AI 研究与报告", on_click=navigate, args=(COPILOT,), kwargs={"damper_open":record["id"]})
             switch.form_submit_button("切换至观测与回放", on_click=st.session_state.update, kwargs={"twin_section":"观测与回放"})
         _viewer(runs[0]["response"], "damper_twin_"+record["id"], runs[-1]["response"],
-                initial_focus="front_"+args["stage"], command=command)
+                initial_focus="front_"+args["stage"], initial_axis=args["axis"], command=command)
     else:
         figure = go.Figure()
         index = int(args["axis"] == "vertical")

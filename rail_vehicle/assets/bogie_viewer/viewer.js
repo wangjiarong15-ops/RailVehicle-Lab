@@ -648,6 +648,8 @@ export async function mount(sendValue, lifetime) {
     invalidate();
   };
 
+  // Browsers can stop requestAnimationFrame while hidden. Never bill that time to the simulation.
+  document.addEventListener("visibilitychange", () => player.resetClock(), {signal:lifetime});
   let lastResourceFrame=-1;
   function frame(now) {
     if (!alive) return;

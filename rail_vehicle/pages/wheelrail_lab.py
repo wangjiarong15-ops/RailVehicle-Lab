@@ -68,14 +68,17 @@ def prompt_plan(text,default=StudyPlan()):
     return replace(default,**values)
 
 
-def _viewer(result,key,alternative=None,*,initial_focus="vehicle", command=None):
+def _viewer(result,key,alternative=None,*,initial_focus="vehicle", initial_axis=None, command=None):
     if not webgl_available():
         st.info("三维资源不可用。数值曲线与报告仍可下载。")
         return
+    movie = playback(result, alternative, initial_focus=initial_focus)
+    if initial_axis == "vertical":
+        movie["parameters"]["initial_channel"] = "body_z_accel_m_s2"
     render_webgl(mode="正常运行",phase=0,state=ReplayState(),visible=PARTS,highlight=(),
                  view="整体视图",focus=None,labels=False,rails=True,exploded=False,spread=0,
                  camera_revision=0,continuous=False,height=660,key=key,
-                 simulation=playback(result,alternative,initial_focus=initial_focus), studio_command=command)
+                 simulation=movie, studio_command=command)
 
 
 def _preset(name):

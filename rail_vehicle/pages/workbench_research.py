@@ -128,6 +128,7 @@ def _result(record, proof):
     from rail_vehicle.pages.copilot import _plot, _scene
 
     synthetic = _synthetic_task(record)
+    axes = {s["id"]: s["args"]["axis"] for s in record["steps"] if s["tool"] == "damper31"}
     for step in record["steps"]:
         item = proof.get(step["id"])
         if not item:
@@ -165,12 +166,13 @@ def _result(record, proof):
             if data.get("response") and st.toggle("打开求解回放",key="ix_sim_"+step["id"]):
                 from rail_vehicle.pages.wheelrail_lab import _viewer
 
-                _viewer(data["response"],"ix_render_"+step["id"])
+                _viewer(data["response"],"ix_render_"+step["id"], initial_axis=axes.get(step["id"]))
             if (pair := data.get("paired_view")) and st.toggle("打开对照回放",key=f"pair_{record['id']}_{step['id']}"):
                 from rail_vehicle.pages.wheelrail_lab import _viewer
 
                 base, other = (proof[key]["output"]["response"] for key in pair["steps"])
-                _viewer(base, f"paired_{record['id']}_{step['id']}", other, initial_focus=pair["focus"])
+                _viewer(base, f"paired_{record['id']}_{step['id']}", other, initial_focus=pair["focus"],
+                        initial_axis=axes.get(pair["steps"][0]))
     if proof:
         a,b = st.columns(2)
         public_record = {k:record[k] for k in ("id","title","rounds","limits","status","spent","cloud_calls")}

@@ -16,8 +16,8 @@ from rail_vehicle.pages.bogie_link import batch_replay_button
 from rail_vehicle.presentation import format_number, is_synthetic, is_synthetic_batch
 from rail_vehicle.replay import ReplayState
 from rail_vehicle.run_data import list_vehicle_batches
-from rail_vehicle.twin_data import (CHANNELS, COLUMNS, SOURCES, check_case, compare, fuse, historic_samples,
-                                    observation_template, parse_observations, quality)
+from rail_vehicle.twin_data import (CHANNELS, COLUMNS, SOURCES, check_case, compare, historic_samples,
+                                    observation_template, parse_observations, playback_observations, quality)
 from rail_vehicle.twin_identification import VARIABLES, coefficients
 from rail_vehicle.twin_monitoring import residual_profile, suspension_hypotheses
 from rail_vehicle.twin_optimization import OBJECTIVES, STRATEGIES, OptimizationPlan, optimize, replay_cases
@@ -95,10 +95,9 @@ def _viewer(result,key,other=None,observations=None, *, synthetic=False):
     payload = playback(result,gain=2)
     payload["twin"] = True
     if observations:
-        names = {"body_y_accel":"accel_m_s2","body_z_accel":"body_z_accel_m_s2","body_roll":"roll_rad",
-                 "secondary_front_y":"secondary_y_m"}
-        aligned = fuse(result["time_s"],observations,names.keys() & observations.channels.keys())
-        payload["observed"] = {names[name]:values for name,values in aligned.items()}
+        payload["observed"] = playback_observations(observations, result["time_s"][-1])
+        if "secondary_rear_y_m" in payload["observed"]:
+            payload["channels"]["secondary_rear_y_m"] = [rear for _, rear in result["secondary_y_m"]]
         payload["parameters"]["observation"] = [observations.csv_sha256,observations.metadata_sha256]
     if other:
         alternate = playback(other,gain=2)

@@ -40,7 +40,12 @@
 #wheelrail-display-note {font-size:11px;color:#bad1db;}
 [data-theme="light"] #workbench #wheelrail-display-note {color:#42596a;}
 #sim-time {flex:1;min-width:75px;accent-color:#50d3c3;}
-#sim-values {font-variant-numeric:tabular-nums;}
+/* Keep the scrubber independent of changing digits and missing observations. */
+#sim-values {display:flex;justify-content:space-between;gap:0 12px;margin-top:4px;
+  font-variant-numeric:tabular-nums;line-height:1.5;font-size:12px;flex-wrap:wrap;}
+#sim-reading {font-weight:600;}
+#sim-pose:empty {display:none;}
+@media(max-width:1180px) {#sim-values {flex-direction:column;}}
 .response-axis {display:flex;justify-content:space-between;color:#bad1db;font-size:11px;}
 :is(#axle-controls,#lateral-controls):not([hidden]) {display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:5px;}
 #response-plot {width:100%;height:51px;background:#101b2a;cursor:crosshair;touch-action:none;margin-top:4px;}
