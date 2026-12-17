@@ -91,6 +91,15 @@ def findings(steps, proof):
 def render_results(record, proof, *, twin=False):
     steps = latest(record, proof)
     if not steps:
+        if record.get("rounds"):
+            current = expanded(record["rounds"][-1]["steps"], record["steps"])
+            if is_sweep(current):
+                failed = [s for s in current if proof.get(s["id"], {}).get("status") == "failed"]
+                if failed:
+                    step = failed[0]
+                    detail = proof[step["id"]]["detail"]
+                    st.warning(f"本轮阻尼对照未完成 · {step['id']} · {detail}"
+                               "未生成本轮对照回放。请复核速度、线路与悬挂参数，修改后重新审批。")
         return
     from rail_vehicle.pages.wheelrail_lab import _viewer
     import plotly.graph_objects as go

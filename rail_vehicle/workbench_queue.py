@@ -18,6 +18,7 @@ from jsonschema import Draft202012Validator
 from rail_vehicle.copilot.knowledge import Passage
 from rail_vehicle.copilot.tools import Work
 from rail_vehicle.db import DB_PATH, get_connection
+from rail_vehicle.nonlinear_vehicle import DisplacementLimit
 from rail_vehicle.workbench_tools import TOOLS, digest, invoke, read_snapshot, serialize, snapshot
 
 SCHEMA = "rail.workbench.v1"
@@ -309,6 +310,10 @@ def _run(identifier, owner, db_path):
                     value["execution"] = {"protocol": SCHEMA, "python": python_version(),
                                           "input_sha256": digest([context, step]),
                                           "context_sha256": context.get("sha256", digest(context))}
+                except DisplacementLimit as exc:
+                    # Keep all other tool exceptions private, including user file paths.
+                    value = {"status":"failed","detail":str(exc),"error_type":"DisplacementLimit",
+                             "time_s":exc.time_s,"dof":exc.dof,"value_si":exc.value_si}
                 except (ValueError,ImportError,ArithmeticError) as exc:
                     value = {"status":"failed","detail":"工具校验或求解未通过。",
                              "error_type":type(exc).__name__}

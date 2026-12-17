@@ -244,6 +244,10 @@ def _draft(record, proof, config):
     st.subheader("追加研究目标" if record["status"]=="review" else "规划本轮研究")
     if record["status"]=="review" and damper_study.latest(record, proof):
         st.caption("追加「速度改为 90 km/h」沿用其余设置。「细化试验」在同向 RMS 最低的可行组与相邻组间插入新阻尼，重新审批、求解及复核。")
+    elif record["status"]=="review" and any(
+            s["tool"] == "damper31" and proof.get(s["id"], {}).get("status") == "failed"
+            for s in record["rounds"][-1]["steps"]):
+        st.caption("可输入「速度改为 90 km/h」重新设计对照。当前轮证据不完整，不能据此细化试验。")
     elif record["status"]=="review" and any(s["tool"]=="pareto31" for s in record["steps"]):
         st.caption("输入「细化试验」可用同工况两组响应选择区间内的新参数并实际求解。「复核候选」用另一积分器复算可行解中横向 RMS 最低的一组。")
     question = st.text_area("本轮目标",value="" if record["status"]=="review" else record["title"],

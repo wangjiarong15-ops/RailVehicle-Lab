@@ -22,6 +22,19 @@ DOFS=tuple(f"{name}_{axis}" for name in BODIES for axis in ("y","z","roll","pitc
 VEHICLE_SAMPLE_HZ=100
 
 
+class DisplacementLimit(ValueError):
+    """Only the terminal validity event can supply this diagnostic."""
+
+    def __init__(self, time_s, index, value):
+        self.time_s = float(time_s)
+        self.dof = DOFS[index]
+        self.value_si = float(value)
+        unit = "mm" if self.dof.endswith(("_y", "_z")) else "mrad"
+        super().__init__(f"触及实验模型小位移范围，积分在 {self.time_s:.6f} s 终止。"
+                         f"{self.dof} = {self.value_si*1000:.3f} {unit}。")
+
+
+
 @dataclass(frozen=True)
 class WheelRailCase:
     vehicle: VehicleParameters = field(default_factory=VehicleParameters)
@@ -128,6 +141,10 @@ class VehicleSystem:
         a,b=v.bogie_half_spacing_m,DIMENSIONS["wheelbase"]/2
         self.distances=station_offsets(v)
         self.indices=np.array([0,5,10,15,19,23,27])
+        # Translation in m, rotation in rad. Use the same bounds for the stop reason.
+        self.displacement_limits = np.full(len(DOFS), .15)
+        self.displacement_limits[self.indices] = .065
+        self.displacement_limits[self.indices+1] = .22
         self.mass=np.array([v.body_mass_kg,v.body_mass_kg,65_000.,v.body_inertia_kg_m2,1_500_000.,
                             *([v.bogie_mass_kg,v.bogie_mass_kg,2200.,v.bogie_inertia_kg_m2,3600.]*2),
                             *([v.wheelset_mass_kg,v.wheelset_mass_kg,740.,780.]*4)])
@@ -232,11 +249,7 @@ class VehicleSystem:
 
     def validity_margin(self, q):
         """Signed minimum margin to the existing small-displacement limits."""
-        return min(.065-np.max(abs(q[self.indices])),
-                   .22-np.max(abs(q[self.indices+1])),
-                   .15-np.max(abs(q[self.indices+2])),
-                   .15-np.max(abs(q[self.indices[:3]+3])),
-                   .15-np.max(abs(q[self.yaw_index])))
+        return np.min(self.displacement_limits - np.abs(q))
 
     def track_switches(self):
         """Times where a body's local curvature or cant derivative jumps."""
@@ -304,7 +317,7 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
         return np.r_[state[n:],system.evaluate(min(hi,max(lo,t)),state[:n],state[n:],actuator=actuator)]
 
     def validity(t,state,*_):
-        return system.validity_margin(state)
+        return system.validity_margin(state[:n])
 
     validity.terminal=True
     validity.direction=-1
@@ -324,6 +337,10 @@ def run_vehicle(case, *, accuracy="standard", checkpoint=lambda:None, control=No
             hi = right-eps if right in switches else right
             solution=solve_ivp(rhs,(left,right),state,args=(actuator,lo,hi),method=method,
                                t_eval=grid,rtol=rtol,atol=atol,max_step=step,events=validity)
+            if solution.status == 1 and len(solution.t_events[0]):
+                q_event = solution.y_events[0][0, :n]
+                index = np.argmin(system.displacement_limits - np.abs(q_event))
+                raise DisplacementLimit(solution.t_events[0][0], index, q_event[index])
             if solution.status != 0 or len(solution.t)!=len(grid) or not np.isfinite(solution.y).all():
                 raise ValueError("响应超出实验模型小位移范围，或非线性积分未收敛。")
             state=solution.y[:,-1]

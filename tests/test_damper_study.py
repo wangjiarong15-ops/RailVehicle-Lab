@@ -132,3 +132,34 @@ def test_camera_instruction_bounds_and_evidence_gate():
             playback_command(text, 3)
     with pytest.raises(ValueError, match="证据不完整"):
         local_proposal("细化试验", validate(plan(parse("二系阻尼衰减20%"))), {})
+
+
+def test_high_speed_limit_is_diagnostic_not_a_partial_run():
+    from rail_vehicle.nonlinear_vehicle import DisplacementLimit, run_vehicle
+
+    steps = validate(local_proposal("研究二系垂向阻尼下降 20%，速度 198 km/h，半径 2000 m"))
+    case = case_for(steps[0]["args"])
+    times = []
+    for method in ("standard", "independent"):
+        with pytest.raises(DisplacementLimit, match="小位移范围") as failure:
+            run_vehicle(case, accuracy=method)
+        assert failure.value.dof == "body_y"
+        assert failure.value.value_si == pytest.approx(-.065, abs=1e-10)
+        times.append(failure.value.time_s)
+    assert 0 < times[0] < case.duration_s
+    assert abs(times[0] - times[1]) < 1e-5
+
+
+def test_position_limits_cover_all_bodies_and_both_signs():
+    from rail_vehicle.nonlinear_vehicle import DOFS, VehicleSystem, WheelRailCase
+
+    system = VehicleSystem(WheelRailCase())
+    assert len(DOFS) == 31
+    for index, name in enumerate(DOFS):
+        axis = name.rsplit("_", 1)[1]
+        bound = {"y": .065, "z": .22, "roll": .15, "pitch": .15, "yaw": .15}[axis]
+        q = np.zeros(len(DOFS))
+        for sign in (-1, 1):
+            for offset in (-1e-6, 0, 1e-6):
+                q[index] = sign * (bound + offset)
+                assert system.validity_margin(q) == pytest.approx(-offset, abs=1e-14), name

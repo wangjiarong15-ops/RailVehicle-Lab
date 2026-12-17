@@ -29,6 +29,74 @@ async function prepare(page,theme) {
   await heading(page,"工程工作台").waitFor();
 }
 
+// Independent trajectory oracle for the 8 m straight + 24 m transition + R2000 arc.
+async function checkUpperSpeed(browser) {
+  const p=await browser.newPage({viewport:{width:1920,height:1080},acceptDownloads:true});
+  try {
+    await prepare(p,"light");
+    await p.getByTestId("stSidebar").getByRole("button",{name:/AI 助手$/}).click();
+    const input=p.getByTestId("stChatInput").locator("textarea").first();
+    await input.fill("研究二系垂向阻尼下降 20%，速度 198 km/h，半径 2000 m");
+    await input.press("Enter");
+    await p.getByText(/待批准 · 55 m\/s/).waitFor();
+    await button(p,"批准并加入本地队列").click();
+    const replay=button(p,"同步回放基线与衰退工况");
+    const stop=p.getByText(/本轮阻尼对照未完成.*小位移范围.*body_y/);
+    await stop.waitFor({timeout:140000});
+    assert.equal(await replay.count(),0);
+    await stop.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    await p.screenshot({path:resolve(output,"limit.png"),animations:"disabled"});
+    await p.getByRole("textbox",{name:"本轮目标",exact:true}).fill("速度改为 144 km/h");
+    await button(p,"生成本轮计划").click();
+    await p.getByText(/待批准 · 40 m\/s/).waitFor();
+    await button(p,"批准并加入本地队列").click();
+    await replay.waitFor({timeout:140000});
+    const {tools,task}=await archive(p,"upper-speed.json");
+    assert.equal(task.rounds.length,2);
+    const failure=tools.r0_base;
+    assert.equal(failure.status,"failed");
+    assert.equal(failure.error_type,"DisplacementLimit");
+    assert.equal(failure.dof,"body_y");
+    assert(Math.abs(failure.value_si+.065)<1e-10);
+    assert.equal(tools.r0_pair.status,"skipped");
+    assert(tools.r8_verify.output.metrics.passed);
+    const r=tools.r8_base.output.response;
+    assert.equal(r.case.speed_m_s,40);
+    assert.equal(r.case.route.sections.at(-1).end_curvature_m_inv,1/2000);
+    await replay.click();
+    const frame=p.frameLocator('iframe[title*="bogie_viewer"]').first();
+    const root=frame.locator("#workbench[data-wheelrail-glb=true]");
+    await root.waitFor();
+    await frame.locator("#wheelrail-target").selectOption("vehicle");
+    await root.scrollIntoViewIfNeeded();
+    // Streamlit sets the component theme on <html>, not on the workbench node.
+    const note=frame.locator("#wheelrail-display-note");
+    assert.equal(await note.evaluate(el=>getComputedStyle(el).color),"rgb(66, 89, 106)");
+    const samples=[];
+    for(const i of [20,55,120,250,300]){
+      await frame.locator("#sim-time").evaluate((node,n)=>{
+        node.value=String(n);node.dispatchEvent(new Event("input"));
+      },i);
+      await frame.locator('[data-wheelrail-sample="'+i+'"]').waitFor();
+      const station=+await root.getAttribute("data-wheelrail-station");
+      const heading=+await root.getAttribute("data-wheelrail-heading");
+      const bearing=station<=8?0:station<=32?(station-8)**2/(48*2000):(station-20)/2000;
+      assert(Math.abs(station-(40*i/100+r.station_m[0][0]))<1e-9);
+      assert(Math.abs(heading-(bearing+r.q[i][4]))<1e-10);
+      assert(Math.abs(+await frame.locator("#response-cursor").getAttribute("x1")-i/300*1000)<.001);
+      samples.push({t_s:i/100,station_m:station,heading_rad:heading,bearing_rad:bearing,yaw_rad:r.q[i][4]});
+      if(i===250)await p.screenshot({path:resolve(output,"upper.png"),animations:"disabled"});
+    }
+    await writeFile(resolve(output,"trajectory.json"),JSON.stringify({
+      evidence:r.evidence_id,case:r.case,termination:failure,verification:tools.r8_verify.output.metrics,samples
+    },null,2));
+  } catch(error) {
+    console.error((await p.locator("body").innerText()).slice(-1200));
+    await p.screenshot({path:resolve(output,"upper-error.png")});
+    throw error;
+  } finally {await p.close();}
+}
+
 (async()=>{
   await mkdir(output,{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.RAIL_BROWSER_PATH,
@@ -190,6 +258,7 @@ async function prepare(page,theme) {
     await button(page,"返回阻尼研究").click();
     await replay.waitFor();
     assert.equal(await page.getByTestId("stException").count(),0);
+    await checkUpperSpeed(browser);
     console.log("OK: approved study, alternate integrator, twin and report");
   } catch (e) {
     await shot("failure");

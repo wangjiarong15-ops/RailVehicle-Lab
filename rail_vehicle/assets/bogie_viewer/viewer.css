@@ -38,7 +38,7 @@
 #wheelrail-display {margin-top:6px;}
 #wheelrail-display[hidden],#wheelrail-gains[hidden] {display:none;}
 #wheelrail-display-note {font-size:11px;color:#bad1db;}
-#workbench[data-theme="light"] #wheelrail-display-note {color:#42596a;}
+[data-theme="light"] #workbench #wheelrail-display-note {color:#42596a;}
 #sim-time {flex:1;min-width:75px;accent-color:#50d3c3;}
 #sim-values {font-variant-numeric:tabular-nums;}
 .response-axis {display:flex;justify-content:space-between;color:#bad1db;font-size:11px;}
@@ -224,4 +224,4 @@ button:focus-visible,select:focus-visible {outline:2px solid #69c9ba;outline-off
 #probe-overlay button::before {content:"";position:absolute;left:50%;top:50%;height:1px;width:var(--line);
   transform-origin:left;transform:rotate(var(--angle));background:#66cedd;pointer-events:none;z-index:-1}
 #twin-panes > span {text-shadow:0 1px 3px #06101b, 0 0 3px #06101b;color:white}
-#workbench[data-theme="light"] #probe-strip {color:#174058;border-color:#a2b8c9}
+[data-theme="light"] #workbench #probe-strip {color:#174058;border-color:#a2b8c9}
