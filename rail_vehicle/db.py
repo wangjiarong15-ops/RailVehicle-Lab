@@ -156,6 +156,11 @@ def init_db(db_path: Path | str = DB_PATH) -> None:
             )
             """
         )
+        connection.execute("""CREATE TABLE IF NOT EXISTS batch_vehicle_links (
+            batch_id INTEGER NOT NULL REFERENCES import_batches(id) ON DELETE CASCADE,
+            csv_code TEXT NOT NULL, target_code TEXT NOT NULL,
+            vehicle_id INTEGER NOT NULL REFERENCES vehicles(id),
+            PRIMARY KEY (batch_id, csv_code))""")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS run_samples (

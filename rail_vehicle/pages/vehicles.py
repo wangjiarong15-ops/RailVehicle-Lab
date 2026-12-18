@@ -38,6 +38,9 @@ def _clear_edit_fields() -> None:
 def _vehicle_form(prefix: str, vehicle: dict | None = None) -> dict:
     """Render the shared add/edit fields and return the entered values."""
     vehicle = vehicle or {}
+    pending = vehicle.get("vehicle_type") == "待完善" and vehicle.get("mass_kg") is None
+    if pending:
+        st.info("工程参数待完善，请仅填写有依据的参数。")
     col_left, col_right = st.columns(2)
     with col_left:
         vehicle_code = st.text_input(
@@ -49,21 +52,21 @@ def _vehicle_form(prefix: str, vehicle: dict | None = None) -> dict:
         )
         vehicle_type = st.text_input(
             "车型 *",
-            value=vehicle.get("vehicle_type", ""),
+            value="" if pending else vehicle.get("vehicle_type", ""),
             max_chars=100,
             key=f"{prefix}_vehicle_type",
         )
         vehicle_length_m = st.number_input(
             "车辆长度（米） *",
             min_value=0.01,
-            value=max(float(vehicle.get("vehicle_length_m", 20.0) or 20.0), 0.01),
+            value=None if pending else max(float(vehicle.get("vehicle_length_m", 20.0) or 20.0), 0.01),
             step=0.1,
             key=f"{prefix}_vehicle_length_m",
         )
         mass_kg = st.number_input(
             "车辆质量（千克） *",
             min_value=0.01,
-            value=max(float(vehicle.get("mass_kg", 40000.0) or 40000.0), 0.01),
+            value=None if pending else max(float(vehicle.get("mass_kg", 40000.0) or 40000.0), 0.01),
             step=100.0,
             key=f"{prefix}_mass_kg",
         )
@@ -71,21 +74,21 @@ def _vehicle_form(prefix: str, vehicle: dict | None = None) -> dict:
         axle_count = st.number_input(
             "轴数 *",
             min_value=1,
-            value=max(int(vehicle.get("axle_count", 4) or 4), 1),
+            value=None if pending else max(int(vehicle.get("axle_count", 4) or 4), 1),
             step=1,
             key=f"{prefix}_axle_count",
         )
         bogie_count = st.number_input(
             "转向架数量 *",
             min_value=1,
-            value=max(int(vehicle.get("bogie_count", 2) or 2), 1),
+            value=None if pending else max(int(vehicle.get("bogie_count", 2) or 2), 1),
             step=1,
             key=f"{prefix}_bogie_count",
         )
         max_speed_kmh = st.number_input(
             "最高运行速度（千米/小时） *",
             min_value=0.01,
-            value=max(float(vehicle.get("max_speed_kmh", 120.0) or 120.0), 0.01),
+            value=None if pending else max(float(vehicle.get("max_speed_kmh", 120.0) or 120.0), 0.01),
             step=1.0,
             key=f"{prefix}_max_speed_kmh",
         )

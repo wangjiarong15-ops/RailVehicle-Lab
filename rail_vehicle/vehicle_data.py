@@ -86,6 +86,16 @@ def validate_vehicle_data(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _archive(row):
+    vehicle = dict(row)
+    # Historic NOT NULL columns use zero for unavailable values.
+    if vehicle["vehicle_type"] == "待完善" and vehicle["mass_kg"] is None:
+        for name in ("vehicle_length_m", "bogie_count", "max_speed_kmh"):
+            if vehicle[name] == 0:
+                vehicle[name] = None
+    return vehicle
+
+
 def list_vehicles(db_path: Path | str = DB_PATH) -> list[dict[str, Any]]:
     """Return all vehicles ordered by their vehicle code."""
     with get_connection(db_path) as connection:
@@ -94,7 +104,7 @@ def list_vehicles(db_path: Path | str = DB_PATH) -> list[dict[str, Any]]:
                       axle_count, bogie_count, max_speed_kmh, notes, created_at
                FROM vehicles ORDER BY vehicle_code COLLATE NOCASE"""
         ).fetchall()
-    return [dict(row) for row in rows]
+    return [_archive(row) for row in rows]
 
 
 def get_vehicle(vehicle_id: int, db_path: Path | str = DB_PATH) -> dict[str, Any] | None:
@@ -106,7 +116,7 @@ def get_vehicle(vehicle_id: int, db_path: Path | str = DB_PATH) -> dict[str, Any
                FROM vehicles WHERE id = ?""",
             (vehicle_id,),
         ).fetchone()
-    return dict(row) if row else None
+    return _archive(row) if row else None
 
 
 def add_vehicle(data: dict[str, Any], db_path: Path | str = DB_PATH) -> int:

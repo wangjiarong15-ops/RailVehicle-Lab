@@ -162,20 +162,54 @@ def _render_import_history():
             _batch_actions(batch_id, vehicles, scope="history")
 
 
+def _resolve_upload(content, vehicles):
+    validation = validate_run_csv(content, vehicles)
+    unknown = validation.unknown_codes
+    if not unknown:
+        return validation
+    key = f"resolve_{st.session_state.get('import_upload_revision', 0)}_{validation.source_sha256}"
+    if key not in st.session_state:
+        st.warning(validation.errors[-1])
+    st.caption("新建档案的工程参数标记为待完善。关联只对本批次有效，请确认编号对应同一车辆。确认导入时一起保存。")
+    if len(unknown) > 100:
+        st.error("未登记编号超过 100 个，请先检查 vehicle_id 列或分批导入。")
+        return validation
+    options = [v["vehicle_code"] for v in vehicles]
+    if key not in st.session_state:
+        selected = {}
+        for i, (code, count) in enumerate(unknown.items()):
+            st.text(f"{code[:80]}  ·  {count:,} 行")
+            selected[code] = st.selectbox("处理方式", [code, *options],
+                format_func=lambda v, code=code: "新建车辆" if v == code else f"关联已有车辆 · {v}",
+                key=f"{key}_{i}")
+        label = "新建车辆并重新校验" if all(k == v for k, v in selected.items()) else "确认关联并重新校验"
+        if not st.button(label, type="primary"):
+            return validation
+        st.session_state[key] = selected
+        st.rerun()
+    selected = st.session_state[key]
+    for code, target in selected.items():
+        st.text(f"{code[:80]} → {target}（{'待新建' if code == target else '关联已有档案'}）")
+    if st.button("重新选择车辆关联"):
+        del st.session_state[key]
+        st.rerun()
+    return validate_run_csv(content, vehicles, resolutions=selected)
+
+
 def _render_import() -> None:
     upload_slot = st.container()
     st.caption(f"先预览并校验整份文件，再确认保存。单文件上限 {MAX_CSV_SIZE_MB} MB。")
 
     from rail_vehicle.demo_data import DEMO_VEHICLE_CODE, demo_csv_content
     with st.expander("下载虚构演示 CSV", expanded=False):
-        st.caption(f"仅供练习，包含 120 行虚构记录。导入前请在车辆参数中登记车辆编号 {DEMO_VEHICLE_CODE}；不会自动创建车辆或导入数据库。")
+        st.caption(f"仅供练习，包含 120 行虚构记录。上传后可直接新建 {DEMO_VEHICLE_CODE}，确认导入时保存。")
         st.download_button("下载虚构演示 CSV", demo_csv_content(0).encode("utf-8"),
                            file_name="fictional_run.csv", mime="text/csv", key="download_fictional_csv")
 
     with st.expander("CSV 格式要求", expanded=False):
         st.markdown(
             """必需字段：`timestamp`、`vehicle_id`、`speed_kmh`、`lateral_accel`、
-            `vertical_accel`。时间戳使用 ISO 8601 格式；`vehicle_id` 填写车辆参数中已有的车辆编号。
+            `vertical_accel`。时间戳使用 ISO 8601 格式；`vehicle_id` 填写车辆编号，可在上传后关联档案。
             速度范围为 0–600 km/h，加速度范围为 -100–100 m/s²。"""
         )
         st.code(
@@ -206,7 +240,7 @@ def _render_import() -> None:
                                file_name="running_data_template.csv", mime="text/csv", key="import_header_template")
             st.button("清除当前车辆提示", key="import_clear_vehicle", on_click=st.session_state.pop, args=(IMPORT_VEHICLE, None))
     if not vehicles:
-        st.warning("请先在“车辆参数”页面新增车辆，再导入对应的运行数据。")
+        st.info("暂无车辆，上传 CSV 后可按编号新建，也可以先登记完整车辆。")
         st.button("前往车辆登记 →", key="import_register_vehicle", on_click=navigate, args=("车辆参数",))
 
     with upload_slot:
@@ -217,7 +251,14 @@ def _render_import() -> None:
             key=f"run_csv_upload_{st.session_state.get('import_upload_revision', 0)}",
         )
     if uploaded_file is not None:
-        validation = validate_run_csv(uploaded_file.getvalue(), vehicles)
+        current_upload = getattr(uploaded_file, "file_id", None)
+        if current_upload != st.session_state.get("import_current_upload"):
+            st.session_state["import_current_upload"] = current_upload
+            st.session_state.pop(f"import_source_{st.session_state.get('import_upload_revision', 0)}", None)
+            for pending in list(st.session_state):
+                if pending.startswith("resolve_") and isinstance(st.session_state[pending], dict):
+                    del st.session_state[pending]
+        validation = _resolve_upload(uploaded_file.getvalue(), vehicles)
         from rail_vehicle.pages.engineering_intake import import_preflight
         manifest, intake_ok = import_preflight(validation, revision=st.session_state.get("import_upload_revision", 0))
         if validation.preview:
@@ -236,8 +277,8 @@ def _render_import() -> None:
             st.error("CSV 校验未通过，本文件不会写入数据库。")
             if validation.missing_by_field:
                 st.write("必填字段缺值计数：" + "、".join(f"{key} {count}" for key, count in validation.missing_by_field.items()))
-            for error in validation.errors:
-                st.write(f"- {error}")
+            for error in validation.errors[:-1] if validation.unknown_codes else validation.errors:
+                st.text(error)
         else:
             if focused_vehicle and focused_vehicle["vehicle_code"] not in validation.sampling_by_vehicle:
                 st.warning("该文件不含当前档案车辆。确认导入后，数据将保存到文件中实际匹配的车辆。")
@@ -304,6 +345,9 @@ def _render_import() -> None:
                 except (sqlite3.Error, OSError):
                     st.error("导入未完成，请先检查历史导入记录，再检查数据库目录的可写权限及磁盘空间。")
                 else:
+                    if validation.resolutions:
+                        st.session_state.pop(f"resolve_{st.session_state.get('import_upload_revision', 0)}_{validation.source_sha256}", None)
+                        vehicles = list_vehicles()
                     by_code = {vehicle["vehicle_code"]: vehicle["id"] for vehicle in vehicles}
                     members = [dict(id=by_code[code], vehicle_code=code, sample_count=review["sample_count"])
                                for code, review in validation.sampling_by_vehicle.items() if code in by_code]

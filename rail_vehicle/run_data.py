@@ -61,6 +61,8 @@ class CsvValidationResult:
     sampling_by_vehicle: dict[str, dict[str, Any]] = field(default_factory=dict)
     missing_by_field: dict[str, int] = field(default_factory=dict)
     naive_timestamp_rows: int = 0
+    unknown_codes: dict[str, int] = field(default_factory=dict)
+    resolutions: dict[str, str] = field(default_factory=dict)
 
     @property
     def is_valid(self) -> bool:
@@ -154,8 +156,8 @@ def _normalize_csv_row(
 
     vehicle_code = raw.get("vehicle_id", "").strip()
     vehicle_db_id = vehicle_ids.get(vehicle_code)
-    if vehicle_code and vehicle_db_id is None:
-        row_errors.append(f"车辆编号“{vehicle_code}”不存在")
+    # Unknown codes are counted once per file by validate_run_csv.
+    # During the insertion pass an unresolved ID still rejects the row.
 
     number_values: dict[str, float] = {}
     for column in ("speed_kmh", "lateral_accel", "vertical_accel"):
@@ -220,7 +222,8 @@ def _iter_normalized_csv_rows(content: bytes | str, vehicle_ids: dict[str, int])
 
 
 def validate_run_csv(
-    content: bytes | str, vehicles: list[dict[str, Any]]
+    content: bytes | str, vehicles: list[dict[str, Any]], *,
+    resolutions: dict[str, str] | None = None,
 ) -> CsvValidationResult:
     """Parse and validate a CSV file without writing any database data."""
     if isinstance(content, bytes):
@@ -237,6 +240,22 @@ def validate_run_csv(
             [], [f"CSV 文件超过 {MAX_CSV_SIZE_MB} MB 大小上限。"], 0
         )
     vehicle_ids = {vehicle["vehicle_code"]: vehicle["id"] for vehicle in vehicles}
+    vehicle_codes = {value: code for code, value in vehicle_ids.items()}
+    # New records get temporary IDs only until the batch transaction commits.
+    resolved = dict(resolutions or {})
+    for i, (code, target) in enumerate(resolved.items(), 1):
+        if (not code or code != code.strip() or code in vehicle_ids or
+                any(ord(ch) < 32 for ch in code) or
+                (target == code and len(code) > 50) or
+                (target != code and (target not in vehicle_ids or target in resolved))):
+            return CsvValidationResult([], ["车辆关联已失效或编号无效，请重新选择。"], 0)
+        if target == code:
+            vehicle_ids[code] = -i
+            vehicle_codes[-i] = code
+        else:
+            vehicle_ids[code] = vehicle_ids[target]
+    unknown = Counter()
+    used = set()
     errors: list[str] = []
     preview: list[dict[str, str]] = []
     source_row_count = 0
@@ -247,7 +266,6 @@ def validate_run_csv(
     maximum_timestamp_order: datetime | None = None
     sampling_timestamps: list[datetime] = []
     vehicle_timestamps: dict[str, list[datetime]] = {}
-    vehicle_codes = {value: code for code, value in vehicle_ids.items()}
     error_details_truncated = False
     missing_by_field = Counter()
     naive_timestamp_rows = 0
@@ -259,6 +277,12 @@ def validate_run_csv(
         required_indexes = {column: headers.index(column) for column in REQUIRED_COLUMNS}
         for row_number, values in _numbered_records(reader):
             source_row_count += 1
+            index = required_indexes["vehicle_id"]
+            code = values[index].strip() if index < len(values) else ""
+            if code and code not in vehicle_ids:
+                unknown[code] += 1
+            if code in resolved:
+                used.add(code)
             missing_by_field.update(column for column, index in required_indexes.items()
                                     if index >= len(values) or not values[index].strip())
             if error_details_truncated:
@@ -318,7 +342,12 @@ def validate_run_csv(
 
     if source_row_count == 0:
         errors.append("CSV 中没有可导入的数据行。")
+    if unknown:
+        errors.append(f"车辆编号“{next(iter(unknown))}”不存在，未登记编号共 {len(unknown)} 个，影响 {sum(unknown.values()):,} 行。")
+    if used != resolved.keys():
+        errors.append("关联编号与当前文件不一致，请重新选择。")
     return CsvValidationResult(
+        unknown_codes=dict(unknown), resolutions=resolved,
         preview=preview,
         errors=errors,
         source_row_count=source_row_count,
@@ -369,6 +398,26 @@ def import_run_data(
                  source_kind),
             )
             batch_id = int(cursor.lastrowid)
+            assigned = {}
+            for code, target in validation.resolutions.items():
+                old_id = validation._vehicle_ids[code]
+                if code == target:
+                    if old_id >= 0:
+                        raise ValueError
+                    assigned[old_id] = connection.execute(
+                        "INSERT INTO vehicles(vehicle_code, vehicle_type) VALUES (?, '待完善')",
+                        (code,),
+                    ).lastrowid
+                elif not connection.execute(
+                    """SELECT 1 FROM vehicles WHERE id=? AND vehicle_code=?
+                       AND NOT EXISTS (SELECT 1 FROM vehicles WHERE vehicle_code=?)""",
+                    (old_id, target, code),
+                ).fetchone():
+                    raise ValueError
+                connection.execute(
+                    "INSERT INTO batch_vehicle_links(batch_id, csv_code, target_code, vehicle_id) VALUES (?,?,?,?)",
+                    (batch_id, code, target, assigned.get(old_id, old_id)),
+                )
 
             inserted_row_count = 0
 
@@ -376,7 +425,8 @@ def import_run_data(
                 nonlocal inserted_row_count
                 for row in validation.iter_rows():
                     inserted_row_count += 1
-                    yield {**row, "csv_line": row.get("csv_line"), "batch_id": batch_id}
+                    yield {**row, "vehicle_id": assigned.get(row["vehicle_id"], row["vehicle_id"]),
+                           "csv_line": row.get("csv_line"), "batch_id": batch_id}
 
             connection.executemany(
                 """INSERT INTO run_samples
