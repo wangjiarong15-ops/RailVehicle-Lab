@@ -544,7 +544,8 @@ def generate_analysis_report_pdf(report: dict[str, Any]) -> bytes:
         provenance_source = (report.get("provenance") or {}).get("source")
         if is_synthetic(provenance_source) or (report.get("report_comparison") or {}).get("fictional"):
             story.insert(1, _paragraph(SYNTHETIC_BADGE, label_style))
-        vehicle = report["vehicle"]
+        vehicle = {key: "待完善" if value is None else value
+                   for key, value in report["vehicle"].items()}
         batch = report["batch"]
         story.append(_paragraph("一、车辆与分析信息", heading_style))
         story.append(

@@ -123,6 +123,18 @@ class AnalysisReportTests(unittest.TestCase):
         self.assertIn(b"%%EOF", output[-32:])
         assert_pdf_integrity(self, output)
 
+    def test_incomplete_archive_is_labelled_without_changing_engineering_data(self):
+        from io import BytesIO
+        from pypdf import PdfReader
+        vehicle = self.report["vehicle"]
+        vehicle.update(vehicle_type="待完善", mass_kg=None, axle_count=None,
+                       vehicle_length_m=None, bogie_count=None, max_speed_kmh=None)
+        data = generate_analysis_report_pdf(self.report)
+        text = PdfReader(BytesIO(data)).pages[0].extract_text()
+        self.assertGreaterEqual(text.count("待完善"), 6)
+        self.assertNotIn("None", text)
+        self.assertIsNone(vehicle["mass_kg"])
+
     def test_generates_valid_pdf_using_builtin_cid_font(self):
         pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
         with patch("rail_vehicle.analysis_report._font_names", return_value=("STSong-Light", "STSong-Light")):
