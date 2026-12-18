@@ -33,6 +33,9 @@ def add_release_documents(bundle: Path, commit: str, version: str = VERSION) -> 
     templates = Path(__file__).resolve().parent
     if version == FINAL_VERSION:
         docs = templates.parent / "docs"
+        for name in ("Start.cmd", "Diagnose.cmd"):
+            with (bundle / name).open("xb") as out:
+                out.write((templates / name).read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8"))
         for name in FINAL_DOCS:
             with (bundle / name).open("xb") as out:
                 out.write((docs / "final" / name).read_bytes())

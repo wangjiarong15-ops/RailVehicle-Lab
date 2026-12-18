@@ -84,7 +84,8 @@ def select_port(requested=None):
     raise PortableError("本机端口 8501–8510 均不可用。请关闭占用程序，或用 --port 指定其他端口。")
 
 
-def open_when_ready(port, address, stopping):
+def open_when_ready(port, address, stopping, *, open_browser=True):
+    logger = logging.getLogger("rail_portable")
     for _ in range(300):
         if stopping.is_set():
             return
@@ -98,15 +99,21 @@ def open_when_ready(port, address, stopping):
         finally:
             connection.close()
         if ready and not stopping.is_set():
+            logger.info("本地 HTTP 服务已就绪，端口 %s", port)
+            if not open_browser:
+                return
             try:
                 if webbrowser.open(address):
+                    logger.info("已请求系统打开默认浏览器")
                     return
             except (OSError, webbrowser.Error):
                 pass
+            logger.warning("默认浏览器未能打开，请手动访问 %s", address)
             print(f"未能自动打开浏览器，请手动访问 {address}。", flush=True)
             return
         stopping.wait(.2)
-    print(f"自动打开浏览器超时；服务就绪后请手动访问 {address}。", flush=True)
+    logger.error("等待本地服务超时，端口 %s", port)
+    print(f"等待服务超时；请运行 Diagnose.cmd，服务就绪后手动访问 {address}。", flush=True)
 
 
 def run(demo=False, port=None, *, open_browser=True):
@@ -134,6 +141,13 @@ def run(demo=False, port=None, *, open_browser=True):
             script = bundle / ("demo_app.py" if demo else "app.py")
             if not script.is_file():
                 raise PortableError("程序文件不完整。请重新解压整个 ZIP，勿单独移动 EXE。")
+            if not demo:
+                import sqlite3
+                from rail_vehicle.db import init_db
+                try:
+                    init_db(home / "data" / "rail_vehicle.db")
+                except sqlite3.Error as exc:
+                    raise PortableError("无法初始化本机数据库，请检查目录权限、占用或数据库完整性。请先备份数据，不要删除原库。") from exc
             print("正在加载本地运行环境…", flush=True)
             from streamlit import config
             from streamlit.web import bootstrap
@@ -146,12 +160,17 @@ def run(demo=False, port=None, *, open_browser=True):
             address = f"http://{HOST}:{port}"
             print(f"本机页面：{address}\n数据目录：{home}\n使用期间请保留本窗口；退出请在本窗口按 Ctrl+C。", flush=True)
             logger.info("启动便携服务，端口 %s", port)
-            if open_browser:
-                browser_thread = threading.Thread(target=open_when_ready, args=(port, address, stopping), daemon=True)
-                browser_thread.start()
+            (home / "active-port.txt").write_text(str(port), encoding="ascii")
+            browser_thread = threading.Thread(target=open_when_ready, args=(port, address, stopping),
+                                              kwargs={"open_browser": open_browser}, daemon=True)
+            browser_thread.start()
             bootstrap.run(str(script), False, [], flags)
         finally:
             stopping.set()
+            try:
+                (home / "active-port.txt").unlink(missing_ok=True)
+            except OSError:
+                logger.warning("无法清除端口提示文件")
             if browser_thread is not None:
                 browser_thread.join(timeout=1.)
             logger.info("便携启动器关闭")
@@ -160,6 +179,16 @@ def run(demo=False, port=None, *, open_browser=True):
 
 
 def show_failure(message, *, dialog=True):
+    if getattr(sys, "frozen", False):
+        try:
+            import time
+            directory = user_home() / "logs"
+            directory.mkdir(parents=True, exist_ok=True)
+            with (directory / "startup-errors.log").open("a", encoding="utf-8") as stream:
+                stream.write(time.strftime("%Y-%m-%d %H:%M:%S ") + message + "\n")
+            message += f"\n诊断日志：{directory}。可双击 Diagnose.cmd 检查程序。"
+        except OSError:
+            message += "\n无法写入日志，请检查本机用户目录权限。"
     print(message, file=sys.stderr, flush=True)
     if dialog and getattr(sys, "frozen", False) and sys.platform == "win32":
         ctypes.windll.user32.MessageBoxW(None, message, "RailVehicle-Lab", 0x10)
@@ -233,9 +262,20 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except PortableError as exc:
-        show_failure(str(exc), dialog=not (args.no_browser or args.check))
+        message = str(exc)
+        if "已在运行" in message:
+            try:
+                port = int((user_home() / "active-port.txt").read_text(encoding="ascii"))
+                if 1 <= port <= 65535:
+                    address = f"http://{HOST}:{port}"
+                    message += f"\n已有服务地址：{address}"
+                    if not args.no_browser:
+                        webbrowser.open(address)
+            except (OSError, ValueError, webbrowser.Error):
+                pass
+        show_failure(message, dialog=not (args.no_browser or args.check))
         return 1
-    except Exception:
+    except (Exception, SystemExit):
         # No raw exception, secret, request or user data in the log or message.
         exc = sys.exc_info()[1]
         kind = type(exc).__name__ if type(exc).__name__ in {"ImportError", "ModuleNotFoundError", "AttributeError", "OSError", "TypeError", "ValueError", "RuntimeError"} else "UnexpectedError"
@@ -245,6 +285,8 @@ def main(argv=None):
         safe_frames = [f"{f.name}:{f.lineno}" for f in frames if f.name.replace("_", "").isalnum()]
         if safe_frames:
             print("启动诊断：" + " > ".join(safe_frames), file=sys.stderr, flush=True)
+        if isinstance(exc, PermissionError):
+            kind = "目录访问被拒绝"
         show_failure(f"启动失败（{kind}" + (f": {safe_module}" if safe_module else "") +
                      "）。请检查程序是否完整解压，以及本机数据目录是否可写。",
                      dialog=not (args.no_browser or args.check))

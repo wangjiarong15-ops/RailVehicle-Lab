@@ -42,7 +42,7 @@ a = Analysis([str(root / "portable_launcher.py")], pathex=[str(root)], binaries=
              datas=datas, hiddenimports=hidden, excludes=["pytest", "IPython", "tkinter"])
 # Hooks may add optional sklearn sample CSVs after our initial data filtering.
 # Exclude them from the distributable as well; runtime analysis uses user input.
-a.datas = [entry for entry in a.datas if Path(entry[0]).suffix.lower() not in {".csv", ".db", ".sqlite", ".sqlite3"} and Path(entry[0]).name.lower() not in {"secrets.toml", ".env"}]
+a.datas = [entry for entry in a.datas if ".agents" not in Path(entry[0]).parts and Path(entry[0]).suffix.lower() not in {".csv", ".db", ".sqlite", ".sqlite3"} and Path(entry[0]).name.lower() not in {"secrets.toml", ".env"}]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="RailVehicle-Lab", console=True, upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, name="RailVehicle-Lab-Beta", upx=False)
