@@ -144,6 +144,20 @@ class FrontendTests(unittest.TestCase):
             self.assertTrue(any("导入未完成" in error.value for error in app.error))
             self.assertNotIn("PRIVATE_DETAIL", " ".join(error.value for error in app.error))
 
+    def test_preview_shows_both_utc_bounds_with_fractional_seconds(self):
+        with patch.object(run_analysis, "list_vehicles", lambda: list_vehicles(self.path)), \
+             patch.object(run_analysis, "list_import_batches", lambda: list_import_batches(self.path)):
+            app = AppTest.from_function(import_app, default_timeout=15).run()
+            csv = ("timestamp,vehicle_id,speed_kmh,lateral_accel,vertical_accel\n"
+                   "2026-10-09T00:00:00.0015+08:00,DEMO-001,60,0.1,0.3\n"
+                   "2026-10-08T15:59:59.999Z,DEMO-001,60,0.2,0.5\n")
+            app.file_uploader[0].upload("mixed.csv", csv.encode(), "text/csv").run()
+            self.assertFalse(app.exception)
+            bounds = next(item.value for item in app.markdown if "**开始**" in item.value)
+            self.assertIn("2026-10-08 15:59:59.999 UTC", bounds.splitlines()[0])
+            self.assertIn("2026-10-08 16:00:00.0015 UTC", bounds.splitlines()[1])
+            self.assertEqual(list_import_batches(self.path), [])
+
     def test_single_vehicle_import_shortcut_selects_exact_vehicle_and_batch(self):
         with patch.object(run_analysis, "list_vehicles", lambda: list_vehicles(self.path)), \
              patch.object(run_analysis, "list_import_batches", lambda: list_import_batches(self.path)), \

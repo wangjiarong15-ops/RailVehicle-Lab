@@ -93,6 +93,18 @@ class SamplingQualityPageTests(unittest.TestCase):
         self.assertEqual(app.session_state["analysis_report_pdf"], b"previous pdf")
         self.assertEqual(app.session_state["ai_single_batch_result"], {"unchanged": True})
 
+    def test_restored_sampling_rule_has_one_source_of_truth(self):
+        app = AppTest.from_function(quality_app)
+        app.session_state["rows"] = [{"timestamp": f"2026-11-01T00:00:{sec:02}Z"} for sec in (0, 7)]
+        app.session_state["qa_expected_interval"] = 1.
+        app.session_state["qa_gap_multiplier"] = 8.
+        for _ in range(2):
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertFalse(any("Session State" in item.value for item in app.warning))
+            self.assertEqual(app.number_input(key="qa_gap_multiplier").value, 8.)
+            self.assertEqual({m.label: m.value for m in app.metric}["长采样间隔"], "0")
+
     def test_remounted_quality_controls_use_the_default_for_a_missing_multiplier(self):
         app = AppTest.from_function(quality_app)
         app.session_state["rows"] = [{"timestamp": f"2026-11-01T00:00:{second:02}Z"}

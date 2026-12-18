@@ -241,15 +241,14 @@ def _render_import() -> None:
         else:
             if focused_vehicle and focused_vehicle["vehicle_code"] not in validation.sampling_by_vehicle:
                 st.warning("该文件不含当前档案车辆。确认导入后，数据将保存到文件中实际匹配的车辆。")
-            metric_columns = st.columns(3)
-            metric_columns[0].metric("数据行数", f"{validation.source_row_count:,}")
-            metric_columns[1].metric(
-                "涉及车辆", validation.distinct_vehicle_count
-            )
-            metric_columns[2].metric(
-                "时间范围",
-                f"{validation.minimum_timestamp} — {validation.maximum_timestamp}",
-            )
+            rows, vehicles_count, interval = st.columns([1, 1, 2])
+            rows.metric("数据行数", f"{validation.source_row_count:,}")
+            vehicles_count.metric("涉及车辆", validation.distinct_vehicle_count)
+            # st.metric elides long spans, even on a 1920px display. Use two
+            # wrapping lines with the same UTC ordering as CSV validation.
+            first = format_review_timestamp(validation.minimum_timestamp, local=False)
+            last = format_review_timestamp(validation.maximum_timestamp, local=False)
+            interval.markdown(f"**开始**　{first}  \n**结束**　{last}")
             if validation.sampling_by_vehicle:
                 st.subheader("按车辆检查采样质量（待导入）")
                 st.caption("各车分别按原 CSV 行序检查倒序；重复与间隔按 UTC 判断，避免不同车辆同一时刻被误报。"

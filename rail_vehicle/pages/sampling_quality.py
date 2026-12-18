@@ -21,7 +21,7 @@ def render_sampling_quality(samples: list[dict], *, key: str) -> dict:
             st.session_state.pop(multiplier_key, None)
         multiplier = columns[1].number_input(
             "长间隔判定倍数", min_value=1.1,
-            value=3. if saved_multiplier is None else saved_multiplier, step=0.5,
+            value=3. if saved_multiplier is None else None, step=0.5,
             key=multiplier_key,
         )
     review = review_sampling_timestamps(
