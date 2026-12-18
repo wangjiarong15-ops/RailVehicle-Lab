@@ -1,6 +1,8 @@
 """Directory-mode Windows launcher; user data is never stored in the bundle."""
 import argparse
 import ctypes
+import hashlib
+import json
 from contextlib import contextmanager
 from http.client import HTTPConnection, HTTPException
 import logging
@@ -43,7 +45,7 @@ def instance_lock(home):
         try:
             msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError as exc:
-            raise PortableError("公测版已在运行，请返回原窗口或先退出原程序。") from exc
+            raise PortableError("程序已在运行，请返回原窗口或先退出原程序。") from exc
         try:
             yield
         finally:
@@ -163,8 +165,37 @@ def show_failure(message, *, dialog=True):
         ctypes.windll.user32.MessageBoxW(None, message, "RailVehicle-Lab", 0x10)
 
 
+def verify_inventory(folder):
+    """Verify the extracted files on explicit --check, without touching the user directory."""
+    root = folder.resolve()
+    try:
+        manifest = json.loads((root / "BUILD-METADATA.json").read_text(encoding="utf-8-sig"))
+        entries = manifest["files_sha256"]
+        if not isinstance(entries, dict) or not manifest.get("exe_sha256") or (
+                entries.get("RailVehicle-Lab.exe") != manifest["exe_sha256"]):
+            raise ValueError
+        for name, expected in entries.items():
+            if not name or "\\" in name or ":" in name or any(s in ("", ".", "..") for s in name.split("/")):
+                raise ValueError
+            path = (root / name).resolve(strict=True)
+            if not path.is_relative_to(root) or not path.is_file():
+                raise ValueError
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+            if digest.hexdigest() != expected:
+                raise ValueError
+        return len(entries)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        raise PortableError("文件清单无效或程序文件已损坏。请核对 ZIP 的 SHA-256 并完整解压到新目录。") from None
+
+
 def check_bundle():
     """Check the packaged imports and critical resources without starting a service."""
+    if getattr(sys, "frozen", False):
+        count = verify_inventory(Path(sys.executable).parent)
+        print(f"已核对 {count} 个文件的 SHA-256。", flush=True)
     from rail_vehicle.pages import copilot, engineering_platform, research_agent, state_lab, twin, validation_lab, workbench_research
     from rail_vehicle.contact_calibration import load_reference
     from rail_vehicle.ui import TWIN
@@ -187,11 +218,11 @@ def check_bundle():
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="RailVehicle-Lab Windows 便携公测版")
+    parser = argparse.ArgumentParser(description="RailVehicle-Lab Windows 便携版")
     parser.add_argument("--demo", action="store_true", help="启动仅含虚构数据的演示版")
     parser.add_argument("--port", type=int, help="固定本机端口；默认自动选择 8501–8510")
     parser.add_argument("--no-browser", action="store_true", help="只启动本机服务，不打开浏览器或弹窗")
-    parser.add_argument("--check", action="store_true", help="检查模块与静态资源，不启动服务")
+    parser.add_argument("--check", action="store_true", help="检查文件摘要、模块与静态资源，不启动服务")
     args = parser.parse_args(argv)
     try:
         if args.check:

@@ -1,4 +1,4 @@
-# RailVehicle-Lab
+# RailVehicle-Lab · V1.0 Final
 
 RailVehicle-Lab 是面向轨道车辆数据分析与动力学研究的工程工作台。可以导入车辆运行数据，按原始采样记录回查异常，在三维转向架中回放，并用可复算的动力学模型比较工况。
 
@@ -8,17 +8,17 @@ RailVehicle-Lab 是面向轨道车辆数据分析与动力学研究的工程工�
 
 **Project Renaissance 源码工作区** · [操作指南、变更与验收](docs/renaissance/README.md) · [三维悬挂回放](docs/renaissance/shots/playback.webm) · [监测窗口复算](docs/renaissance/shots/review.png)
 
-本分支提供车辆工程虚拟实验与智能分析工作台。可在数据中心登记手机或设备振动记录，再将同一记录用于状态监测和 AI 助手本地复算。以下 RC3 便携包及在线竞赛版独立维护，体验这些更新请运行本分支源码。
+本分支提供车辆工程虚拟实验与智能分析工作台。可在数据中心登记手机或设备振动记录，再将同一记录用于状态监测和 AI 助手本地复算。Final 便携版和本分支源码均包含这些流程。在线竞赛版独立维护。
 
-## 启动方式与已有 V1.0 RC3
+## 启动与校验
 
 | 使用方式 | 启动步骤 |
 | --- | --- |
-| Windows x64 便携版 | 从 [GitHub Releases](https://github.com/wangjiarong15-ops/RailVehicle-Lab/releases) 获取 RC3 ZIP 和 SHA-256 校验文件。核对哈希后完整解压，双击 `RailVehicle-Lab.exe`。用户数据保存在 `%LOCALAPPDATA%\RailVehicle-Lab`。 |
+| Windows x64 便携版 | 使用交付目录中的 `RailVehicle-Lab-V1.0-Final-Windows-x64.zip` 和同名 `.sha256`。核对哈希后完整解压，双击 `RailVehicle-Lab.exe`。用户数据保存在 `%LOCALAPPDATA%\RailVehicle-Lab`。 |
 | Python 源码完整版 | Python 3.10 或以上。在 Windows 运行 `setup_windows.bat`，然后运行 `start_windows.bat`。也可按[本地启动](#本地启动)在虚拟环境中安装依赖并启动 `app.py`。默认仅监听 `127.0.0.1:8501`。 |
 | Qoder Sites 在线竞赛版 | [打开在线作品](https://railvehicle-bogie-d1j7uxpvtu6.qoder.zone/)。这是独立的浏览器演示，使用虚构数据，提供曲线、三维和采样行号回查。进入三维检查前先等待模型加载完成。 |
 
-[Windows 快速入门](docs/windows-rc3.md) · [五分钟虚构案例](docs/five-minute-demo.md) · [最终验收](docs/project-final-release.md) · [变更记录](CHANGELOG.md)
+[便携版入门](docs/final/README.txt) · [图文手册](docs/final/USER_GUIDE.pdf) · [功能与适用范围](docs/final/RELEASE_NOTES.md) · [测试说明](docs/final/TEST_REPORT.md) · [五分钟虚构案例](docs/five-minute-demo.md) · [RC3 历史验收](docs/project-final-release.md) · [变更记录](CHANGELOG.md)
 
 ### 完整版可执行的主要工作
 

@@ -1,4 +1,4 @@
-"""Create the Windows x64 beta ZIP from a recorded portable build."""
+"""Create the versioned Windows x64 ZIP from a recorded portable build."""
 
 import argparse
 import hashlib
@@ -19,14 +19,30 @@ RC_VERSION = "V1.0 RC1 Windows x64"
 RC_ZIP_NAME = "RailVehicle-Lab-V1.0-RC1-Windows-x64.zip"
 RC2_VERSION = "V1.0 RC2 Windows x64"
 RC3_VERSION = "V1.0 RC3 Windows x64"
+FINAL_VERSION = "V1.0 Final Windows x64"
+FINAL_FOLDER = "RailVehicle-Lab-V1.0-Windows-x64"
+FINAL_DOCS = ("README.txt", "USER_GUIDE.pdf", "RELEASE_NOTES.md", "TEST_REPORT.md")
 ARCHIVES = {VERSION:ZIP_NAME, RC_VERSION:RC_ZIP_NAME, RC2_VERSION:"RailVehicle-Lab-V1.0-RC2-Windows-x64.zip",
-            RC3_VERSION:"RailVehicle-Lab-V1.0-RC3-Windows-x64.zip"}
+            RC3_VERSION:"RailVehicle-Lab-V1.0-RC3-Windows-x64.zip",
+            FINAL_VERSION:"RailVehicle-Lab-V1.0-Final-Windows-x64.zip"}
 BLOCKED_SUFFIXES = {".csv", ".db", ".sqlite", ".sqlite3", ".log", ".key", ".pfx", ".p12"}
 BLOCKED_NAMES = {".venv", "__pycache__", ".git", ".ssh", ".aws", ".git-credentials", ".netrc", "_netrc", "secrets.toml", ".env"}
 
 
 def add_release_documents(bundle: Path, commit: str, version: str = VERSION) -> None:
     templates = Path(__file__).resolve().parent
+    if version == FINAL_VERSION:
+        docs = templates.parent / "docs"
+        for name in FINAL_DOCS:
+            with (bundle / name).open("xb") as out:
+                out.write((docs / "final" / name).read_bytes())
+        for name in ("THIRD_PARTY_NOTICES.md", "evolution-viii-calibration.md"):
+            with (bundle / name).open("xb") as out:
+                out.write((docs / name).read_bytes())
+        with (bundle / "VERSION.txt").open("x", encoding="utf-8-sig", newline="\r\n") as stream:
+            stream.write(f"RailVehicle-Lab {version}\n源码提交 {commit}\n"
+                         "课程与科研教学交付，未签名。独立无 Python 设备仍需验证。\n")
+        return
     for source, target in (("PORTABLE_README.txt", "使用说明.txt"), ("PORTABLE_FEEDBACK.txt", "公测反馈模板.txt")):
         body = (templates / source).read_text(encoding="utf-8")
         if version in (RC_VERSION, RC2_VERSION, RC3_VERSION):
@@ -145,6 +161,9 @@ def create_archive(bundle: Path, output: Path) -> tuple[Path, str]:
         raise ValueError("构建版本信息无效或文件已改变，请重新运行构建脚本。") from exc
     output.mkdir(parents=True, exist_ok=True)
     archive = output / ARCHIVES[metadata["version"]]
+    folder = FINAL_FOLDER if metadata["version"] == FINAL_VERSION else BUNDLE_NAME
+    if metadata["version"] == FINAL_VERSION and not set(FINAL_DOCS) <= inventory.keys():
+        raise ValueError("Final 构建缺少交付文档。")
     checksum = archive.with_name(archive.name + ".sha256")
     if archive.exists() or checksum.exists():
         raise FileExistsError("输出文件已存在；请选择其他输出目录。")
@@ -154,13 +173,13 @@ def create_archive(bundle: Path, output: Path) -> tuple[Path, str]:
     try:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zipped:
             for path in files:
-                zipped.write(path, BUNDLE_NAME + "/" + path.relative_to(bundle).as_posix())
+                zipped.write(path, folder + "/" + path.relative_to(bundle).as_posix())
         with zipfile.ZipFile(temporary) as zipped:
-            if zipped.read(BUNDLE_NAME + "/BUILD-METADATA.json") != manifest_bytes:
+            if zipped.read(folder + "/BUILD-METADATA.json") != manifest_bytes:
                 raise ValueError("构建信息在打包时发生变化。")
             for name, expected in inventory.items():
                 digest = hashlib.sha256()
-                with zipped.open(BUNDLE_NAME + "/" + name) as stream:
+                with zipped.open(folder + "/" + name) as stream:
                     for block in iter(lambda: stream.read(1024 * 1024), b""):
                         digest.update(block)
                 if digest.hexdigest() != expected:
@@ -176,8 +195,8 @@ def create_archive(bundle: Path, output: Path) -> tuple[Path, str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="从已记录版本的目录式构建生成实验性测试包")
-    parser.add_argument("bundle", type=Path, help="build_portable.ps1 输出的 RailVehicle-Lab-Beta 目录")
+    parser = argparse.ArgumentParser(description="从已记录版本的目录式构建生成便携包")
+    parser.add_argument("bundle", type=Path, help="build_portable.ps1 输出的便携程序目录")
     parser.add_argument("output", type=Path, nargs="?", help="压缩包输出目录")
     parser.add_argument("--record-build", metavar="COMMIT", help=argparse.SUPPRESS)
     parser.add_argument("--source-clean", choices=("true", "false"), help=argparse.SUPPRESS)
@@ -185,16 +204,18 @@ def main() -> int:
     channel.add_argument("--rc", action="store_true", help="记录 V1.0 RC1 构建渠道")
     channel.add_argument("--rc2", action="store_true", help="记录 V1.0 RC2 构建渠道")
     channel.add_argument("--rc3", action="store_true", help="记录 V1.0 RC3 构建渠道")
+    channel.add_argument("--final", action="store_true", help="记录 V1.0 Final 构建渠道")
     args = parser.parse_args()
     try:
         if args.record_build:
             if args.output is not None or args.source_clean is None:
                 parser.error("记录构建时需要 --source-clean，不能指定输出目录。")
-            version = RC3_VERSION if args.rc3 else RC2_VERSION if args.rc2 else RC_VERSION if args.rc else VERSION
+            version = (FINAL_VERSION if args.final else RC3_VERSION if args.rc3 else
+                       RC2_VERSION if args.rc2 else RC_VERSION if args.rc else VERSION)
             add_release_documents(args.bundle, args.record_build, version)
             write_build_metadata(args.bundle, args.record_build, args.source_clean == "true", version)
             return 0
-        if args.output is None or args.source_clean is not None or args.rc or args.rc2 or args.rc3:
+        if args.output is None or args.source_clean is not None or args.rc or args.rc2 or args.rc3 or args.final:
             parser.error("打包时需要指定输出目录。")
         archive, digest = create_archive(args.bundle, args.output)
     except ValueError as exc:
@@ -203,7 +224,7 @@ def main() -> int:
     except (OSError, zipfile.BadZipFile):
         print("打包失败：请检查构建文件和输出目录权限及可用空间；已有文件不会覆盖。")
         return 1
-    print(f"测试包：{archive}\nSHA-256：{digest}\n未完成干净 Windows 验收；请勿作为正式版发布。")
+    print(f"便携包 {archive}\nSHA-256 {digest}\n请另行验证无 Python 的独立 Windows 设备。")
     return 0
 
 

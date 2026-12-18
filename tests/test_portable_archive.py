@@ -36,6 +36,39 @@ class PortableArchiveTests(unittest.TestCase):
     def write_metadata(self):
         (self.bundle / "BUILD-METADATA.json").write_text(json.dumps(self.metadata), encoding="utf-8")
 
+    def test_final_delivery_verifies_nested_inventory_and_rejects_tampering(self):
+        import portable_launcher as launcher
+        final = self.root / "便携 Final"
+        final.mkdir()
+        (final / archive_tool.EXE_NAME).write_bytes(b"fictional executable")
+        runtime = final / "_internal"
+        runtime.mkdir()
+        component = runtime / "asset.js"
+        component.write_bytes(b"original")
+        archive_tool.add_release_documents(final, "b" * 40, archive_tool.FINAL_VERSION)
+        archive_tool.write_build_metadata(final, "b" * 40, True, archive_tool.FINAL_VERSION)
+        archive, digest = archive_tool.create_archive(final, self.output)
+        self.assertEqual(archive.name, "RailVehicle-Lab-V1.0-Final-Windows-x64.zip")
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), digest)
+        with zipfile.ZipFile(archive) as zipped:
+            prefix = archive_tool.FINAL_FOLDER + "/"
+            for name in archive_tool.FINAL_DOCS:
+                self.assertIn(prefix + name, zipped.namelist())
+            self.assertTrue(zipped.read(prefix + "USER_GUIDE.pdf").startswith(b"%PDF-"))
+            self.assertIn(b"b" * 40, zipped.read(prefix + "VERSION.txt"))
+            self.assertEqual(launcher.verify_inventory(final), len(zipped.namelist()) - 1)
+        component.write_bytes(b"changed")
+        with self.assertRaises(launcher.PortableError):
+            launcher.verify_inventory(final)
+        component.write_bytes(b"original")
+        manifest = final / "BUILD-METADATA.json"
+        meta = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        meta["files_sha256"]["../asset.js"] = hashlib.sha256(b"original").hexdigest()
+        (self.root / "asset.js").write_bytes(b"original")
+        manifest.write_text(json.dumps(meta), encoding="utf-8")
+        with self.assertRaises(launcher.PortableError):
+            launcher.verify_inventory(final)
+
     def test_portable_default_theme_matches_source(self):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual((root / "packaging" / "portable_config.toml").read_text(encoding="utf-8"),

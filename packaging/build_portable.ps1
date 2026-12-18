@@ -4,10 +4,11 @@ param(
     [string]$OutputRoot = "dist",
     [switch]$Rc,
     [switch]$Rc2,
-    [switch]$Rc3
+    [switch]$Rc3,
+    [switch]$Final
 )
 $ErrorActionPreference = 'Stop'
-if (@($Rc, $Rc2, $Rc3).Where({ $_ }).Count -gt 1) { throw 'Select one release candidate channel.' }
+if (@($Rc, $Rc2, $Rc3, $Final).Where({ $_ }).Count -gt 1) { throw 'Select one release channel.' }
 Set-Location (Join-Path $PSScriptRoot '..')
 $railCommit = (git rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine Git commit.' }
@@ -21,7 +22,9 @@ $railRepo = (Get-Location).Path
 $railOutput = if ([IO.Path]::IsPathRooted($OutputRoot)) { $OutputRoot } else { Join-Path $railRepo $OutputRoot }
 $railOutput = [IO.Path]::GetFullPath($railOutput)
 if (-not $railOutput.StartsWith($railRepo.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'The output directory must be within the workspace.' }
-$railDestination = Join-Path $railOutput 'RailVehicle-Lab-Beta'
+$railName = if ($Final) { 'RailVehicle-Lab-V1.0-Windows-x64' } else { 'RailVehicle-Lab-Beta' }
+$railDestination = Join-Path $railOutput $railName
+if ($Final -and -not $railClean) { throw 'Final requires a clean checkout. Preserve changes and build from a separate clean clone.' }
 if (Test-Path -LiteralPath $railDestination) { throw 'The output directory already exists. Choose another -OutputRoot.' }
 $railParent = Join-Path $railRepo 'tmp'
 New-Item -ItemType Directory -Force -Path $railParent | Out-Null
@@ -47,8 +50,16 @@ $railMetadataArgs = @($railBundle, '--record-build', $railCommit, '--source-clea
 if ($Rc) { $railMetadataArgs += '--rc' }
 if ($Rc2) { $railMetadataArgs += '--rc2' }
 if ($Rc3) { $railMetadataArgs += '--rc3' }
+if ($Final) {
+    if (-not $railClean) { throw 'The checkout changed during the Final build.' }
+    $railMetadataArgs += '--final'
+}
 & $railPython 'packaging/package_portable.py' @railMetadataArgs
 if ($LASTEXITCODE -ne 0) { throw 'Failed to record build metadata.' }
 New-Item -ItemType Directory -Force -Path $railOutput | Out-Null
 [IO.Directory]::Move($railBundle, $railDestination)
 Write-Host "Portable directory: $railDestination"
+if ($Final) {
+    & $railPython 'packaging/package_portable.py' $railDestination $railOutput
+    if ($LASTEXITCODE -ne 0) { throw 'Final archive verification failed.' }
+}
