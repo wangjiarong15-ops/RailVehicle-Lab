@@ -1,6 +1,7 @@
 """Portable storage is opt-in and never moves an existing database."""
 from pathlib import Path
 import unittest
+import pytest
 import tempfile
 from unittest.mock import patch
 import os
@@ -129,3 +130,15 @@ class PortablePathTests(unittest.TestCase):
                 self.assertNotIn("fictional-test-only", log)
             finally:
                 os.chdir(old_cwd)
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows named port reservations")
+def test_cross_profile_port_reservation():
+    from portable_launcher import reserve_port
+    with reserve_port() as first:
+        with reserve_port() as second:
+            assert second != first
+        with pytest.raises(PortableError, match="正在使用"):
+            with reserve_port(first):
+                pytest.fail("unexpected double reservation")
+    with reserve_port(first) as again:
+        assert again == first

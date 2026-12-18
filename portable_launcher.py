@@ -84,6 +84,38 @@ def select_port(requested=None):
     raise PortableError("本机端口 8501–8510 均不可用。请关闭占用程序，或用 --port 指定其他端口。")
 
 
+@contextmanager
+def reserve_port(requested=None):
+    """Keep other launcher profiles off our port until Streamlit has bound it."""
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateMutexW
+    create.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+    create.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    for candidate in DEFAULT_PORTS if requested is None else (requested,):
+        ctypes.set_last_error(0)
+        handle = create(None, False, f"Local\\RailVehicleLab-Port-{candidate}")
+        exists = ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+        if not handle:
+            raise PortableError("无法创建本地端口锁，请检查当前用户权限。")
+        try:
+            if exists:
+                continue
+            try:
+                port = select_port(candidate)
+            except PortableError:
+                if requested is not None:
+                    raise
+                continue
+            yield port
+            return
+        finally:
+            kernel.CloseHandle(handle)
+    ports = "8501–8510" if requested is None else str(requested)
+    raise PortableError(f"端口 {ports} 正在使用，请稍后重试或通过 --port 指定其他端口。")
+
+
 def open_when_ready(port, address, stopping, *, open_browser=True):
     logger = logging.getLogger("rail_portable")
     for _ in range(300):
@@ -119,8 +151,7 @@ def open_when_ready(port, address, stopping, *, open_browser=True):
 def run(demo=False, port=None, *, open_browser=True):
     home = user_home()
     bundle = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    with instance_lock(home):
-        port = select_port(port)
+    with instance_lock(home), reserve_port(port) as port:
         install_default_config(home, bundle)
         logs = home / "logs"
         logs.mkdir(parents=True, exist_ok=True)
@@ -164,7 +195,15 @@ def run(demo=False, port=None, *, open_browser=True):
             browser_thread = threading.Thread(target=open_when_ready, args=(port, address, stopping),
                                               kwargs={"open_browser": open_browser}, daemon=True)
             browser_thread.start()
-            bootstrap.run(str(script), False, [], flags)
+            try:
+                bootstrap.run(str(script), False, [], flags)
+            except SystemExit as exc:
+                if exc.code:
+                    try:
+                        select_port(port)
+                    except PortableError as conflict:
+                        raise conflict from exc
+                    raise PortableError("本地服务启动中断，请运行 Diagnose.cmd 并检查本地配置。") from exc
         finally:
             stopping.set()
             try:
