@@ -97,10 +97,10 @@ async function runResearch(browser) {
     await view.locator("#sim-rate").selectOption(".25");
     const rendering=[];
     for(const mode of ["balanced","auto","low"]) rendering.push(await sampleRender(view,workbench,mode));
+    await writeFile(resolve(output,"render-performance.json"),JSON.stringify(rendering,null,2));
     assert(rendering.every(row=>row.fps>5 && row.frames.every(frame=>frame.triangles===row.frames[0].triangles)));
     if(process.env.RAIL_VIII_NATIVE==="1") assert(rendering.every(row=>row.renderer==="default"));
     assert.equal(rendering[0].frames.at(-1).triangles,rendering[2].frames.at(-1).triangles);
-    await writeFile(resolve(output,"render-performance.json"),JSON.stringify(rendering,null,2));
     assert.deepEqual(errors,[]);
     assert.equal(await page.getByTestId("stException").count(),0);
     console.log("Copilot, event evidence, 9 actual solver responses, RK45, constraints, force overlays, twin playback and exports passed");

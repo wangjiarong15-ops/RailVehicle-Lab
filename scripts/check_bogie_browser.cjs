@@ -722,6 +722,11 @@ async function audit(browser, width, height, complete = true) {
     await page.getByRole("button", {name: "在三维回放中查看虚构区段", exact: true}).click();
     await page.getByText("已定位到虚构演示的异常样本。").waitFor();
     await page.getByText("独立教学动画", {exact: true}).click();
+    // Switching data source remounts the component. Attach the PNG observer only
+    // after the teaching controls and their replacement WebGL canvas are ready.
+    await page.locator(".st-key-bogie_teaching").waitFor();
+    await page.locator('[data-testid="stApp"][data-test-script-state="notRunning"]').waitFor();
+    await frame.locator("#workbench[data-status=ready][data-frames]").waitFor();
     const teaching = await downloadInspection(page, frame, canvas);
     assert(!teaching.painted.includes("观测"), "The replay observation leaked into a subsequent teaching PNG");
     assert(!teaching.painted.join(" ").includes("虚构批次 1"), "The teaching PNG retained stale batch context");

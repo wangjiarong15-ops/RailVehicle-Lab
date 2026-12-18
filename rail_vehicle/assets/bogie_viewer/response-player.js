@@ -38,6 +38,9 @@ export function responsePlayer(invalidate) {
   const reading = get("sim-reading"), pose = get("sim-pose");
   const axleSignal = get("axle-signal");
   const lateralSignal = get("lateral-signal");
+  const twinGain = get("twin-gain");
+  const poseGain = () => result.twin ? Math.min(+twinGain.value, result.coupled.display_gain) : result.coupled.display_gain;
+  twinGain.onchange = () => { updateReadout(); invalidate(); };
   const mode = get("wheelrail-scale"), gainControls = get("wheelrail-gains");
   const displayNote = get("wheelrail-display-note");
   const gains = ["横向", "垂向", "角位移"].map(label => {
@@ -150,7 +153,8 @@ export function responsePlayer(invalidate) {
     if (result.coupled) {
       const q = sampleAt(result.coupled.q,position);
       pose.textContent = "车体 Y/Z " + mm(q[10]) + "/" + mm(q[0]) + " mm　侧滚/点头/摇头 " +
-        [q[11], q[1], q[12]].map(mm).join("/") + " mrad　动画 " + format(result.coupled.display_gain, 2) + "×";
+        [q[11], q[1], q[12]].map(mm).join("/") + " mrad　动画 " + format(poseGain(), 2) + "×" +
+        (result.twin && poseGain() < +twinGain.value ? "（限幅）" : "");
       return;
     }
     if (result.lateral_model) {
@@ -344,12 +348,15 @@ export function responsePlayer(invalidate) {
     projectProbes: probes.project,
     load(next) {
       if (!next) { probes.reset(null); pause(); result = plottedSeries = null; panel.hidden = true; return; }
-      if (result && JSON.stringify(result.parameters) === JSON.stringify(next.parameters)) return;
+      if (result && result.vehicle_model === next.vehicle_model && result.lateral_model === next.lateral_model &&
+          result.twin === next.twin && result.sample_hz === next.sample_hz &&
+          JSON.stringify(result.parameters) === JSON.stringify(next.parameters)) return;
       difference.setAttribute("aria-pressed","false");
       probes.reset(next);
       result = next;
       panel.hidden = false;
       pause();
+      twinGain.hidden = !(result.twin && result.coupled);
       get("wheelrail-display").hidden=!result.advanced;
       get("inspect-travel").hidden = !result.advanced || !result.channels.front_primary_m ||
         !result.channels.support_side_l_m;
@@ -401,7 +408,7 @@ export function responsePlayer(invalidate) {
       if (result.advanced) return {running,settling:false,index,position,angle:sampleAt(c.wheel_rad,position),presentation:presentation(),
                                    advanced:result.advanced,alternate:result.alternative?.advanced};
       if (result.coupled) {
-        const data = result.coupled, q = sampleAt(data.q,position), y = sampleAt(data.rail_y,position), gain = data.display_gain;
+        const data = result.coupled, q = sampleAt(data.q,position), y = sampleAt(data.rail_y,position), gain = poseGain();
         const i = data.index, f = 2+2*i, j = 13+3*i, axle = 2*i;
         panel.dataset.displayGain = gain.toFixed(4);
         return {running, settling:false, angle:sampleAt(c.wheel_rad,position), vertical:q[f]*gain, pitch:q[f+1]*gain,

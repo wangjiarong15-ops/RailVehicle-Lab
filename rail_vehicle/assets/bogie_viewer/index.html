@@ -198,6 +198,9 @@
           <option value="front_left_normal_kn" data-wheelrail hidden>首轴左轮法向力</option>
           <option value="front_left_lateral_kn" data-wheelrail hidden>首轴左轮横向力</option>
         </select>
+        <select id="twin-gain" aria-label="请求姿态倍率" title="仅放大姿态。按全段运动限幅，双窗共用实际倍率。" hidden>
+          <option value="1">姿态 1×</option><option value="2" selected>姿态 2×</option><option value="4">姿态 4×</option>
+        </select>
         <button type="button" id="lateral-peak">定位本通道绝对峰值</button>
         <button type="button" id="inspect-travel" hidden title="前架左侧绝对行程峰值 · 姿态 5× · 慢放 0.25×">观察悬挂响应</button>
       </div>

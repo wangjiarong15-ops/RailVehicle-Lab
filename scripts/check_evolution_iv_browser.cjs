@@ -70,7 +70,17 @@ async function exercisePlayback(frame,capture) {
     const state=await checkReading(frame,{peak:true});
     sizes??=state.sizes;
     assert.deepEqual(state.sizes,sizes);
-    if(key==="body_z_accel_m_s2")await capture("vertical-peak");
+    if(key==="body_z_accel_m_s2"){
+      await capture("vertical-peak");
+      for(const gain of [1,4,2]){
+        await el("twin-gain").selectOption(String(gain));
+        const changed=await checkReading(frame,{peak:true});
+        assert.equal(changed.actual,state.actual);
+        assert.deepEqual(changed.pose,state.pose);
+        const limit=await el("workbench").evaluate(()=>window.twinPayload.coupled.display_gain);
+        assert.equal(+(await el("response").getAttribute("data-display-gain")),+Math.min(gain,limit).toFixed(4));
+      }
+    }
     if(key==="roll_rad"||key==="travel_m")assert(state.actual.includes(state.unit+" · ")&&state.actual.includes("CSV 第"),state.actual);
   }
   await select.selectOption("body_z_accel_m_s2");
@@ -78,8 +88,13 @@ async function exercisePlayback(frame,capture) {
   await el("sim-rate").selectOption(".25");
   await el("sim-play").click();
   await frame.locator('#workbench[data-playing="true"]').waitFor();
-  await el("response").evaluate(node=>new Promise(resolve=>{
-    function moved(){if(+node.dataset.sample>8)resolve();else requestAnimationFrame(moved);}
+  await el("response").evaluate(node=>new Promise((resolve,reject)=>{
+    const deadline=performance.now()+8000;
+    function moved(){
+      if(+node.dataset.sample>8)resolve();
+      else if(performance.now()>deadline)reject(Error("播放时钟未推进"));
+      else requestAnimationFrame(moved);
+    }
     moved();
   }));
   await select.selectOption("body_z_velocity_m_s");

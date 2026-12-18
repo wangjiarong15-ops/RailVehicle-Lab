@@ -92,7 +92,8 @@ def _viewer(result,key,other=None,observations=None, *, synthetic=False):
     if not webgl_available():
         st.info("本地三维组件不可用，可继续查看数值及证据。")
         return
-    payload = playback(result,gain=2)
+    payload = playback(result,gain=4)
+    # The player requests 1/2/4× within the bound common to both panes.
     payload["twin"] = True
     if observations:
         payload["observed"] = playback_observations(observations, result["time_s"][-1])
@@ -100,7 +101,7 @@ def _viewer(result,key,other=None,observations=None, *, synthetic=False):
             payload["channels"]["secondary_rear_y_m"] = [rear for _, rear in result["secondary_y_m"]]
         payload["parameters"]["observation"] = [observations.csv_sha256,observations.metadata_sha256]
     if other:
-        alternate = playback(other,gain=2)
+        alternate = playback(other,gain=4)
         payload["parameters"]["alternative"] = other["evidence_id"]
         payload["coupled"]["display_gain"] = min(payload["coupled"]["display_gain"],alternate["coupled"]["display_gain"])
         payload["alternative"] = alternate
